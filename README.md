@@ -12,6 +12,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
 [Website](https://tidysweepsoftware.com/apps/yapyard.html) &nbsp;·&nbsp; [All versions](https://github.com/tidysweepsoftware-lgtm/yapyard/releases)
 
+<img src="docs/in-use.jpg" alt="Yapyard in use: a voice call with four people and two shared screens side by side" width="900">
+
 </div>
 
 ## Install
