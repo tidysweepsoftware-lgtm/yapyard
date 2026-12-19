@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Updater, newer, note, readNote } from '../src/main/update.js';
+const k = crypto.generateKeyPairSync('ed25519'), key = k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), exe = crypto.randomBytes(300_000);
+const make = (version, o = {}, by = k.privateKey) => { const u = { version, size: exe.length, sha256: crypto.createHash('sha256').update(exe).digest('hex'), ...o }; return { ...u, sig: crypto.sign(null, note(u), by).toString('base64') }; };
+const build = (u, body = exe, mode = 'auto') => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yapup-')); fs.writeFileSync(path.join(dir, 'Uninstall X.exe'), ''); return new Updater({ version: '1.0.4', dir: path.join(dir, 'up'), exe: path.join(dir, 'X.exe'), mode: () => mode, key, onChange() {}, quit() {}, fetch: async (a) => new Response(a.endsWith('.json') ? JSON.stringify(u) : body) }); };
+const until = async (u, st) => { for (let i = 0; i < 100 && u.state.st !== st; i++) await new Promise((r) => setTimeout(r, 20)); assert.equal(u.state.st, st); };
+test('newer', () => { assert.ok(newer('1.0.10', '1.0.9') && newer('2.0.0', '1.9.9')); assert.ok(!newer('1.0.4', '1.0.4') && !newer('1.0.3', '1.0.4')); });
+test('only our signature counts', () => { const other = crypto.generateKeyPairSync('ed25519').privateKey; assert.ok(readNote(JSON.stringify(make('1.0.5')), key)); assert.equal(readNote(JSON.stringify(make('1.0.5', {}, other)), key), null); assert.equal(readNote(JSON.stringify({ ...make('1.0.5'), version: '9.0.0' }), key), null); assert.equal(readNote(JSON.stringify({ ...make('1.0.5'), sha256: 'a'.repeat(64) }), key), null); assert.equal(readNote('<html>', key), null); });
+test('downloads by itself and is ready', async () => { const u = build(make('1.0.5')); await u.check(); await until(u, 'ready'); assert.ok(fs.readFileSync(u.file()).equals(exe)); });
+test('asks first', async () => { const u = build(make('1.0.5'), exe, 'ask'); await u.check(); assert.equal(u.state.st, 'new'); u.get(); await until(u, 'ready'); });
+test('a changed file is refused, while downloading and later', async () => { const bad = Buffer.from(exe); bad[9] ^= 1; const u = build(make('1.0.5'), bad); await u.check(); await until(u, 'bad'); assert.deepEqual(fs.readdirSync(u.dir), []); const v = build(make('1.0.5')); await v.check(); await until(v, 'ready'); fs.writeFileSync(v.file(), bad); await v.install(); assert.equal(v.state.st, 'bad'); assert.ok(!fs.existsSync(v.file())); });
+test('an older or the same version is left alone', async () => { for (const x of ['1.0.4', '1.0.3']) { const u = build(make(x)); await u.check(true); assert.equal(u.state.st, 'none'); } });

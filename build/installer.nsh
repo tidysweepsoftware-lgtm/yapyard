@@ -5,9 +5,12 @@
 
 ; The first versions were called P2P Chat and lived in a folder with that name.
 !macro customInit
-  ${StrContains} $0 "Programs\P2P Chat" "$INSTDIR"
-  ${if} $0 != ""
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Yapyard"
+  ; An update from inside the app stays where the app is, because the firewall permission belongs to that place.
+  ${ifNot} ${isUpdated}
+    ${StrContains} $0 "Programs\P2P Chat" "$INSTDIR"
+    ${if} $0 != ""
+      StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Yapyard"
+    ${endIf}
   ${endIf}
 !macroend
 

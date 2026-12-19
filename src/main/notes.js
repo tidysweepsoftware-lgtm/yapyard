@@ -9,7 +9,8 @@ export class Notes {
   }
   make(srv, { name, l }) {
     const { text, sound } = this.prefs(), m = l.at(-1), chans = [...new Set(l.map((x) => x.channel))], people = [...new Set(l.map((x) => x.name))], at = { srv, ch: m.ch, silent: !sound };
-    if (l.length === 1) return { ...at, title: `${m.name} in ${name}`, body: text ? `#${m.channel}: ${m.text.slice(0, 180)}` : `New message in #${m.channel}` };
+    if (l.length === 1) return { ...at, title: m.ping ? `${m.name} mentioned you in ${name}` : `${m.name} in ${name}`, body: text ? `#${m.channel}: ${m.text.slice(0, 180)}` : `New message in #${m.channel}` };
+    const ping = l.findLast((x) => x.ping); if (ping) return { ...at, ch: ping.ch, title: `${ping.name} mentioned you in ${name}`, body: `${l.length} new messages` + (text ? `. #${ping.channel}: ${ping.text.slice(0, 140)}` : '') };
     return { ...at, title: name, body: `${l.length} new messages from ${list(people)} in ${chans.length > 1 ? `${chans.length} channels` : '#' + chans[0]}` };
   }
 }

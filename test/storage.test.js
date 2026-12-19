@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { World, wait } from './world.js';
+import { Store } from '../src/core/store.js';
+const DAY = 864e5, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yapstore-'));
+test('freeing space: by age, pinned stays, nothing comes back by itself', async () => {
+  let ahead = 0, days = 0; const now = () => Date.now() + ahead, w = new World(), dir = (n) => ({ dir: path.join(tmp, n), days: () => n === 'b' ? days : 0 }), store = new Store(path.join(tmp, 'b.db'));
+  const a = w.person('A', { now, files: dir('a') }), b = w.person('B', { now, files: dir('b'), store }), id = a.node.createServer('S'); b.node.join(await a.node.invite(id)); await wait(400);
+  const ch = a.node.view(id).server.channel.id, send = async (n) => { const f = await a.node.files.stage({ bytes: randomBytes(5000), name: n }); a.node.say(id, ch, n, [{ key: f.key }]); }, st = (n, p = b) => p.node.view(id, ch).server.messages.find((m) => m.x === n)?.f[0].st, until = async (f) => { for (let i = 0; i < 60; i++) { if (f()) return; await wait(100); } assert.fail('waited: ' + f); };
+  await send('old'); await send('pinned'); await until(() => st('old') === 'here' && st('pinned') === 'here'); a.node.pin(id, b.node.view(id, ch).server.messages.find((m) => m.x === 'pinned').id, true); await wait(200);
+  ahead = 40 * DAY; await send('new'); await until(() => st('new') === 'here');
+  assert.equal(b.node.files.usage().others.length, 2); assert.equal(b.node.files.clear({ days: 30 }), 5000); await wait(400); assert.deepEqual(['old', 'pinned', 'new'].map((n) => st(n)), ['none', 'here', 'here']);
+  assert.ok(new Set(store.get('skip', [])).size === 1, 'remembered after a restart');
+  b.node.files.get(id, b.node.view(id, ch).server.messages[0].id, 0); await until(() => st('old') === 'here'); assert.equal(store.get('skip', []).length, 0);
+  days = 30; b.node.files.tidy(); await wait(400); assert.deepEqual([st('old'), st('new')], ['none', 'here']);
+  assert.equal(a.node.files.clear(), 0, 'own files stay'); assert.equal(a.node.files.clear({ own: true }), 10000); assert.equal(st('new', a), 'none'); store.shrink(); assert.ok(store.bytes() > 0);
+  for (const p of [a, b]) await p.node.files.stop();
+});

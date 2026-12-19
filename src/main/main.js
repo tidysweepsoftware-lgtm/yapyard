@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Store } from '../core/store.js';
 import { Node, TAG } from '../core/node.js';
 import { readTemplate, templateCode } from '../core/discord.js';
-import { readGifs } from '../core/filekit.js';
+import { MAX_FILE, readGifs, sniff } from '../core/filekit.js';
 import { serve } from './serve.js';
 import { watchKey } from './key.js';
 import { watchAudio } from './audio.js';
@@ -15,6 +15,9 @@ import { Router } from './router.js';
 import { Notes } from './notes.js';
 import { Sounds } from './sounds.js';
 import { isBackup, lock as lockFile, unlock as unlockFile } from './backup.js';
+import { readLink as readWeb } from '../core/links.js';
+import { unpack } from './pack.js';
+import { Updater } from './update.js';
 import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..');
@@ -28,6 +31,8 @@ if (app.isPackaged && !process.env.P2PCHAT_HOME && ['remote-debugging-port', 're
 let data = path.join(base, 'Yapyard' + tail); const old = path.join(base, 'P2P Chat' + tail);
 if (!fs.existsSync(path.join(data, 'account.key')) && fs.existsSync(path.join(old, 'account.key'))) try { fs.rmSync(data, { recursive: true, force: true }); fs.renameSync(old, data); } catch { data = old; }
 app.setPath('userData', data);
+// The graphics card can only be left out before the app starts, so this choice is a small file and not in the database.
+const gpuFile = path.join(data, 'no-gpu'), noGpu = fs.existsSync(gpuFile); if (noGpu) app.disableHardwareAcceleration();
 // Windows shows notifications under the name of the program with this id.
 app.setAppUserModelId('com.tidysweepsoftware.p2pchat');
 // A call that comes back after the window reloads must be heard without a click.
@@ -38,7 +43,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 protocol.registerSchemesAsPrivileged([{ scheme: 'yapfile', privileges: { standard: true, secure: true, stream: true } }]);
 
 const testing = !!process.env.P2PCHAT_HOME; // a throw-away folder: no tray icon, no real notifications
-let win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
+let updater, win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
 function findLink(args) { const a = args.find((x) => /^(yapyard|p2pchat):\/\//i.test(x)); return a && readLink(a) ? a : null; }
 const tell = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
 
@@ -62,25 +67,28 @@ function changed(id) {
 }
 
 // Our KLIPY key is put into the built app only (build/klipy.key). Without it, a person can enter their own.
-let ourKey = ''; try { ourKey = fs.readFileSync(path.join(root, 'dist-ui', 'klipy.key'), 'utf8').trim(); } catch { /* built from the public source */ }
-const prefs = () => ({ dir: process.env.P2PCHAT_HOME ? path.join(base, 'Downloads') : app.getPath('downloads'), auto: 25 * 2 ** 20, online: true, key: '', ...store.get('files', {}) });
-const showPrefs = () => { const p = prefs(); return { dir: p.dir, auto: p.auto, online: p.online, key: !!(ourKey || p.key), ours: !!ourKey, used: node.files.used() }; };
+let ourKey = ''; try { ourKey = unpack(fs.readFileSync(path.join(root, 'dist-ui', 'gifs.bin'))); } catch { /* built from the public source */ }
+const prefs = () => ({ dir: process.env.P2PCHAT_HOME ? path.join(base, 'Downloads') : app.getPath('downloads'), auto: 25 * 2 ** 20, online: true, links: true, days: 0, room: 5, key: '', ...store.get('files', {}) });
+const showPrefs = () => { const p = prefs(); return { dir: p.dir, auto: p.auto, online: p.online, links: p.links, key: !!(ourKey || p.key), ours: !!ourKey, used: node.files.used() }; };
 const setPrefs = (o) => { store.set('files', { ...store.get('files', {}), ...o }); changed(); return showPrefs(); };
 const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encryptString(t).toString('base64') : 'p' + t, unlock = (t) => t[0] === 'e' ? safeStorage.decryptString(Buffer.from(t.slice(1), 'base64')) : t.slice(1);
 
 /* ---- how the app behaves on this PC ---- */
+const DAYS = [0, 30, 90, 365], ROOMS = [1, 5, 20, 100]; // how long files stay, and how many GB of them
 const ZOOMS = [0.9, 1, 1.1, 1.25];
-const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, mute: [], zoom: 1, compact: false, ...store.get('app', {}) });
+const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, mute: [], zoom: 1, compact: false, updates: 'auto', ...store.get('app', {}) });
 const probe = testing && process.env.P2PCHAT_START, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !!probe || (app.isPackaged && !profile && !testing);
 /** On means: Windows really starts it. Somebody may have switched it off in the Task Manager. */
 const boots = () => app.getLoginItemSettings({ path: atStart.path }).launchItems.some((x) => x.name === atStart.name && x.enabled && x.path.toLowerCase() === atStart.path.toLowerCase()); // openAtLogin is always false with arguments
 /** After a move to another folder, Windows has to learn the new place. */
 const keepBoot = () => { if (canStart && store.get('boot', '') && store.get('boot', '') !== process.execPath) { app.setLoginItemSettings({ ...atStart, openAtLogin: true }); store.set('boot', process.execPath); } };
-const showLook = () => ({ ...look(), boot: canStart && boots(), canBoot: canStart });
+const showLook = () => ({ ...look(), boot: canStart && boots(), canBoot: canStart, gpu: !fs.existsSync(gpuFile), gpuNow: !noGpu, gpuWorks: /^enabled/.test(app.getGPUFeatureStatus().gpu_compositing) });
 const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'compact'];
 function setLook(o) {
   const p = look(), n = {}; for (const k of SWITCH) if (typeof o[k] === 'boolean') n[k] = o[k]; if (ZOOMS.includes(o.zoom)) n.zoom = o.zoom;
   if (typeof o.quiet === 'string') n.mute = p.mute.includes(o.quiet) ? p.mute.filter((x) => x !== o.quiet) : [...p.mute, o.quiet];
+  if (['auto', 'ask', 'off'].includes(o.updates)) n.updates = o.updates;
+  if (typeof o.gpu === 'boolean') { if (o.gpu) fs.rmSync(gpuFile, { force: true }); else fs.writeFileSync(gpuFile, ''); }
   if (typeof o.boot === 'boolean' && canStart) { app.setLoginItemSettings({ ...atStart, openAtLogin: o.boot }); store.set('boot', o.boot ? process.execPath : ''); }
   store.set('app', { ...store.get('app', {}), ...n }); if ('zoom' in n) zoom(); if ('tray' in n) setTray(); changed(); return showLook();
 }
@@ -135,7 +143,8 @@ let template = null, source = null;
 const router = new Router(testing && process.env.P2PCHAT_ROUTER ? JSON.parse(process.env.P2PCHAT_ROUTER) : null, async () => /^(\d+\.\d+\.\d+\.\d+):/.exec((await outside(4)).ports.find((x) => !x.startsWith('v6')) ?? '')?.[1] ?? null);
 const shown = (m) => Object.assign(new Error(m), { shown: true });
 const CALLS = {
-  view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look() }),
+  view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look(), update: updater.state }),
+  checkUpdate: () => updater.check(true), getUpdate: () => { updater.get(); }, installUpdate: () => updater.install(), updatePage: () => shell.openExternal('https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest'),
   ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'markRead', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
   unstage: (key) => node.files.unstage(key),
   getFile: (srv, m, i, save) => node.files.get(srv, m, i, !!save),
@@ -143,9 +152,19 @@ const CALLS = {
   saveFile: async (srv, m, i) => { await node.files.saveCopy(srv, m, i); },
   showFile: (srv, m, i) => { const p = node.files.place(srv, m, i); if (!p || !fs.existsSync(p)) throw shown('This file was moved or deleted.'); shell.showItemInFolder(p); },
   gifs: () => node.files.gifs(), addGif: (key, w, l) => node.files.addStaged(key, w, l), dropGif: (id) => { node.files.dropGif(id); changed(); },
-  keepGif: async (srv, m, i, on) => { if (on) await node.files.keepGif(srv, m, i); else node.files.dropGif(node.files.need(srv, m, i).h); changed(srv); },
-  fileSettings: showPrefs, clearFiles: () => { node.files.clear(); return showPrefs(); },
-  setFileSettings: (o) => setPrefs({ ...(typeof o.auto === 'number' ? { auto: o.auto } : {}), ...(typeof o.online === 'boolean' ? { online: o.online } : {}), ...(typeof o.key === 'string' ? { key: o.key.trim() ? lock(o.key.trim()) : '' } : {}) }),
+  keepGif: async (srv, m, i, on) => { if (on) await node.files.keepGif(srv, m, i); else { const f = node.files.entry(srv, m, i); node.files.dropGif(f?.g ?? node.files.need(srv, m, i).h); } changed(srv); },
+  keepOnline: (o, on) => { if (on) node.files.keepOnline(o); else node.files.dropGif(o?.g); changed(); },
+  linkCard: async (url) => {
+    if (!prefs().links) return null; const r = await readWeb(String(url)); if (!r) return null; const { img, ...card } = r; if (!img) return card;
+    const pic = nativeImage.createFromBuffer(img), z = pic.getSize(); let bytes = img, w, l; if (!pic.isEmpty()) { const p = z.width > 800 ? pic.resize({ width: 800, quality: 'good' }) : pic; ({ width: w, height: l } = p.getSize()); bytes = p.toJPEG(82); } else if (sniff(img) !== 'image/webp') return card;
+    try { const f = await node.files.stage({ bytes, name: 'Link picture.' + (w ? 'jpg' : 'webp') }); return { ...card, key: f.key, w, l }; } catch { return card; }
+  },
+  fileSettings: showPrefs,
+  restart: () => { if (!testing) app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); setTimeout(() => { quitting = true; app.quit(); }, 200); },
+  storage: async () => { const u = node.files.usage(), d = await fs.promises.statfs(app.getPath('userData')), f = (l) => l.map((x) => [x.ts, x.size]), p = prefs(); return { others: f(u.others), mine: f(u.mine), fixed: f(u.fixed), chats: store.bytes(), cache: await session.defaultSession.getCacheSize(), free: d.bavail * d.bsize, days: p.days, room: p.room, all: p.auto >= MAX_FILE }; },
+  setStorage: (o) => { setPrefs({ ...(DAYS.includes(o.days) ? { days: o.days } : {}), ...(ROOMS.includes(o.room) ? { room: o.room } : {}) }); node.files.tidy(); },
+  freeSpace: async (days, own) => { node.files.clear({ days: DAYS.includes(days) ? days : 0, own: own === true }); await session.defaultSession.clearCache(); store.shrink(); },
+  setFileSettings: (o) => setPrefs({ ...(typeof o.auto === 'number' ? { auto: o.auto } : {}), ...(typeof o.online === 'boolean' ? { online: o.online } : {}), ...(typeof o.links === 'boolean' ? { links: o.links } : {}), ...(typeof o.key === 'string' ? { key: o.key.trim() ? lock(o.key.trim()) : '' } : {}) }),
   chooseFolder: async () => { const r = await dialog.showOpenDialog(win, { title: 'Save files to', defaultPath: prefs().dir, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? showPrefs() : setPrefs({ dir: r.filePaths[0] }); },
   searchGifs: async (q) => {
     const p = prefs(); const key = ourKey || (p.key && unlock(p.key)), words = String(q ?? '').trim().slice(0, 100); if (!p.online || !key) throw shown('Online search is off.');
@@ -250,7 +269,7 @@ app.whenReady().then(() => {
   const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchAudio(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
   const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
-  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => notes.add(srv, name, l), identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto } });
+  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => notes.add(srv, name, l), identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 } });
   protocol.handle('yapfile', (req) => serve(node.files, req));
 
   const mine = (e) => e.sender === win?.webContents;
@@ -278,7 +297,9 @@ app.whenReady().then(() => {
   });
   // Nobody wants an open microphone on a PC that just woke up.
   powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', fresh);
-  createWindow(); setTray(); keepBoot();
+  // Tests bring their own server and key. The normal app trusts only the built-in key.
+  updater = new Updater({ version: app.getVersion(), dir: path.join(dir, 'update'), exe: process.execPath, mode: () => look().updates, fetch: (...a) => web.fetch(...a), onChange: changed, quit: () => { quitting = true; app.quit(); }, ...(testing && process.env.P2PCHAT_UPDATE ? JSON.parse(process.env.P2PCHAT_UPDATE) : {}) });
+  createWindow(); setTray(); keepBoot(); if (!testing && app.isPackaged) updater.start();
 });
 app.on('before-quit', () => { quitting = true; });
 // Paths in the router are closed before the app ends.

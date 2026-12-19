@@ -2,7 +2,7 @@
 // `net` is the pipe to other people. The window supplies it over WebRTC; tests supply a fake one.
 //   net.join({ srv, topic })   net.leave(srv)   net.send(srv, peerId, object)   net.data(srv, peerId, r, bytes)
 // and it calls back: peerJoin(srv, peerId, userId), peerLeave(srv, peerId), receive(srv, peerId, object)
-import { words } from './format.js';
+import { atNames, mentions, words } from './format.js';
 import crypto from 'node:crypto';
 import { b64, checkInvite, idOf, invitePub, inviteProof, isPub, makeLink, newIdentity, newKey, open, pairKeys, pubOf, readLink, rid, seal, signer, unb64, userIdOf, verify } from './crypto.js';
 import { Files } from './files.js';
@@ -299,7 +299,7 @@ export class Node {
   }
   show(s, m) {
     const b = this.body(s, m);
-    return { id: m.id, ch: m.ch, by: m.by, x: b ? b.x : null, f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...m.re].map(([e, set]) => ({ e, n: set.size, mine: set.has(this.pub), who: [...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?') })) };
+    return { id: m.id, ch: m.ch, by: m.by, x: b ? b.x : null, ping: m.by !== this.pub && this.pings(s, b?.x), f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...m.re].map(([e, set]) => ({ e, n: set.size, mine: set.has(this.pub), who: [...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?') })) };
   }
   markRead(id, ch) {
     const s = this.srv.get(id), l = s?.st.messages.get(ch); if (!l?.length) return;
@@ -380,7 +380,7 @@ export class Node {
   /** Says what just arrived, for notifications. Only what this person can read and has not read yet. */
   tellNews(s, ids) {
     const l = ids.map((i) => s.st.byId.get(i)).filter((m) => m && !m.del && this.visible(s, m.ch) && m.rx > (s.read[m.ch] ?? 0)).sort(order);
-    if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, channel: s.st.channels.get(m.ch).name, name: s.st.members.get(m.by)?.name ?? '?', text: b ? words(b.x) || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
+    if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, ping: this.pings(s, b?.x), channel: s.st.channels.get(m.ch).name, name: s.st.members.get(m.by)?.name ?? '?', text: b ? words(b.x) || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
   }
 
   /** Decides whether the other side may read this server. */
@@ -450,7 +450,7 @@ export class Node {
     const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
     const s = this.srv.get(id); if (!s) return out;
     const online = new Set([this.pub, ...[...s.peers.values()].filter((p) => p.ok).map((p) => p.pub)]);
-    const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id) } : {}) }));
+    const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id) } : {}) }));
     const cur = channels.find((c) => c.id === ch && c.kind === 'text') ?? channels.find((c) => c.kind === 'text');
     const list = cur ? (s.st.messages.get(cur.id) ?? []).filter((m) => !m.del) : [];
     for (const m of list.slice(-Math.min(limit, 100))) if (m.f) this.files.want(s, m);
@@ -467,6 +467,12 @@ export class Node {
       delivery: mine ? { id: mine.id, waiting: readers.filter((m) => (s.known[m.pub] ?? 0) < mine.seq).map((m) => m.name), others: readers.length } : null };
     return out;
   }
+  /** Does this text mention the person here, by name or with @everyone? */
+  pings(s, x) {
+    if (!x?.includes('@')) return false; const names = [...s.st.members.values()].filter((m) => m.active).map((m) => m.name), me = s.st.members.get(this.pub)?.name, key = me + '\0' + names.join('\0');
+    if (s.at?.key !== key) s.at = { key, re: atNames(names), seen: new Map() }; let r = s.at.seen.get(x); if (r === undefined) { if (s.at.seen.size > 5000) s.at.seen.clear(); s.at.seen.set(x, r = mentions(x, s.at.re, me)); } return r;
+  }
+  unreadPings(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del && this.pings(s, this.body(s, m)?.x)), 0); }
   unread(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del), 0); }
 }
 export { TAG };

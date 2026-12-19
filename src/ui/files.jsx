@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Dialog, Form, Field, IB, Icon, Seg, call, host } from './base.jsx';
 import { Pop } from './panels.jsx';
+import { links } from '../core/format.js';
 
 export const size = (n) => n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`;
 const url = (...a) => 'yapfile://f/' + a.map(encodeURIComponent).join('/');
@@ -29,6 +30,22 @@ export function Tray({ t }) {
 }
 export const Choose = ({ add, accept, children }) => { const r = useRef(); return <><input ref={r} type="file" multiple accept={accept} hidden onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />{children(() => r.current.click())}</>; };
 
+/** Previews for the links being written. They are read while typing, and sent along with the message. */
+export function useLinks(text, on) {
+  const map = useRef(new Map()).current, [, draw] = useState(0), alive = useRef(true), free = (c) => { if (c?.key) call('unstage', c.key); };
+  useEffect(() => () => { alive.current = false; for (const x of map.values()) { x.gone = true; free(x.card); } map.clear(); }, []);
+  const start = () => { for (const u of links(text)) if (!map.has(u)) { const x = { card: null }; map.set(u, x); x.wait = call('linkCard', u).then((c) => { if (x.gone) return free(c); x.card = c; if (alive.current) draw((n) => n + 1); }, () => {}); } };
+  useEffect(() => { const now = on ? links(text) : []; for (const [u, x] of map) if (!now.includes(u)) { x.gone = true; free(x.card); map.delete(u); } if (!now.length) return; const t = setTimeout(start, 350); return () => clearTimeout(t); }, [text, on]);
+  const cards = () => on ? links(text).map((u) => map.get(u)).filter((x) => x?.card && !x.no).map((x) => x.card) : [];
+  return { l: cards(), drop: (c) => { map.get(c.u).no = true; draw((n) => n + 1); }, ready: async () => { if (!on || !links(text).length) return []; start(); await Promise.race([Promise.all([...map.values()].map((x) => x.wait)), new Promise((r) => setTimeout(r, 4000))]); return cards(); }, sent: (l) => { for (const c of l) map.delete(c.u); } };
+}
+export const LinkTray = ({ t }) => t.l.length > 0 && <div class="tray lt" aria-label="Link previews">{t.l.map((c) => <div key={c.u}>{c.key ? <img src={url('s', c.key)} alt="" /> : <Icon n="file" s={22} />}<span><b title={c.c}>{c.c}</b><small>{c.o || new URL(c.u).hostname}</small></span><IB icon="x" size={16} label="Send without preview" onClick={() => t.drop(c)} /></div>)}</div>;
+function Card({ srv, m, f, act }) {
+  const [bad, setBad] = useState(false), host = new URL(f.u).hostname.replace(/^www\./, ''), video = /^((m|music)\.)?youtube\.com$|^youtu\.be$/.test(host);
+  return <a class="lcard" href={f.u} title={f.u} onClick={(e) => { e.preventDefault(); call('open', f.u); }}><small>{f.o && !f.o.toLowerCase().startsWith(host) ? `${f.o} · ${host}` : host}</small><strong>{f.c}</strong>
+    {f.id && !bad && (f.st === 'here' ? <span class="lpic" style={fit(f, 400, 260)}><img src={url('m', srv.id, m.id, f.i)} alt="" onError={() => setBad(true)} />{video && <i aria-hidden="true" />}</span> : f.st === 'none' ? <button type="button" class="btn" onClick={(e) => { e.preventDefault(); e.stopPropagation(); act('getFile', m.id, f.i, false); }}>Show picture</button> : <span class="lpic" style={fit(f, 400, 260)} />)}</a>;
+}
+
 /* ---- files inside a message ---- */
 function status(f) {
   if (f.err) return f.err;
@@ -38,7 +55,7 @@ function status(f) {
 }
 function Row({ at, f, own, act }) {
   const busy = f.st !== 'here' && f.st !== 'none', go = (name, ...a) => () => act(name, ...at, ...a);
-  return <div class="file"><Icon n="file" s={24} /><div><strong title={f.n}>{f.n}</strong><small class={f.err ? 'warn' : ''}>{own && f.st === 'none' && !f.err ? `${size(f.s)}, moved or changed on this PC` : status(f)}</small>{busy && <progress max="1" value={f.part} aria-label={`Download of ${f.n}`} />}</div>
+  return <div class="file"><Icon n="file" s={24} /><div><strong title={f.n}>{f.n}</strong><small class={f.err ? 'warn' : ''}>{own && f.st === 'none' && !f.err ? `${size(f.s)}, no longer on this PC` : status(f)}</small>{busy && <progress max="1" value={f.part} aria-label={`Download of ${f.n}`} />}</div>
     {busy ? <IB icon="x" label="Cancel download" onClick={go('cancelFile')} /> : f.st === 'none' ? <IB icon="get" label="Download" onClick={go('getFile', true)} /> : f.saved ? <IB icon="folder" label="Show in folder" onClick={go('showFile')} /> : <IB icon="get" label="Save to my folder" onClick={go('saveFile')} />}</div>;
 }
 function Online({ f, show }) {
@@ -49,6 +66,7 @@ function Online({ f, show }) {
 export function Attached({ srv, m, own, act, zoom, online }) {
   const [broken, setBroken] = useState({});
   return m.f.map((f) => {
+    if (f.u) return <Card key={f.i} srv={srv} m={m} f={f} act={act} />;
     if (f.g) return <Online key={f.i} f={f} show={online} />;
     const at = [m.id, f.i], k = broken[f.i] ? '' : kind(f.t), src = url('m', srv.id, m.id, f.i), bad = () => setBroken((b) => ({ ...b, [f.i]: true })), row = <Row at={at} f={f} own={own} act={act} />;
     if (k === 'image' && f.st === 'here') return <button key={f.i} type="button" class="pic" style={fit(f)} aria-label={`Open ${f.n}`} onClick={() => zoom({ m, i: f.i })}><img src={src} alt={f.n} onError={bad} /></button>;
@@ -58,7 +76,7 @@ export function Attached({ srv, m, own, act, zoom, online }) {
     return <div key={f.i}>{row}</div>;
   });
 }
-export const gifOf = (m) => m.f.find((f) => f.id && f.st === 'here' && isGif(f.t));
+export const gifOf = (m) => m.f.find((f) => !f.u && (f.g || f.id && f.st === 'here' && isGif(f.t)));
 /** One picture, as large as the window allows. */
 export function Zoom({ srv, at, act, close }) {
   const ref = useRef(), m = srv.messages.find((x) => x.id === at.m.id), f = m?.f.find((x) => x.i === at.i);
@@ -69,34 +87,52 @@ export function Zoom({ srv, at, act, close }) {
 
 /* ---- GIFs ---- */
 export function Gifs({ at, close, send, settings }) {
-  const [tab, setTab] = useState(null), [l, setL] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), load = () => call('gifs').then(setL);
-  useEffect(() => { load(); call('fileSettings').then((s) => setTab((t) => t ?? (s.online && s.key ? 'web' : 'own'))); }, []);
+  const [tab, setTab] = useState(null), [l, setL] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [web, setWeb] = useState(false), load = () => call('gifs').then(setL);
+  useEffect(() => { load(); call('fileSettings').then((s) => { setWeb(s.online); setTab((t) => t ?? (s.online && s.key ? 'web' : 'own')); }); }, []);
   const add = async (files) => { setBusy(true); setErr(''); for (const x of files) try { const f = await ready(x); await call('addGif', f.key, f.w, f.l); } catch (e) { setErr(e.message); } setBusy(false); load(); };
-  return <Pop at={at} close={close} cls="emo gifs" label="GIFs"><Seg label="Where from" value={tab} options={[['web', 'Search online'], ['own', 'My GIFs']]} set={setTab} />
-    {!tab ? null : tab === 'web' ? <Web send={send} settings={settings} /> : <><div class="gg">{l?.map((g) => <div key={g.id}><button type="button" title={g.name} aria-label={`Send ${g.name}`} onClick={() => send({ gif: g.id })}><img src={url('g', g.id)} alt="" loading="lazy" /></button><IB icon="x" size={14} label={`Remove ${g.name} from my GIFs`} onClick={async () => { await call('dropGif', g.id); load(); }} /></div>)}</div>
-      {l && !l.length && <p class="note">Your own collection is empty. Add GIFs from this PC, or use the star on a GIF someone sent.</p>}{err && <p class="err" role="alert">{err}</p>}
+  return <Pop at={at} close={close} cls="emo gifs" label="GIFs"><Seg label="Where from" value={tab} options={[['web', 'Search online'], ['own', 'My GIFs']]} set={(t) => { setTab(t); load(); }} />
+    {!tab ? null : tab === 'web' ? <Web send={send} settings={settings} /> : <><div class="gg">{l?.filter((g) => web || !g.g).map((g) => <div key={g.id}><button type="button" title={g.name} aria-label={`Send ${g.name}`} onClick={() => send({ gif: g.id })}><img src={g.g ?? url('g', g.id)} alt="" loading="lazy" /></button><IB icon="x" size={14} label={`Remove ${g.name} from my GIFs`} onClick={async () => { await call('dropGif', g.id); load(); }} /></div>)}</div>
+      {l && !l.length && <p class="note">Your own collection is empty. Add GIFs from this PC, or use the star on any GIF.</p>}{!web && l?.some((g) => g.g) && <p class="note">Favorites from KLIPY are hidden while online GIFs are off.</p>}{err && <p class="err" role="alert">{err}</p>}
       <Choose add={add} accept=".gif,.webp">{(open) => <button type="button" class="btn" disabled={busy} onClick={open}>{busy ? 'Adding…' : 'Add GIFs from this PC'}</button>}</Choose></>}</Pop>;
 }
 function Web({ send, settings }) {
-  const [on, setOn] = useState(null), [q, setQ] = useState(''), [r, setR] = useState(null), [err, setErr] = useState(''), input = useRef();
+  const [on, setOn] = useState(null), [q, setQ] = useState(''), [r, setR] = useState(null), [err, setErr] = useState(''), [fav, setFav] = useState(new Set()), input = useRef(), favs = () => call('gifs').then((l) => setFav(new Set(l.map((g) => g.id)))); useEffect(() => { favs(); }, []);
+  const star = async (g) => { try { await call('keepOnline', { g: g.g, n: g.n, w: g.w, l: g.l }, !fav.has(g.g)); favs(); } catch (e) { setErr(e.message); } };
   useEffect(() => { call('fileSettings').then((s) => setOn(s.online && s.key)); }, []); useEffect(() => input.current?.focus(), [on]);
   useEffect(() => { if (!on) return; let live = true; const t = setTimeout(() => call('searchGifs', q).then((x) => { if (live) { setR(x); setErr(''); } }, (e) => live && setErr(e.message)), q.trim() ? 400 : 0); return () => { live = false; clearTimeout(t); }; }, [q, on]);
   if (on === null) return null;
   if (!on) return <div class="gg-off"><p>Online search is off. When it is on, KLIPY gets the words you search for and your IP address.</p><button type="button" class="btn" onClick={settings}>Open settings</button></div>;
-  return <><label class="find"><Icon n="search" s={16} /><input ref={input} value={q} placeholder="Search KLIPY" aria-label="Search KLIPY" onInput={(e) => setQ(e.target.value)} /></label>{err && <p class="err" role="alert">{err}</p>}{r && !r.length && <p class="note">No GIFs found.</p>}<div class="gg">{r?.map((g) => <div key={g.g}><button type="button" title={g.n} aria-label={`Send ${g.n}`} onClick={() => send({ g: g.g, n: g.n, w: g.w, l: g.l })}><img src={g.small} alt="" loading="lazy" /></button></div>)}</div>
+  return <><label class="find"><Icon n="search" s={16} /><input ref={input} value={q} placeholder="Search KLIPY" aria-label="Search KLIPY" onInput={(e) => setQ(e.target.value)} /></label>{err && <p class="err" role="alert">{err}</p>}{r && !r.length && <p class="note">No GIFs found.</p>}<div class="gg">{r?.map((g) => <div key={g.g}><button type="button" title={g.n} aria-label={`Send ${g.n}`} onClick={() => send({ g: g.g, n: g.n, w: g.w, l: g.l })}><img src={g.small} alt="" loading="lazy" /></button><IB icon="star" size={15} class={fav.has(g.g) ? 'lit' : ''} label={fav.has(g.g) ? 'Remove from my GIFs' : 'Add to my GIFs'} onClick={() => star(g)} /></div>)}</div>
     <small class="by">Powered by KLIPY</small></>;
 }
 
 /* ---- settings ---- */
+const AGES = [[30, '1 month'], [90, '3 months'], [365, '1 year']];
+/** What the app keeps on this PC, and how to get the space back. */
+export function StorageSettings() {
+  const [s, setS] = useState(null), [ask, setAsk] = useState(false), load = () => call('storage').then(setS), put = async (o) => { await call('setStorage', o); load(); }; useEffect(() => { load(); }, []);
+  if (!s) return null; const sum = (l) => l.reduce((n, x) => n + x[1], 0), parts = [['Files from others', sum(s.others), 'p1'], ['Copies of files you sent', sum(s.mine), 'p2'], ['My GIFs and pinned files', sum(s.fixed), 'p3'], ['Messages', s.chats, 'p4'], ['Temporary files', s.cache, 'p5']], all = parts.reduce((n, p) => n + p[1], 0);
+  return <><div class="stor"><p><strong>{size(all)}</strong> used by Yapyard, {size(s.free)} free on this disk</p><div class="sbar" aria-hidden="true">{parts.map(([n, b, c]) => b > 0 && <i key={n} class={c} style={{ flexGrow: b }} />)}</div><ul>{parts.map(([n, b, c]) => <li key={n}><i class={c} /><span>{n}</span><b>{size(b)}</b></li>)}</ul></div>
+    <div class="row"><div><strong>Free up space</strong><p>Removes files from chats on this PC. Messages, your GIFs, pinned files and files saved in your own folders stay.</p></div><button class="btn" onClick={() => setAsk(true)}>Choose what to remove</button></div>
+    <div class="row"><div><strong>Remove old files by themselves</strong><p>{s.days ? 'Files from others go when their message is older than this. You can download them again while someone still has them.' : 'Files stay until you remove them.'}</p></div><Seg label="Remove old files by themselves" value={s.days} options={[[0, 'Never'], ...AGES]} set={(days) => put({ days })} /></div>
+    {!s.all && <div class="row"><div><strong>Space for files from others</strong><p>When it is full, new files wait until you download them.</p></div><Seg label="Space for files from others" value={s.room} options={[[1, '1 GB'], [5, '5 GB'], [20, '20 GB'], [100, '100 GB']]} set={(room) => put({ room })} /></div>}
+    {ask && <FreeUp s={s} close={() => { setAsk(false); load(); }} />}</>;
+}
+function FreeUp({ s, close }) {
+  const [days, setDays] = useState(30), [own, setOwn] = useState(false), end = days ? Date.now() - days * 864e5 : Infinity, n = [...s.others, ...own ? s.mine : []].reduce((k, [ts, b]) => k + (ts < end ? b : 0), s.cache);
+  return <Dialog title="Free up space" onClose={close}><Form danger button={`Remove ${size(n)}`} go={async () => { await call('freeSpace', days, own); close(); }}><div class="field"><span>Files older than</span><Seg label="Files older than" value={days} options={[...AGES, [0, 'All files']]} set={setDays} /></div>
+    <label class="row tog"><div><strong>Also files I sent</strong><p>Friends who do not have them yet can no longer get them from you.</p></div><input type="checkbox" role="switch" checked={own} onChange={(e) => setOwn(e.target.checked)} /></label><p class="note">Removed files show a download button. They come back only while another member still has them.</p></Form></Dialog>;
+}
+
 const MB = 1024 ** 2, ALL = 10 * 1024 * MB; // the largest file that can be sent, so it means all of them
 export function FileSettings() {
   const [s, setS] = useState(null), [key, setKey] = useState(''), [ask, setAsk] = useState(false), put = async (o) => setS(await call('setFileSettings', o));
   useEffect(() => { call('fileSettings').then(setS); }, []);
   if (!s) return null;
   return <><div class="row"><div><strong>Save files to</strong><p class="path">{s.dir}</p></div><button class="btn" onClick={async () => setS(await call('chooseFolder'))}>Change</button></div>
-    <div class="row"><div><strong>Get files by themselves up to</strong><p>They then stay available when the sender is offline. {s.auto >= ALL ? 'Every file comes by itself, as long as your disk keeps 10 GB free.' : s.auto ? 'Larger ones wait until you download them. Together they use up to 5 GB.' : 'Now every file waits until you download it.'}</p></div><Seg label="Get files by themselves up to" value={s.auto} options={[[0, 'Never'], [25 * MB, '25 MB'], [100 * MB, '100 MB'], [500 * MB, '500 MB'], [ALL, 'No limit']]} set={(auto) => put({ auto })} /></div>
-    <div class="row"><div><strong>Files kept by the app</strong><p>{size(s.used)} used. Freeing space removes what you got from others. Your own files and GIFs stay.</p></div><button class="btn" disabled={!s.used} onClick={async () => setS(await call('clearFiles'))}>Free up space</button></div>
+    <div class="row"><div><strong>Get files by themselves up to</strong><p>They then stay available when the sender is offline. {s.auto >= ALL ? 'Every file comes by itself, as long as your disk keeps 10 GB free.' : s.auto ? 'Larger ones wait until you download them.' : 'Now every file waits until you download it.'}</p></div><Seg label="Get files by themselves up to" value={s.auto} options={[[0, 'Never'], [25 * MB, '25 MB'], [100 * MB, '100 MB'], [500 * MB, '500 MB'], [ALL, 'No limit']]} set={(auto) => put({ auto })} /></div>
     <label class="row tog"><div><strong>Online GIFs</strong><p>Search GIFs on KLIPY and show the ones friends send from there. KLIPY gets your IP address and the words you search for.</p></div><input type="checkbox" role="switch" checked={s.online} onChange={(e) => put({ online: e.target.checked })} /></label>
+    <label class="row tog"><div><strong>Link previews</strong><p>When you write a link, your PC reads the page and sends its title and picture along. The website gets your IP address. Friends who read your message do not contact it.</p></div><input type="checkbox" role="switch" checked={s.links} onChange={(e) => put({ links: e.target.checked })} /></label>
     {s.online && !s.ours && <div class="row"><div><strong>KLIPY key</strong><p>{s.key ? 'A key is saved on this PC.' : <>Searching needs a key from a <a href="https://klipy.com/developers" onClick={(e) => { e.preventDefault(); call('open', 'https://klipy.com/developers'); }}>KLIPY developer account</a>. GIFs from friends show without it.</>}</p></div>{s.key ? <button class="btn" onClick={() => put({ key: '' })}>Remove</button> : <button class="btn" onClick={() => setAsk(true)}>Enter key</button>}</div>}
     {ask && <Dialog title="Enter your KLIPY key" onClose={() => setAsk(false)}><Form button="Save key" go={async () => { await put({ key }); setKey(''); setAsk(false); }}><Field label="Key" type="password" value={key} autofocus onInput={(e) => setKey(e.target.value)} /></Form></Dialog>}</>;
 }

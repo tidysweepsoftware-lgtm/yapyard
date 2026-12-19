@@ -49,5 +49,8 @@ export class Store {
     });
   }
   tx(fn) { this.db.exec('BEGIN'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; } }
+  /** How large the messages are on disk, and giving back the space of what was deleted. */
+  bytes() { const n = (p) => Object.values(this.db.prepare('PRAGMA ' + p).get())[0]; return n('page_count') * n('page_size'); }
+  shrink() { this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); const n = (p) => Object.values(this.db.prepare('PRAGMA ' + p).get())[0]; if (n('freelist_count') * n('page_size') > 2 ** 20) { this.db.exec('VACUUM'); this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } }
   close() { this.db.close(); }
 }

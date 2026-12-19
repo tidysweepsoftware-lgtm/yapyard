@@ -31,6 +31,9 @@ export function sniff(b) {
 
 const side = (v) => Number.isInteger(v) && v > 0 && v <= 20000 ? v : 0;
 export const ONLINE = /^https:\/\/static\.klipy\.com\/[\w./-]{1,200}\.(webp|gif)$/;
+const line = (t, n) => typeof t === 'string' ? [...t.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, n).join('') : '';
+/** A link preview: the link `u`, its title `c` and its site `o`. With a picture it is also a file, so older versions show that. */
+export function readCard(f) { if (typeof f?.u !== 'string' || f.u.length > 1000 || !/^https?:\/\/[^\s<>"]+$/i.test(f.u) || !URL.canParse(f.u)) return null; const c = line(f.c, 200); return c ? { u: f.u, c, o: line(f.o, 80) } : null; }
 /** Reads the file list someone else put in a message. Anything odd is left out. */
 export function readEntries(l, max) {
   if (!Array.isArray(l)) return [];
@@ -38,8 +41,9 @@ export function readEntries(l, max) {
     if (!f || typeof f !== 'object') return null;
     const w = side(f.w), t = side(f.l), size = w && t ? { w, l: t } : { w: 0, l: 0 };
     if (typeof f.g === 'string') return ONLINE.test(f.g) && !f.g.includes('..') ? { g: f.g, n: fileName(f.n), ...size } : null;
+    const card = readCard(f); if (card && f.h === undefined) return { n: card.c, ...card };
     if (typeof f.h !== 'string' || !/^[\w-]{43}$/.test(f.h) || !Number.isSafeInteger(f.s) || f.s < 0 || f.s > MAX_FILE) return null;
-    return { n: fileName(f.n), s: f.s, h: f.h, t: TYPES.includes(f.t) ? f.t : '', ...size };
+    return { n: fileName(f.n), s: f.s, h: f.h, t: TYPES.includes(f.t) ? f.t : '', ...size, ...(/^image\//.test(f.t) && card) };
   });
 }
 

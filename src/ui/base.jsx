@@ -1,6 +1,6 @@
 // Small parts every screen uses.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { parse } from '../core/format.js';
+import { atNames, parse } from '../core/format.js';
 
 export const host = window.host, call = host.call;
 export const COLORS = ['#d98a5b', '#5b9bd9', '#6bb58a', '#c97fb5', '#c9b45b', '#8d86d6', '#d97070', '#5bb8bd'];
@@ -38,20 +38,28 @@ export function Avatar({ id, color = 0, s = 40, drawn, src }) {
 }
 /** Two letters for a name. Emoji are left out, unless the name has nothing else. */
 export const initials = (n) => { const w = n.split(/\s+/).map((x) => x.match(/[\p{L}\p{N}]/gu)).filter(Boolean); return w.length ? ((w[0][0]) + (w[1]?.[0] ?? w[0][1] ?? '')).toUpperCase() : [...new Intl.Segmenter().segment(n.trim())][0]?.segment ?? '?'; };
+/** The new data, with every part that did not change taken from the old data, so the window can see what is really new. Lists are matched by id. */
+export function keep(a, b) {
+  if (a === b || !a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return b;
+  if (Array.isArray(b)) { const ids = b[0]?.id !== undefined && a.length ? new Map(a.map((x) => [x?.id, x])) : null, out = b.map((x, i) => keep(ids ? ids.get(x?.id) : a[i], x)); return out.length === a.length && out.every((x, i) => x === a[i]) ? a : out; }
+  const k = Object.keys(b), out = {}; let same = k.length === Object.keys(a).length; for (const x of k) { out[x] = keep(a[x], b[x]); if (out[x] !== a[x] || !(x in a)) same = false; } return same ? a : out;
+}
 export const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 export const dayKey = (t) => new Date(t).toDateString();
 export const dayName = (t) => { const d = dayKey(t), n = Date.now(); return d === dayKey(n) ? 'Today' : d === dayKey(n - 864e5) ? 'Yesterday' : new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
 export const list = (a) => a.length < 2 ? a.join('') : a.length > 3 ? `${a[0]}, ${a[1]} and ${a.length - 2} others` : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 const Spoiler = ({ children }) => { const [on, setOn] = useState(false); return on ? <span class="spo on">{children}</span> : <button type="button" class="spo" aria-label="Spoiler. Click to show" onClick={() => setOn(true)}><span aria-hidden="true">{children}</span></button>; };
-const part = (p) => {
-  if (typeof p === 'string') return p; const k = p.kids?.map(p.t === 'pre' ? (c) => <span class={[c.c !== undefined && 'c' + c.c, c.bg !== undefined && 'k' + c.bg, c.b && 'cb', c.u && 'cu'].filter(Boolean).join(' ') || undefined}>{c.x}</span> : part);
+/** Marks @Name in plain text. `at` is { names, me }. */
+const tags = (x, at) => { if (!at || !x.includes('@')) return x; const out = []; let n = 0; for (const m of x.matchAll(at.re ??= atNames(at.names))) { const k = m[1].toLowerCase(); out.push(x.slice(n, m.index), <span class={`tag-at ${k === 'everyone' || k === at.me?.toLowerCase() ? 'mine' : ''}`}>{m[0]}</span>); n = m.index + m[0].length; } out.push(x.slice(n)); return out; };
+const part = (at) => (p) => {
+  if (typeof p === 'string') return tags(p, at); const k = p.kids?.map(p.t === 'pre' ? (c) => <span class={[c.c !== undefined && 'c' + c.c, c.bg !== undefined && 'k' + c.bg, c.b && 'cb', c.u && 'cu'].filter(Boolean).join(' ') || undefined}>{c.x}</span> : part(at));
   switch (p.t) {
     case 'a': return <a href={p.x} onClick={(e) => { e.preventDefault(); call('open', p.x); }}>{p.x}</a>; case 'code': return <code>{p.x}</code>; case 'pre': return <code class="pre">{k}</code>;
     case 'spoiler': return <Spoiler>{k}</Spoiler>; case 'q': return <span class="quo">{k}</span>; case 'h1': case 'h2': case 'h3': return <strong class={'hd ' + p.t}>{k}</strong>; default: return <p.t>{k}</p.t>;
   }
 };
 /** A message with its links, text styles and color codes. */
-export function Text({ x }) { return useMemo(() => parse(x).map(part), [x]); }
+export function Text({ x, at }) { return useMemo(() => parse(x).map(part(at)), [x, at]); }
 
 /* ---- windows on top ---- */
 export function Dialog({ title, onClose, children }) {

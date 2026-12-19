@@ -5,16 +5,16 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { rid, sha } from './crypto.js';
-import { MAX_FILE, MAX_FILES, PIECE, cleanPhoto, fileId, fileName, pieces, sniff } from './filekit.js';
+import { MAX_FILE, MAX_FILES, PIECE, cleanPhoto, fileId, fileName, pieces, readCard, readEntries, sniff } from './filekit.js';
 
 const MB = 2 ** 20, COPY = 100 * MB, KEEP = 5 * 2 ** 30, SPARE = 10 * 2 ** 30, WINDOW = 4, ACTIVE = 3, WEEK = 7 * 864e5, QUIET = 120_000;
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 const isGif = (t) => t === 'image/gif' || t === 'image/webp';
 
 export class Files {
-  constructor({ node, dir, saveDir = () => dir, auto = () => 25 * MB }) {
-    Object.assign(this, { node, store: node.store, dir, saveDir, auto });
-    this.staged = new Map(); this.jobs = new Map(); this.asked = new Map(); this.skip = new Set(); this.failed = new Map(); this.seen = new Map(); this.closed = false;
+  constructor({ node, dir, saveDir = () => dir, auto = () => 25 * MB, days = () => 0, room = () => KEEP }) {
+    Object.assign(this, { node, store: node.store, dir, saveDir, auto, days, room });
+    this.staged = new Map(); this.jobs = new Map(); this.asked = new Map(); this.skip = new Set(node.store.get('skip', [])); this.failed = new Map(); this.seen = new Map(); this.closed = false;
     if (dir) fs.mkdirSync(dir, { recursive: true });
   }
   /** Called once the servers are loaded: goes on with stopped downloads and clears leftovers. */
@@ -23,7 +23,7 @@ export class Files {
     for (const g of this.store.gets()) if (!this.here(g.id)) this.begin(g);
     const known = new Set([...this.store.files().map((f) => path.basename(f.path)), ...[...this.jobs.keys()].map((k) => k + '.part')]);
     for (const f of fs.readdirSync(this.dir)) if (!known.has(f)) fs.rmSync(path.join(this.dir, f), { force: true });
-    this.sweep(); this.timer = setInterval(() => this.tick(), 10_000); this.timer.unref?.();
+    this.sweep(); this.tidy(); this.timer = setInterval(() => this.tick(), 10_000); this.timer.unref?.();
   }
   async stop() { this.closed = true; clearInterval(this.timer); clearTimeout(this.sweeping); for (const t of this.told?.values() ?? []) clearTimeout(t); for (const j of this.jobs.values()) await j.fh?.close().catch(() => {}); }
   tell(srv) { this.told ??= new Map(); if (!this.told.has(srv)) this.told.set(srv, setTimeout(() => { this.told.delete(srv); if (!this.closed) this.node.onChange(srv); }, 250)); }
@@ -40,7 +40,7 @@ export class Files {
   /** Is there room to get a file by itself? All of them together stay under 5 GB. With no limit, some of the disk stays free. */
   fits(size) {
     let due = size; for (const j of this.jobs.values()) if (!j.manual) due += j.size;
-    if (this.auto() < MAX_FILE) return this.used() + due < KEEP;
+    if (this.auto() < MAX_FILE) return this.used() + due < this.room();
     try { const d = this.disk(this.dir); return d.bavail * d.bsize - due > SPARE; } catch { return false; }
   }
   disk(dir) { return fs.statfsSync(dir); }
@@ -50,9 +50,9 @@ export class Files {
   }
   need(srv, m, i) { const f = this.entry(srv, m, i); if (!f?.h) throw oops('This file was deleted.'); return f; }
   show(f, i) {
-    if (!f) return null; if (f.g) return { i, ...f };
+    if (!f) return null; if (f.g) return { i, ...f, fav: this.gifs().some((g) => g.id === f.g) }; if (!f.h) return { i, ...f };
     const row = this.here(f.h), j = this.jobs.get(f.h), t = row ? row.type : f.t;
-    return { i, n: f.n, s: f.s, t, fav: isGif(t) && this.gifs().some((g) => g.id === f.h), w: f.w, l: f.l, id: f.h, st: row ? 'here' : !j ? 'none' : !j.src.size ? 'wait' : j.on ? 'get' : 'queue', part: j ? (f.s ? j.done / f.s : 1) : 0, rate: j?.on ? j.rate : 0, saved: !!row && !row.kept || !!row?.saved && fs.existsSync(row.saved), err: this.failed.get(f.h) ?? '' };
+    return { i, n: f.n, s: f.s, t, fav: isGif(t) && this.gifs().some((g) => g.id === f.h), w: f.w, l: f.l, ...(f.u && { u: f.u, c: f.c, o: f.o }), id: f.h, st: row ? 'here' : !j ? 'none' : !j.src.size ? 'wait' : j.on ? 'get' : 'queue', part: j ? (f.s ? j.done / f.s : 1) : 0, rate: j?.on ? j.rate : 0, saved: !!row && !row.kept || !!row?.saved && fs.existsSync(row.saved), err: this.failed.get(f.h) ?? '' };
   }
 
   /* ---- getting ready to send ---- */
@@ -90,8 +90,9 @@ export class Files {
     if (!Array.isArray(l)) return []; if (l.length > MAX_FILES) throw oops(`A message can have up to ${MAX_FILES} files.`);
     return l.map((f) => {
       if (f.g) return { g: f.g, n: f.n, w: f.w, l: f.l };
-      const x = f.gif ? this.gifs().find((g) => g.id === f.gif) : this.staged.get(f.key); if (!x || !this.here(x.id)) throw oops('A file is no longer there. Take it out and add it again.');
-      return { n: x.name, s: x.size, h: x.id, t: x.type, w: x.w ?? f.w, l: x.l ?? f.l };
+      const card = readCard(f); if (card && !f.key) return card;
+      const x = f.gif ? this.gifs().find((g) => g.id === f.gif) : this.staged.get(f.key); if (!x || !this.here(x.id)) { if (x?.g) return { g: x.g, n: x.name, w: x.w, l: x.l }; throw oops('A file is no longer there. Take it out and add it again.'); }
+      return { n: x.name, s: x.size, h: x.id, t: x.type, w: x.w ?? f.w, l: x.l ?? f.l, ...card };
     });
   }
   sent(l) { for (const f of l ?? []) if (f.key) this.staged.delete(f.key); }
@@ -103,7 +104,10 @@ export class Files {
     const all = this.gifs(); if (!all.some((g) => g.id === id)) this.store.set('gifs', [{ id, name, size, type, w, l }, ...all]);
   }
   addStaged(key, w, l) { const f = this.staged.get(key); if (!f) return; try { this.addGif({ ...f, w, l }); } finally { this.unstage(key); } }
+  /** An online GIF: only its address is kept. */
+  keepOnline(o) { const f = readEntries([o], 1)[0]; if (!f?.g) throw oops('This GIF cannot be added.'); const all = this.gifs(); if (!all.some((g) => g.id === f.g)) this.store.set('gifs', [{ id: f.g, g: f.g, name: f.n, size: 0, type: 'image/webp', w: f.w, l: f.l }, ...all]); }
   async keepGif(srv, m, i) {
+    const on = this.entry(srv, m, i); if (on?.g) return this.keepOnline(on);
     const f = this.need(srv, m, i), row = this.here(f.h); if (!row) throw oops('This GIF has not arrived yet.');
     if (!row.kept) { const to = path.join(this.dir, f.h); await fsp.copyFile(row.path, to); this.put(f.h, { ...row, path: to, kept: true, saved: row.path }); }
     this.addGif({ id: f.h, name: f.n, size: f.s, type: row.type, w: f.w, l: f.l });
@@ -113,14 +117,14 @@ export class Files {
   /* ---- asking for a file ---- */
   /** `save` puts it in the person's own folder. Otherwise the app keeps it for showing in the chat. */
   get(srv, m, i, save) {
-    const f = this.need(srv, m, i); this.skip.delete(f.h); this.failed.delete(f.h);
+    const f = this.need(srv, m, i); if (this.skip.delete(f.h)) this.saveSkip(); this.failed.delete(f.h);
     if (!this.here(f.h) && !this.jobs.has(f.h)) this.begin({ id: f.h, size: f.s, srv, m, i, name: f.n, to: save ? this.saveDir() : '', manual: true });
     this.tell(srv);
   }
-  cancel(srv, m, i) { const f = this.need(srv, m, i), j = this.jobs.get(f.h); this.skip.add(f.h); if (j) this.drop(j); this.tell(srv); }
+  cancel(srv, m, i) { const f = this.need(srv, m, i), j = this.jobs.get(f.h); this.skip.add(f.h); this.saveSkip(); if (j) this.drop(j); this.tell(srv); }
   /** Gets files up to the chosen size by itself, so they stay available when the sender is offline. */
   want(s, r) {
-    if (!this.dir || !this.auto() || !r.f || r.del || r.by === this.node.pub || !s.st.canSee(this.node.pub, r.ch)) return;
+    if (!this.dir || !this.auto() || !r.f || r.del || r.by === this.node.pub || !s.st.canSee(this.node.pub, r.ch) || (this.days() && r.ts < this.node.now() - this.days() * 864e5)) return;
     (this.node.body(s, r)?.f ?? []).forEach((f, i) => { if (f?.h && f.s <= this.auto() && !this.jobs.has(f.h) && !this.skip.has(f.h) && !this.failed.has(f.h) && !this.here(f.h) && this.fits(f.s)) this.begin({ id: f.h, size: f.s, srv: s.info.id, m: r.id, i, name: f.n, to: '' }); });
   }
   wantNew(s) { if (this.dir && this.auto()) for (const r of s.st.byId.values()) if (r.f && r.ts > this.node.now() - WEEK) this.want(s, r); }
@@ -142,7 +146,7 @@ export class Files {
   }
   kick() { let n = 0; for (const j of this.jobs.values()) if (j.on) n++; for (const j of this.jobs.values()) { if (!j.on && j.src.size && n < ACTIVE) { j.on = true; n++; } if (j.on) this.run(j).catch((e) => this.fail(j, e)); } }
   tick() {
-    const now = Date.now();
+    const now = Date.now(); if (now - this.tidied > 3600e3) this.tidy();
     for (const a of [...this.asked.values()]) { const p = a.j.src.get(a.peerId); if (p && now - Math.max(a.at, p.at) > QUIET) this.lose(a.j, a.peerId); }
     for (const j of this.jobs.values()) if (!j.src.size && now - j.at > 25_000) this.ask(j);
   }
@@ -248,12 +252,23 @@ export class Files {
     for (const f of this.store.files()) if (!keep.has(f.id)) this.forget(f);
   }
   forget(f) { this.store.dropFile(f.id); this.seen.delete(f.id); if (f.kept && path.dirname(f.path) === path.resolve(this.dir)) fs.rmSync(f.path, { force: true }); }
-  /** Frees space: files that came from others go, own ones and saved GIFs stay. */
-  clear() {
-    const mine = new Set(this.gifs().map((g) => g.id)); for (const s of this.node.srv.values()) for (const r of s.st.byId.values()) if (r.f && r.by === this.node.pub) for (const f of this.node.body(s, r)?.f ?? []) if (f?.h) mine.add(f.h);
-    for (const f of this.store.files()) if (f.kept && !mine.has(f.id)) { this.forget(f); this.skip.add(f.id); }
-    this.node.onChange();
+  /** The app's own copies by kind, each with the time of the newest message that uses it. Files in pinned messages and saved GIFs are never removed. */
+  usage() {
+    const at = new Map(), gifs = new Set(this.gifs().map((g) => g.id)), out = { others: [], mine: [], fixed: [] };
+    for (const s of this.node.srv.values()) for (const r of s.st.byId.values()) if (r.f && !r.del) for (const f of this.node.body(s, r)?.f ?? []) if (f?.h) { const x = at.get(f.h) ?? { ts: 0 }; x.ts = Math.max(x.ts, r.ts); if (r.by === this.node.pub) x.mine = true; if (r.pin) x.pin = true; at.set(f.h, x); }
+    const ready = new Set([...this.staged.values()].map((f) => f.id));
+    for (const f of this.store.files()) if (f.kept) { const x = at.get(f.id); out[gifs.has(f.id) || ready.has(f.id) || x?.pin ? 'fixed' : x?.mine ? 'mine' : 'others'].push({ ...f, ts: x?.ts ?? 0 }); }
+    return out;
   }
+  /** Frees space: files that came from others go, and with `own` also the copies of sent ones. Only those older than `days`. They do not come back by themselves. */
+  clear({ days = 0, own = false } = {}) {
+    const u = this.usage(), end = days ? this.node.now() - days * 864e5 : Infinity; let n = 0;
+    for (const f of [...u.others, ...own ? u.mine : []]) if (f.ts < end) { this.forget(f); this.skip.add(f.id); n += f.size; }
+    if (n) { this.saveSkip(); this.node.onChange(); } return n;
+  }
+  saveSkip() { this.store.set('skip', [...this.skip].slice(-20_000)); }
+  /** Removes old files by itself, when the person asked for that. */
+  tidy() { this.tidied = Date.now(); if (this.days()) this.clear({ days: this.days() }); }
   /** Where the window may read a file from, with the type found in the file itself. */
   source(kind, ...a) {
     const id = kind === 'm' ? this.entry(a[0], a[1], Number(a[2]))?.h : kind === 's' ? this.staged.get(a[0])?.id : kind === 'g' ? this.gifs().find((g) => g.id === a[0])?.id : null, row = id && this.here(id);

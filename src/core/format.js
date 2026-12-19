@@ -44,5 +44,14 @@ export function parse(x) {
   }
   if (at < x.length) out.push(...lines(x.slice(at))); return out;
 }
+/** The links in a message that get a preview. Links in code and spoilers do not. */
+export function links(x) { const out = new Set(), f = (l) => { for (const p of l) if (p.t === 'a') { if (p.x.length <= 1000) out.add(p.x); } else if (p.kids && p.t !== 'pre' && p.t !== 'spoiler') f(p.kids); }; f(parse(x)); return [...out].slice(0, 3); }
+/** Finds @Name for the given names, the longest name first, and @everyone. */
+export const atNames = (names) => new RegExp(`(?<![\\p{L}\\p{N}_@.])@(${[...new Set(names), 'everyone'].filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
+/** Is this person mentioned? Not in code, like in the chat itself. */
+export function mentions(x, names, me) {
+  if (!x?.includes('@')) return false; const re = names instanceof RegExp ? names : atNames(names), mine = me?.toLowerCase();
+  const f = (l) => l.some((p) => typeof p === 'string' ? [...p.matchAll(re)].some((m) => [mine, 'everyone'].includes(m[1].toLowerCase())) : p.kids && p.t !== 'pre' && f(p.kids)); return f(parse(x));
+}
 /** Only the words, for notifications. */
 export const words = (x) => { const f = (l) => l.map((p) => typeof p === 'string' ? p : p.t === 'spoiler' ? '(spoiler)' : p.kids ? f(p.kids) + (/^(pre|q|h\d)$/.test(p.t) ? '\n' : '') : p.x).join(''); return f(parse(x)).trim(); };
