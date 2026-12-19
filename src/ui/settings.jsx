@@ -1,0 +1,73 @@
+// All settings pages. Voice, video, files and the soundboard keep theirs next to their own code.
+import { useEffect, useState } from 'preact/hooks';
+import { Avatar, Dialog, Field, Form, IB, Pick, Seg, call } from './base.jsx';
+import { PicEdit } from './pic.jsx';
+import { FileSettings } from './files.jsx';
+import { VoiceSettings } from './call.jsx';
+import { VideoSettings } from './share.jsx';
+import { BoardSettings } from './board.jsx';
+import { helpers } from './transport.js';
+
+const PAGES = [['Profile'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Privacy'], ['About']];
+const useApp = () => { const [s, setS] = useState(null); useEffect(() => { call('appSettings').then(setS); }, []); return [s, async (o) => setS(await call('setAppSettings', o))]; };
+const Tog = ({ t, d, on, set, off }) => <label class="row tog"><div><strong>{t}</strong><p>{d}</p></div><input type="checkbox" role="switch" checked={on} disabled={off} onChange={(e) => set(e.target.checked)} /></label>;
+const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
+
+export function Settings({ v, close, at }) {
+  const [page, setPage] = useState(at ?? 'Profile');
+  useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
+    <div class="pg"><div class="dh"><h1>{PAGES.find((p) => p[0] === page)?.[1] ?? page}</h1><IB icon="x" label="Close settings" onClick={close} /></div>
+      {{ Profile: () => <Profile v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Privacy: () => <Privacy files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
+}
+
+function Profile({ v }) {
+  const [name, setName] = useState(v.me.name), [color, setColor] = useState(v.me.color), [status, setStatus] = useState(v.me.status), [saved, setSaved] = useState(false), [ask, setAsk] = useState(false), [last, setLast] = useState(0), dirty = name.trim() !== v.me.name || color !== v.me.color || status.trim() !== v.me.status;
+  useEffect(() => { call('lastBackup').then(setLast); }, []);
+  return <><div class="narrow"><PicEdit has={!!v.me.pic} round set={(pic) => call('setProfile', { name: v.me.name, color: v.me.color, pic })}><Avatar id={v.me.pub} color={v.me.color} s={88} /></PicEdit><Form button={dirty || !saved ? 'Save' : 'Saved'} go={async () => { await call('setProfile', { name, color, status }); setSaved(true); throw new Error(''); }}><Field label="Display name" value={name} maxlength={40} onInput={(e) => setName(e.target.value)} /><Field label="Status (optional)" value={status} maxlength={60} placeholder="Back at 8" onInput={(e) => setStatus(e.target.value)} /><div class="field"><span>{v.me.pic ? 'Color of your name' : 'Color and face'}</span><Pick value={color} set={setColor} pub={v.me.pub} /></div></Form></div>
+    <Row t="Account backup" d={<>Your account exists only on this PC. A backup file keeps it, your servers, messages and own sounds for a new PC. Shared files and GIFs are not in it. {last ? `Last saved ${new Date(last).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'You have none yet.'}</>}><button class="btn" onClick={() => setAsk(true)}>Save backup</button></Row>
+    {ask && <SaveBackup close={() => setAsk(false)} done={() => setLast(Date.now())} />}</>;
+}
+function SaveBackup({ close, done }) {
+  const [a, setA] = useState(''), [b, setB] = useState(''), [ok, setOk] = useState('');
+  return <Dialog title="Save a backup" onClose={close}>{ok ? <><p>Saved as <b>{ok}</b>.</p><p class="note">Keep a copy outside this PC, for example on a USB stick. To use it, open Yapyard on the new PC and choose <b>I have a backup</b>.</p><button class="btn pri" onClick={close}>Done</button></>
+    : <Form button="Choose where to save" go={async () => { if (a.length < 8) throw new Error('Use a password with at least 8 characters.'); if (a !== b) throw new Error('The two passwords are different.'); const n = await call('saveBackup', a); if (!n) throw new Error(''); setOk(n); done(); }}><p>Choose a password for the file. Whoever has both can read your chats and act as you. Nobody can reset it, so write it down.</p>
+      <Field label="Password" type="password" value={a} autofocus onInput={(e) => setA(e.target.value)} /><Field label="Same password again" type="password" value={b} onInput={(e) => setB(e.target.value)} /></Form>}</Dialog>;
+}
+/** On the first screen, before there is an account. */
+export function Restore({ close }) {
+  const [file, setFile] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState('');
+  const choose = async () => { try { const n = await call('openBackup'); if (n) setFile(n); setErr(''); } catch (e) { setErr(e.message); } };
+  return <Dialog title="Use a backup" onClose={close}><p>Brings back your account, servers and messages. Yapyard then opens again by itself.</p><Row t={file || 'Backup file'} d={file ? '' : 'It ends in .yapyard-backup.'}><button class="btn" onClick={choose}>{file ? 'Other file' : 'Choose file'}</button></Row>{err && <p class="err" role="alert">{err}</p>}
+    {file && <Form button="Bring it back" go={async () => { await call('restoreBackup', pw); await new Promise(() => {}); }}><Field label="Password of the backup" type="password" value={pw} autofocus onInput={(e) => setPw(e.target.value)} /></Form>}
+    <p class="note">Stop using Yapyard on the old PC, so friends do not see you twice.</p></Dialog>;
+}
+
+function Notify({ v }) {
+  const [s, put] = useApp(); if (!s) return null;
+  return <><Tog t="Show notifications" d="When a message arrives and Yapyard is not in front. Messages that come together become one." on={s.notify} set={(notify) => put({ notify })} />
+    <Tog t="Show the message text" d="Off shows only who wrote and where." on={s.text} off={!s.notify} set={(text) => put({ text })} /><Tog t="Play a sound" d="The normal Windows notification sound." on={s.sound} off={!s.notify} set={(sound) => put({ sound })} />
+    <Tog t="Keep running when I close the window" d="Yapyard stays next to the clock, so messages and friends still reach you. Right-click its icon to quit." on={s.tray} set={(tray) => put({ tray })} />
+    {s.canBoot && <Tog t="Start with Windows" d="Opens quietly next to the clock when you sign in." on={s.boot} set={(boot) => put({ boot })} />}
+    {v.servers.length > 0 && <><h3 class="gh"><span>Servers</span></h3>{v.servers.map((x) => <Tog key={x.id} t={x.name || 'Joining a server'} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}</>;
+}
+function Looks() {
+  const [s, put] = useApp(); if (!s) return null;
+  return <><Row t="Size of everything" d="Text, buttons and pictures."><Seg label="Size of everything" value={s.zoom} options={[[0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']]} set={(zoom) => put({ zoom })} /></Row>
+    <Row t="Messages" d="Compact fits more on the screen and leaves out the avatars."><Seg label="Messages" value={s.compact} options={[[false, 'Comfortable'], [true, 'Compact']]} set={(compact) => put({ compact })} /></Row></>;
+}
+function Privacy({ files }) {
+  const [h, setH] = useState(helpers()), [f, setF] = useState(null);
+  useEffect(() => { call('fileSettings').then(setF); const t = setInterval(() => setH(helpers()), 1500); return () => clearInterval(t); }, []);
+  return <><Row t="Usage tracking" d="There is none. This app never reports what you do."><b>None</b></Row>
+    <Row t="Your messages" d="They go straight from PC to PC, encrypted on the way. Everyone in a server keeps a copy of what they may read. No company stores them." />
+    <Row t="Your IP address" d="Members of your servers can see it, because your PCs connect directly. Only join servers of people you trust." />
+    <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
+    <Row t="Online GIFs" d="When on, KLIPY gets your IP address and the words you search for."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
+    <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
+}
+function About({ v }) {
+  return <><Row t={`Yapyard ${v.version}`} d="Free and open source, by TidySweep Software."><button class="btn" onClick={() => call('open', 'https://github.com/tidysweepsoftware-lgtm/yapyard')}>Source code</button></Row>
+    {!v.profile && <Row t="Try it alone" d="Opens a second copy with its own account, so you can chat with yourself. Invite it like a friend."><button class="btn" onClick={() => call('secondCopy')}>Open second copy</button></Row>}
+    <Row t="Made with" d="DPDFNet and FastEnhancer for noise canceling, Electron, Trystero, Preact, ONNX Runtime and Koffi."><button class="btn" onClick={() => call('showLicenses')}>Show licenses</button></Row></>;
+}

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-ui/
+dist-probe/
+build/probe.nsh
+*.log

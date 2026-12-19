@@ -1,0 +1,69 @@
+{
+  "name": "yapyard",
+  "version": "1.0.0",
+  "description": "Private chat between friends, with no server in the middle.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build-ui.mjs",
+    "start": "node build-ui.mjs && electron .",
+    "installer": "node build-ui.mjs && electron-builder --win nsis --x64 --publish never"
+  },
+  "author": "TidySweep Software",
+  "license": "Apache-2.0",
+  "type": "module",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "preact": "^11.3.0",
+    "trystero": "^0.27.0",
+    "unicode-emoji-json": "^0.9.0",
+    "onnxruntime-web": "^1.31.1"
+  },
+  "private": true,
+  "build": {
+    "appId": "com.tidysweepsoftware.p2pchat",
+    "productName": "Yapyard",
+    "copyright": "TidySweep Software",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/main/**",
+      "src/core/**",
+      "dist-ui/**",
+      "!dist-ui/emoji.json",
+      "package.json",
+      "!node_modules/koffi/{vendor,doc,lib}/**"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Yapyard-Setup-${version}.${ext}",
+      "include": "build/installer.nsh",
+      "differentialPackage": false
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  }
+}

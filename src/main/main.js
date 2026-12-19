@@ -1,0 +1,269 @@
+import { app, net as web, protocol, BrowserWindow, dialog, ipcMain, safeStorage, shell, clipboard, powerMonitor, session, desktopCapturer, Menu, Tray, Notification, nativeImage } from 'electron';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Store } from '../core/store.js';
+import { Node, TAG } from '../core/node.js';
+import { readTemplate, templateCode } from '../core/discord.js';
+import { readGifs } from '../core/filekit.js';
+import { serve } from './serve.js';
+import { watchKey } from './key.js';
+import { Notes } from './notes.js';
+import { Sounds } from './sounds.js';
+import { isBackup, lock as lockFile, unlock as unlockFile } from './backup.js';
+import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..');
+// A second profile is a second person on the same PC, with its own account and chats.
+const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
+const profile = (arg('profile') ?? '').replace(/[^\w-]/g, '').slice(0, 20);
+const base = process.env.P2PCHAT_HOME || app.getPath('appData'), tail = profile ? ` - ${profile}` : '';
+// The first versions were called P2P Chat. Their accounts and chats move over once.
+let data = path.join(base, 'Yapyard' + tail); const old = path.join(base, 'P2P Chat' + tail);
+if (!fs.existsSync(path.join(data, 'account.key')) && fs.existsSync(path.join(old, 'account.key'))) try { fs.rmSync(data, { recursive: true, force: true }); fs.renameSync(old, data); } catch { data = old; }
+app.setPath('userData', data);
+// Windows shows notifications under the name of the program with this id.
+app.setAppUserModelId('com.tidysweepsoftware.p2pchat');
+// A call that comes back after the window reloads must be heard without a click.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Chromium can make AV1 on the graphics card, but leaves it off on Windows for calls.
+app.commandLine.appendSwitch('enable-features', 'WebRtcAV1HWEncode,kWebRtcAV1HWEncode');
+if (!app.requestSingleInstanceLock()) app.exit(0);
+protocol.registerSchemesAsPrivileged([{ scheme: 'yapfile', privileges: { standard: true, secure: true, stream: true } }]);
+
+const testing = !!process.env.P2PCHAT_HOME; // a throw-away folder: no tray icon, no real notifications
+let win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
+function findLink(args) { const a = args.find((x) => /^(yapyard|p2pchat):\/\//i.test(x)); return a && readLink(a) ? a : null; }
+const tell = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
+
+function identity(dir) {
+  const file = path.join(dir, 'account.key');
+  if (fs.existsSync(file)) {
+    const raw = fs.readFileSync(file);
+    return JSON.parse(raw[0] === 123 ? raw.toString() : safeStorage.decryptString(raw));
+  }
+  const jwk = newIdentity(), text = JSON.stringify(jwk);
+  // Windows encrypts this for the signed-in user.
+  fs.writeFileSync(file + '.tmp', safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : text);
+  fs.renameSync(file + '.tmp', file);
+  return jwk;
+}
+
+let pending = new Set(), timer = null;
+function changed(id) {
+  pending.add(id ?? '*');
+  timer ??= setTimeout(() => { timer = null; tell('changed', [...pending]); pending = new Set(); }, 30);
+}
+
+const prefs = () => ({ dir: process.env.P2PCHAT_HOME ? path.join(base, 'Downloads') : app.getPath('downloads'), auto: 25 * 2 ** 20, online: false, key: '', ...store.get('files', {}) });
+const showPrefs = () => { const p = prefs(); return { dir: p.dir, auto: p.auto, online: p.online, key: !!p.key, used: node.files.used() }; };
+const setPrefs = (o) => { store.set('files', { ...store.get('files', {}), ...o }); changed(); return showPrefs(); };
+const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encryptString(t).toString('base64') : 'p' + t, unlock = (t) => t[0] === 'e' ? safeStorage.decryptString(Buffer.from(t.slice(1), 'base64')) : t.slice(1);
+
+/* ---- how the app behaves on this PC ---- */
+const ZOOMS = [0.9, 1, 1.1, 1.25];
+const look = () => ({ tray: !testing, notify: true, text: true, sound: true, mute: [], zoom: 1, compact: false, ...store.get('app', {}) });
+const atStart = { path: process.execPath, args: ['--hidden'], name: 'Yapyard' }, canStart = app.isPackaged && !profile && !testing;
+const showLook = () => ({ ...look(), boot: canStart && app.getLoginItemSettings(atStart).openAtLogin, canBoot: canStart });
+const SWITCH = ['tray', 'notify', 'text', 'sound', 'compact'];
+function setLook(o) {
+  const p = look(), n = {}; for (const k of SWITCH) if (typeof o[k] === 'boolean') n[k] = o[k]; if (ZOOMS.includes(o.zoom)) n.zoom = o.zoom;
+  if (typeof o.quiet === 'string') n.mute = p.mute.includes(o.quiet) ? p.mute.filter((x) => x !== o.quiet) : [...p.mute, o.quiet];
+  if (typeof o.boot === 'boolean' && canStart) app.setLoginItemSettings({ ...atStart, openAtLogin: o.boot });
+  store.set('app', { ...store.get('app', {}), ...n }); if ('zoom' in n) zoom(); if ('tray' in n) setTray(); changed(); return showLook();
+}
+function zoom() { const z = look().zoom; win.webContents.setZoomFactor(z); win.setTitleBarOverlay({ height: Math.round(32 * z) }); }
+const showWin = () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
+const iconFile = path.join(root, 'dist-ui', 'icon.png');
+function setTray() {
+  if (!look().tray) { tray?.destroy(); tray = null; return; } if (tray) return;
+  try { tray = new Tray(nativeImage.createFromPath(path.join(root, 'dist-ui', 'tray.png'))); } catch (e) { return console.error('tray', e); }
+  tray.setToolTip('Yapyard' + (profile ? ` (${profile})` : '')); tray.on('click', showWin); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Yapyard', click: showWin }, { type: 'separator' }, { label: 'Quit Yapyard', click: () => app.quit() }]));
+}
+const said = []; // what a test would have seen
+function notify(n) {
+  if (testing) { said.push(n); return; } if (!Notification.isSupported()) return;
+  const x = new Notification({ title: n.title, body: n.body, silent: n.silent, icon: iconFile }); x.on('click', () => { showWin(); if (n.srv) tell('goto', n.srv, n.ch); }); held.add(x); x.on('close', () => held.delete(x)); setTimeout(() => held.delete(x), 600_000).unref(); x.show();
+}
+const held = new Set();
+
+/* ---- backup ---- */
+async function saveBackup(password) {
+  if (String(password).length < 8) throw shown('Use a password with at least 8 characters.');
+  const day = new Date().toLocaleDateString('sv'), r = testing ? { filePath: path.join(base, 'test.yapyard-backup') } : await dialog.showSaveDialog(win, { title: 'Save your backup', defaultPath: path.join(app.getPath('documents'), `Yapyard ${day}.yapyard-backup`), filters: [{ name: 'Yapyard backup', extensions: ['yapyard-backup'] }] });
+  if (r.canceled || !r.filePath) return null; const tmp = path.join(app.getPath('userData'), 'copy.tmp'); fs.rmSync(tmp, { force: true });
+  try {
+    store.db.prepare('VACUUM INTO ?').run(tmp);
+    const parts = [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', fs.readFileSync(tmp)], ...sounds.list().map((x) => ['sound/' + x.id, Buffer.from(sounds.data(x.id))])];
+    fs.writeFileSync(r.filePath + '.tmp', await lockFile(parts, String(password))); fs.renameSync(r.filePath + '.tmp', r.filePath); store.set('backup', Date.now()); return path.basename(r.filePath);
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
+async function openBackup() {
+  const r = testing ? { filePaths: [path.join(base, 'test.yapyard-backup')] } : await dialog.showOpenDialog(win, { title: 'Choose your backup', properties: ['openFile'], filters: [{ name: 'Yapyard backup', extensions: ['yapyard-backup'] }] });
+  if (r.canceled || !r.filePaths[0]) return null; const b = fs.readFileSync(r.filePaths[0]); if (!isBackup(b)) throw shown('This is not a Yapyard backup file.'); backup = b; return path.basename(r.filePaths[0]);
+}
+/** Only on a fresh start, so an account on this PC can never be replaced by accident. The swap happens when the app opens again. */
+async function restore(password) {
+  if (node.profile) throw shown('This PC already has an account.'); if (!backup) throw shown('Choose the backup file again.');
+  const parts = await unlockFile(backup, String(password)), jwk = JSON.parse(parts.get('account').toString()), dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'sounds'), { recursive: true });
+  const text = JSON.stringify(jwk); fs.writeFileSync(path.join(dir, 'account.key'), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : text); fs.writeFileSync(path.join(dir, 'chat.db'), parts.get('chats'));
+  for (const [n, b] of parts) if (/^sound\/[\w-]{20}$/.test(n)) fs.writeFileSync(path.join(dir, 'sounds', n.slice(6)), b);
+  const s = new Store(path.join(dir, 'chat.db'));
+  // This PC starts its own list of events, so it never clashes with what the old PC wrote after the backup. Files are fetched again.
+  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup')"); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
+  fs.writeFileSync(path.join(dir, 'ready'), ''); if (!testing) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, 300);
+}
+function finishRestore(dir) {
+  const from = path.join(dir, 'restore'); if (!fs.existsSync(from)) return;
+  if (fs.existsSync(path.join(from, 'ready'))) { for (const f of ['account.key', 'chat.db', 'chat.db-wal', 'chat.db-shm', 'sounds']) { fs.rmSync(path.join(dir, f), { recursive: true, force: true }); if (fs.existsSync(path.join(from, f))) fs.renameSync(path.join(from, f), path.join(dir, f)); } }
+  fs.rmSync(from, { recursive: true, force: true });
+}
+
+let template = null, source = null;
+const shown = (m) => Object.assign(new Error(m), { shown: true });
+const CALLS = {
+  view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look() }),
+  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'markRead', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
+  unstage: (key) => node.files.unstage(key),
+  getFile: (srv, m, i, save) => node.files.get(srv, m, i, !!save),
+  cancelFile: (srv, m, i) => node.files.cancel(srv, m, i),
+  saveFile: async (srv, m, i) => { await node.files.saveCopy(srv, m, i); },
+  showFile: (srv, m, i) => { const p = node.files.place(srv, m, i); if (!p || !fs.existsSync(p)) throw shown('This file was moved or deleted.'); shell.showItemInFolder(p); },
+  gifs: () => node.files.gifs(), addGif: (key, w, l) => node.files.addStaged(key, w, l), dropGif: (id) => { node.files.dropGif(id); changed(); },
+  keepGif: async (srv, m, i, on) => { if (on) await node.files.keepGif(srv, m, i); else node.files.dropGif(node.files.need(srv, m, i).h); changed(srv); },
+  fileSettings: showPrefs, clearFiles: () => { node.files.clear(); return showPrefs(); },
+  setFileSettings: (o) => setPrefs({ ...(typeof o.auto === 'number' ? { auto: o.auto } : {}), ...(typeof o.online === 'boolean' ? { online: o.online } : {}), ...(typeof o.key === 'string' ? { key: o.key.trim() ? lock(o.key.trim()) : '' } : {}) }),
+  chooseFolder: async () => { const r = await dialog.showOpenDialog(win, { title: 'Save files to', defaultPath: prefs().dir, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? showPrefs() : setPrefs({ dir: r.filePaths[0] }); },
+  searchGifs: async (q) => {
+    const p = prefs(); if (!p.online || !p.key) throw shown('Online search is off.');
+    const ask = new URLSearchParams({ q: String(q).slice(0, 100), page: '1', per_page: '24', content_filter: 'medium', format_filter: 'webp,gif' });
+    let r; try { r = await web.fetch(`https://api.klipy.com/api/v1/${encodeURIComponent(unlock(p.key))}/gifs/search?${ask}`, { credentials: 'omit', signal: AbortSignal.timeout(15000) }); } catch { throw shown('KLIPY could not be reached. Check your internet connection.'); }
+    if (r.status === 429) throw shown('KLIPY’s limit for this key is reached. Try again later.');
+    if (r.status >= 400 && r.status < 500) throw shown('KLIPY did not accept the search. Check the key in Settings, Files.');
+    if (!r.ok) throw shown('KLIPY has a problem. Try again later.'); return readGifs(await r.json().catch(() => null)).list;
+  },
+  createServer: (name) => node.createServer(name),
+  joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), voiceState: (m, d) => node.voice.state(m, d),
+  appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, lastBackup: () => store.get('backup', 0),
+  sounds: () => sounds.list(), soundData: (id) => sounds.data(id), addSound: (o, bytes) => sounds.add(o ?? {}, bytes), changeSound: (id, o) => sounds.change(id, o ?? {}), dropSound: (id) => sounds.drop(id),
+  badge: (n, pic) => { if (process.platform === 'win32') win.setOverlayIcon(n && typeof pic === 'string' && pic.startsWith('data:image/png') ? nativeImage.createFromDataURL(pic) : null, n ? `${n} unread` : ''); tray?.setToolTip(`Yapyard${profile ? ` (${profile})` : ''}${n ? `, ${n} unread` : ''}`); },
+  showLicenses: () => { const f = path.join(app.getPath('temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
+  showData: () => { shell.openPath(app.getPath('userData')); },
+  ...(testing ? { testNotes: () => said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
+  videoState: (s, c) => node.voice.video(s, c),
+  sources: async () => {
+    const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen'));
+    return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); return { id: x.id, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
+  },
+  pickSource: (id, sound) => { source = typeof id === 'string' && /^(screen|window):/.test(id) ? { id, sound: !!sound } : null; },
+  talkKey: (vk) => watchKey(vk, (down) => tell('key', down)),
+  readDiscord: async (link) => {
+    const code = templateCode(link); if (!code) throw shown('This is not a Discord template link. It looks like https://discord.new/ followed by letters.');
+    let r; try { r = await web.fetch(`https://discord.com/api/v10/guilds/templates/${code}`, { credentials: 'omit', signal: AbortSignal.timeout(15000) }); } catch { throw shown('Discord could not be reached. Check your internet connection and try again.'); }
+    if (r.status === 404) throw shown('Discord does not know this template. Check the link, or make a new one.');
+    if (r.status === 429) throw shown('Discord asks to wait a moment. Try again in a minute.');
+    template = r.ok ? readTemplate(await r.json()) : null; if (!template) throw shown('Discord did not send the template. Try again later.');
+    return template;
+  },
+  importDiscord: ({ name, channels, roles }) => node.createServer(name, { everyone: roles ? template.everyone : null, roles: roles ? template.roles : [], channels: template.channels.filter((c) => channels.includes(c.key)) }),
+  copy: (text) => clipboard.writeText(String(text)),
+  open: (url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); },
+  secondCopy: () => {
+    const args = (app.isPackaged ? [] : [root]).concat('--profile=Test-friend');
+    spawn(process.execPath, args, { detached: true, stdio: 'ignore' }).unref();
+  },
+};
+
+function createWindow() {
+  const b = store.get('window', { width: 1280, height: 800 });
+  win = new BrowserWindow({
+    width: b.width, height: b.height, minWidth: 820, minHeight: 520, backgroundColor: '#111214', show: false, title: 'Yapyard',
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#111214', symbolColor: '#a1a4ad', height: 32 },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
+  });
+  if (b.max) win.maximize();
+  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !look().tray) win.show(); });
+  win.webContents.on('did-finish-load', zoom);
+  win.webContents.setWindowOpenHandler(({ url }) => { CALLS.open(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  for (const e of ['query-session-end', 'session-end']) win.on(e, () => { quitting = true; });
+  win.on('close', (e) => {
+    if (!quitting && look().tray && tray) {
+      e.preventDefault(); win.hide(); if (store.get('told', false)) return; store.set('told', true);
+      return notify({ title: 'Yapyard is still running', body: 'Friends can still reach you. To close it, right-click its icon next to the clock. You can change this in Settings, Notifications.', silent: true });
+    } const max = win.isMaximized(), r = win.getNormalBounds(); store.set('window', { width: r.width, height: r.height, max }); });
+  win.webContents.on('context-menu', (_e, p) => {
+    const t = [];
+    if (p.isEditable) t.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }); else if (p.selectionText) t.push({ role: 'copy' });
+    if (t.length) Menu.buildFromTemplate(t).popup();
+  });
+  const front = () => tell('front', win.isVisible() && !win.isMinimized()); for (const e of ['minimize', 'restore', 'hide', 'show']) win.on(e, front);
+  win.loadFile(path.join(root, 'dist-ui', 'index.html'));
+}
+
+app.on('second-instance', (_e, args) => {
+  if (!win) return;
+  showWin();
+  const l = findLink(args); if (l) uiReady ? tell('link', l) : (waitingLink = l);
+});
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  // What the window may use: microphone, camera, speakers, a screen the person picked, and the full screen. Nothing else.
+  const may = (w, p) => w === win?.webContents && ['media', 'speaker-selection', 'display-capture', 'fullscreen'].includes(p);
+  session.defaultSession.setPermissionRequestHandler((w, p, cb) => cb(may(w, p)));
+  session.defaultSession.setPermissionCheckHandler((w, p) => may(w, p));
+  // Only what was picked in the app's own list is captured, once. The sound is everything this PC plays, without Yapyard itself, so friends never hear themselves.
+  session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
+    const pick = source; source = null; if (!pick || req.frame !== win?.webContents.mainFrame) return cb({});
+    const s = (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } }).catch(() => [])).find((x) => x.id === pick.id);
+    cb(s ? { video: s, ...(pick.sound && req.audioRequested ? { audio: 'loopbackWithoutChrome' } : {}) } : {});
+  });
+  const dir = app.getPath('userData'); fs.mkdirSync(dir, { recursive: true });
+  finishRestore(dir); store = new Store(path.join(dir, 'chat.db')); sounds = new Sounds(store, path.join(dir, 'sounds'));
+  notes = new Notes({ prefs: look, away: () => !win?.isFocused(), show: notify });
+  let key;
+  try { key = identity(dir); } catch (e) {
+    console.error(e);
+    dialog.showErrorBox('Yapyard cannot open your account', 'The account file on this PC could not be read. This happens when it was copied from another PC or another Windows user.\n\nYour chats were not changed. The file is:\n' + path.join(dir, 'account.key'));
+    store.close(); return app.exit(1);
+  }
+  // Others ignore a connection id they saw leave for up to a minute. A reloaded window gets a new id, so coming back is quick.
+  let sendings = 0; const sending = new Map();
+  const left = new Set();
+  const fresh = () => { left.clear(); uiReady = false; watchKey(0); if (win && !win.isDestroyed()) win.webContents.reload(); };
+  const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
+    data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
+  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => notes.add(srv, name, l), identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto } });
+  protocol.handle('yapfile', (req) => serve(node.files, req));
+
+  const mine = (e) => e.sender === win?.webContents;
+  ipcMain.handle('call', async (e, name, args) => {
+    if (!mine(e) || !Object.hasOwn(CALLS, name) || !Array.isArray(args)) return { error: 'Not allowed.' };
+    try { return { ok: await CALLS[name](...args) }; } catch (err) { if (!err.shown) console.error(err); return { error: err.shown ? err.message : 'Something went wrong. Please try again.' }; }
+  });
+  // Only the preload script can call this, and it takes the path from a file the person picked, dropped or pasted.
+  ipcMain.handle('stage', async (e, o) => { if (!mine(e)) return { error: 'Not allowed.' }; try { return { ok: await node.files.stage(o) }; } catch (err) { if (!err.shown) console.error(err); return { error: err.shown ? err.message : 'This file could not be read.' }; } });
+  // The window asks for proof signatures for its connections. It can never get a chat event signed this way.
+  ipcMain.handle('sign', (e, bytes) => { const buf = Buffer.from(bytes); if (!mine(e) || buf.toString('utf8').startsWith(TAG.trim())) throw new Error('refused'); return node.sign(buf); });
+  ipcMain.handle('ready', (e) => {
+    if (!mine(e)) return null;
+    node.voice.me = null; node.voice.why = ''; watchKey(0);
+    for (const s of node.srv.values()) s.peers.clear();
+    node.files.allLeft(); for (const done of sending.values()) done(); sending.clear();
+    uiReady = true; setTimeout(() => node.start(), 0);
+    const link = waitingLink; waitingLink = null;
+    const [x, y] = node.pub.split('.');
+    return { uid: userIdOf(node.pub), jwk: { kty: 'EC', crv: 'P-256', x, y }, link };
+  });
+  ipcMain.on('net', (e, m) => {
+    if (!mine(e)) return;
+    if (m.k === 'join') node.peerJoin(m.srv, m.peer, m.uid); else if (m.k === 'leave') node.peerLeave(m.srv, m.peer); else if (m.k === 'msg') node.receive(m.srv, m.peer, m.m); else if (m.k === 'data') node.data(m.srv, m.peer, m.r, m.data); else if (m.k === 'sent') { sending.get(m.id)?.(); sending.delete(m.id); }
+  });
+  // Nobody wants an open microphone on a PC that just woke up.
+  powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', fresh);
+  createWindow(); setTray();
+});
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { node?.stop(); store?.close(); app.quit(); });

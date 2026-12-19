@@ -1,43 +1,77 @@
 <div align="center">
 
+<img src="docs/icon.png" alt="Yapyard icon: two speech bubbles that say YAP" width="120">
+
 # Yapyard
 
-**A free chat app for you and your friends. Your PCs connect directly, without a company in the middle.**
+**A free, open-source chat app for you and your friends. Your PCs connect directly, without a company in the middle.**
 
-### Coming soon
+### The download is coming soon
 
-There is no download yet. We are testing Yapyard with friends first.
+We are testing Yapyard with friends first. The source code is here already.
 
 For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
 </div>
 
-## What we are building
+## What it does
 
 - **Text channels** with emoji, reactions, pins, search, pictures, files and GIFs.
 - **Voice channels** for up to ten people, with noise canceling on your own PC and push to talk.
-- **Screen sharing** at 720p, 1080p or 1440p, with computer sound. Cameras too.
-- **Roles, permissions and private channels.**
-- **Soundboard**, with room for your own sounds.
+- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Cameras too.
+- **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
+- **Your own look:** a profile picture, a status and a picture for each server.
+- **Soundboard** with eight sounds, and room for your own.
 - **Import from Discord:** channels, categories, roles and permissions from a server template link.
 
-Details can still change before the first release.
+> **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.
+> Details can still change before the first release.
 
-## How it works
+## Good to know
 
-Messages, files, voice and video go directly between the PCs of the people in a server, encrypted on the way.
-Public relays only help the PCs find each other. Your chats are kept on your PC and your friends' PCs.
+- **Members can see each other's IP address,** because their PCs connect directly. Only join servers of people you trust.
+- **Friends who are offline** get a message when they are online at the same time as someone who already has it.
+- **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on.
+- **Sharing costs upload for each person watching:** about 14 Mbps at 1440p and 60 fps, 8 at 1080p and 60 fps.
+  The app lowers the quality when there is less.
 
-That has a price, and we would rather say it now:
+## How it connects
 
-- Members of a server can see each other's IP address, because their PCs connect directly.
-- A friend who is offline gets a message when they are online at the same time as someone who already has it.
-- Some strict networks do not allow direct connections.
+Public [Nostr](https://nostr.com) relays help two PCs find each other. What passes through them is encrypted, and they see your
+IP address. After that, messages, files, voice and video go directly between the PCs over WebRTC, which encrypts them on the way.
+Every message is signed by its author, and every member's app checks the signatures and the permissions.
+The encryption has not been reviewed by outside experts.
 
-## Get told when it is ready
+## Build it yourself
 
-Choose **Watch, Custom, Releases** at the top of this page.
+You need 64-bit Windows 10 or 11 and [Node.js](https://nodejs.org) 24 or newer.
 
-Questions or ideas? Write to tidysweepsoftware@gmail.com. More apps: [tidysweepsoftware.com](https://tidysweepsoftware.com).
+```powershell
+npm ci
+npm test            # the tests of the core
+npm start           # builds the window and opens the app
+npm run installer   # makes dist\Yapyard-Setup-<version>.exe
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `src/core` | Accounts, signed messages, permissions, private channels and files. No window, no network. |
+| `src/main` | The Electron side: window, storage, tray, notifications and backup |
+| `src/ui` | The window, connections, voice and video |
+| `noise` | The two noise canceling models and their licenses |
+| `test` | `*.test.js` run with `npm test`. The `*.mjs` files start real copies of the app and let them talk to each other. |
+
+## Help
+
+Found a problem, or have an idea? Open an [issue](https://github.com/tidysweepsoftware-lgtm/yapyard/issues) or write to
+tidysweepsoftware@gmail.com. To hear when the download is ready, choose **Watch, Custom, Releases** at the top of this page.
+More apps: [tidysweepsoftware.com](https://tidysweepsoftware.com).
+
+## License
+
+Yapyard is free and open source under the [Apache License 2.0](LICENSE).
+
+The noise canceling models are unchanged and keep their own licenses: DPDFNet-2 by Ceva (Apache-2.0) and FastEnhancer-S by
+AHN Sung Hwan (MIT). It is made with Electron, [Trystero](https://github.com/dmotz/trystero), Preact, ONNX Runtime and Koffi.
 
 Yapyard is an independent app by TidySweep Software. It is not made or supported by Discord.

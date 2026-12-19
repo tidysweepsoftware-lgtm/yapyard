@@ -1,0 +1,160 @@
+import { render } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Avatar, COLORS, Dialog, Field, Form, IB, Icon, Pick, Seg, SrvIcon, Text, call, dayKey, dayName, hash, host, list, picUrl, setFaces, time, tint } from './base.jsx';
+import { Channel, Emoji, Erase, Import, Person, Pins, Roles, Search, rectOf } from './panels.jsx';
+import { Attached, Choose, Gifs, Tray, Zoom, gifOf, useTray } from './files.jsx';
+import { Call, CallButton, InChannel, MicButtons, Status } from './call.jsx';
+import { PicEdit } from './pic.jsx';
+import { Restore, Settings } from './settings.jsx';
+import * as voice from './voice.js';
+import { helpers, walled, ping, startNet } from './transport.js';
+
+function AddServer({ link, join, done, close }) {
+  const [tab, setTab] = useState(link || join ? 'join' : 'new'), [name, setName] = useState(''), [l, setL] = useState(link ?? '');
+  return <Dialog title={{ new: 'Create a server', join: 'Join a server', discord: 'Bring a server from Discord' }[tab]} onClose={close}>
+    <Seg label="What to do" value={tab} options={[['new', 'Create'], ['join', 'Join with a link'], ['discord', 'From Discord']]} set={setTab} />
+    {tab === 'discord' ? <Import done={done} /> : tab === 'new' ? <Form key="n" button="Create server" go={async () => done(await call('createServer', name))}><Field label="Server name" value={name} maxlength={40} autofocus onInput={(e) => setName(e.target.value)} placeholder="Game Night" /></Form>
+      : <Form key="j" button="Join server" go={async () => done(await call('join', l))}><Field label="Invite link" value={l} autofocus onInput={(e) => setL(e.target.value)} placeholder="yapyard://join/…" /><p class="note">Only use links from people you trust. Members you connect to can see your IP address.</p></Form>}
+  </Dialog>;
+}
+function Invite({ srv, close }) {
+  const [hours, setHours] = useState(24), [link, setLink] = useState(''), [copied, setCopied] = useState(false), [off, setOff] = useState('');
+  const make = async (h) => { setHours(h); setLink(''); setCopied(false); setOff(''); setLink(await call('invite', srv.id, h)); };
+  useEffect(() => { make(24); }, []);
+  return <Dialog title={`Invite to ${srv.name}`} onClose={close}>
+    <p>Send this link to a friend. They paste it in the app under <b>Join with a link</b>.</p>
+    <div class="cp"><code>{link || ' '}</code><button class="btn pri" disabled={!link} onClick={async () => { await call('copy', link); setCopied(true); }}>{copied ? 'Copied' : 'Copy link'}</button></div>
+    <div class="row"><strong>Link works for</strong><Seg label="Link works for" value={hours} options={[[1, '1 hour'], [24, '1 day'], [0, 'Always']]} set={make} /></div>
+    <div class="row"><div><strong>Stop old links</strong><p>{srv.can.remove ? 'Every link made so far stops working.' : 'Every link you made so far stops working.'}</p></div><button class="btn" onClick={async () => { await call('stopInvites', srv.id); setLink(''); setOff(srv.can.remove ? 'Done. No link works now.' : 'Done. None of your links work now.'); }}>Stop all</button></div>
+    <p class="note" role="status">{off || 'A member must be online when your friend joins.'}</p>
+  </Dialog>;
+}
+function Rename({ srv, close }) {
+  const [name, setName] = useState(srv.name);
+  return <Dialog title="Name and picture" onClose={close}><div class="field"><span>Server picture</span><PicEdit has={!!srv.pic} set={(p) => call('setServerPic', srv.id, p)}><SrvIcon x={srv} s={72} /></PicEdit></div><Form button="Save" go={async () => { await call('renameServer', srv.id, name); close(); }}><Field label="Server name" value={name} maxlength={40} autofocus onInput={(e) => setName(e.target.value)} /></Form></Dialog>;
+}
+function Leave({ srv, close, done }) {
+  return <Dialog title={srv.out ? `Remove ${srv.name}?` : srv.pending ? 'Stop joining?' : `Leave ${srv.name}?`} onClose={close}><Form danger button={srv.out ? 'Remove from my list' : srv.pending ? 'Stop joining' : 'Leave server'} go={async () => { await call('leave', srv.id); done(); }}>
+    <p>{srv.pending ? 'The server is removed from your list.' : srv.owner ? 'You own this server. If you leave, nobody else can take your place. Its messages are removed from this PC, and this cannot be undone.' : 'Its messages are removed from this PC. You need a new invite link to come back.'}</p></Form></Dialog>;
+}
+
+/* ---- chat ---- */
+const QUICK = ['👍', '❤️', '😂'];
+const drafts = { get: (k) => sessionStorage['draft' + k], set: (k, v) => { sessionStorage['draft' + k] = v; }, delete: (k) => sessionStorage.removeItem('draft' + k) };
+function Chat({ srv, more, hit, jump, ask, online, settings }) {
+  const box = useRef(), input = useRef(), stick = useRef(true), tall = useRef(0), ch = srv.channel, key = srv.id + ch.id;
+  const [text, setText] = useState(''), [err, setErr] = useState(''), [pop, setPop] = useState(null), shown = useRef(null), tray = useTray(key), [over, setOver] = useState(false), [zoom, setZoom] = useState(null);
+  const take = (files) => { if (!files.length) return; if (!srv.can.files || !ch.write) return setErr('Your roles do not allow sending files here.'); setErr(tray.l.length + files.length > 10 ? 'A message can have up to 10 files. The rest were left out.' : ''); tray.add(files); input.current?.focus(); };
+  useLayoutEffect(() => { setText(drafts.get(key) ?? ''); setErr(''); setPop(null); setZoom(null); stick.current = true; input.current?.focus(); }, [key]);
+  // Pictures and downloads change the height. Stay at the newest message while that happens.
+  const down = () => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight; }; useLayoutEffect(down);
+  useLayoutEffect(() => { const t = input.current; if (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; } }, [text]);
+  const act = async (name, ...a) => { try { await call(name, srv.id, ...a); setErr(''); } catch (e) { setErr(e.message); } };
+  const act2 = async (...a) => { try { await call(...a); setErr(''); } catch (e) { setErr(e.message); } };
+  const add = (e) => { const t = input.current, a = t.selectionStart ?? text.length, b = t.selectionEnd ?? a, x = text.slice(0, a) + e + text.slice(b); setText(x); drafts.set(key, x); setPop(null); requestAnimationFrame(() => { t.focus(); t.setSelectionRange(a + e.length, a + e.length); }); };
+  const last = srv.messages.at(-1)?.id, first = srv.messages[0]?.id;
+  useLayoutEffect(() => { const b = box.current; if (stick.current) b.scrollTop = b.scrollHeight; else if (tall.current) b.scrollTop += b.scrollHeight - tall.current; tall.current = 0; }, [key, last, first, srv.delivery?.waiting.length]);
+  // Go to a message chosen in search or pins.
+  useLayoutEffect(() => {
+    if (!hit || shown.current === hit.n) return; const el = box.current.querySelector(`[data-id="${hit.id}"]`); if (!el) return;
+    shown.current = hit.n; stick.current = false; el.scrollIntoView({ block: 'center' }); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+  }, [hit, first, last, key]);
+  useEffect(() => {
+    const see = () => { if (document.hasFocus() && stick.current && ch.unread) call('markRead', srv.id, ch.id); };
+    see(); addEventListener('focus', see); return () => removeEventListener('focus', see);
+  }, [key, last, ch.unread]);
+  useEffect(() => { const r = new ResizeObserver(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight; }); r.observe(box.current); return () => r.disconnect(); }, []);
+  const send = async () => { const x = text; if (tray.busy || (!x.trim() && !tray.files.length)) return; try { stick.current = true; await call('say', srv.id, ch.id, x, tray.files); setErr(''); drafts.delete(key); setText(''); tray.clear(); } catch (e) { setErr(e.message); } };
+  const gif = async (g) => { setPop(null); stick.current = true; await act2('say', srv.id, ch.id, '', [g]); input.current?.focus(); };
+  const onScroll = () => { const b = box.current; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; if (stick.current && ch.unread && document.hasFocus()) call('markRead', srv.id, ch.id); if (b.scrollTop < 80 && srv.messages.length < srv.total && !tall.current) { tall.current = b.scrollHeight; more(); } };
+  const d = srv.delivery;
+  const drag = { onDragEnter: (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }, onDragOver: (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }, onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }, onDrop: (e) => { e.preventDefault(); setOver(false); take([...e.dataTransfer.files]); } };
+  return <main class="main" {...drag}>{over && <div class="over">Drop files to send them to #{ch.name}</div>}<div class="chead"><Icon n="hash" s={22} /><strong>{ch.name}</strong>{ch.see && <span class="lockd" title="Encrypted for chosen roles"><Icon n="lock" s={15} /></span>}<span class="topic" title={ch.topic}>{ch.topic}</span><IB icon="pin" label="Pinned messages" data-keep onClick={(e) => setPop(pop?.t === 'pins' ? null : { t: 'pins', at: rectOf(e.currentTarget, true) })} /><Search srv={srv} go={jump} /></div>
+    <div class="msgs" ref={box} onLoadCapture={down} onLoadedMetadataCapture={down} onScroll={onScroll} tabindex="0" aria-label={`Messages in ${ch.name}`}>
+      {srv.messages.length === srv.total && <div class="start"><h2>#{ch.name}</h2><p>{srv.total ? 'This is where the channel begins.' : 'No messages yet. Say something.'}</p></div>}
+      {srv.messages.map((m, i) => {
+        const p = srv.messages[i - 1], w = srv.who[m.by] ?? { name: '?', color: 0 }, day = !p || dayKey(p.ts) !== dayKey(m.ts), join = !day && !m.pin && p.by === m.by && m.ts - p.ts < 300000, own = m.by === srv.members.find((x) => x.me)?.pub;
+        return <div key={m.id}>{day && <div class="day">{dayName(m.ts)}</div>}<article data-id={m.id} class={`m ${join ? 'join' : ''} ${pop?.m === m.id ? 'act' : ''}`}>{join ? <time class="side-t">{time(m.ts)}</time> : <Avatar id={m.by} color={w.color} />}<div class="mb">{!join && <header><strong style={{ color: tint(w) }}>{w.name}</strong><time>{time(m.ts)}</time>{m.pin && <span class="pinned"><Icon n="pin" s={13} />Pinned</span>}</header>}{m.x === null ? <p class="soft">This message has not fully arrived yet.</p> : m.x && <p class={/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\u200d\ufe0f\s]{1,24}$/u.test(m.x) ? 'big' : ''}><Text x={m.x} /></p>}
+          {m.f.length > 0 && <Attached srv={srv} m={m} own={own} act={act} zoom={setZoom} online={online} />}
+          {m.re.length > 0 && <div class="re">{m.re.map((r) => <button key={r.e} class={r.mine ? 'on' : ''} aria-pressed={r.mine} title={list(r.who)} onClick={() => act('react', m.id, r.e)}><span>{r.e}</span>{r.n}</button>)}</div>}
+          {d?.id === m.id && d.others > 0 && <small class="wait">{!d.waiting.length ? 'Delivered to everyone' : d.waiting.length === d.others ? `Waiting for ${list(d.waiting)}. It is sent when you are both online.` : `Delivered to ${d.others - d.waiting.length}. Waiting for ${list(d.waiting)}.`}</small>}</div>
+          <div class="tools">{QUICK.map((e) => <button type="button" class="ib qk" title={`React with ${e}`} aria-label={`React with ${e}`} onClick={() => act('react', m.id, e)}>{e}</button>)}<IB icon="smile" size={18} label="Add a reaction" data-keep onClick={(e) => setPop({ t: 'react', m: m.id, at: rectOf(e.currentTarget) })} />{gifOf(m) && <IB icon="star" size={18} class={gifOf(m).fav ? 'lit' : ''} label={gifOf(m).fav ? 'Remove from my GIFs' : 'Add to my GIFs'} onClick={() => act('keepGif', m.id, gifOf(m).i, !gifOf(m).fav)} />}{srv.can.pin && <IB icon="pin" size={18} class={m.pin ? 'lit' : ''} label={m.pin ? 'Unpin' : 'Pin'} onClick={() => act('pin', m.id, !m.pin)} />}{(own || srv.can.delete) && <IB icon="trash" size={18} label="Delete message" onClick={() => ask(m)} />}</div></article></div>;
+      })}</div>
+    {err && <p class="err pad" role="alert">{err}</p>}
+    {!ch.write ? <p class="comp shut">Only chosen roles can write here.</p> :
+    <div class="compw"><Tray t={tray} /><form class="comp" onSubmit={(e) => { e.preventDefault(); send(); }}>{srv.can.files && <Choose add={take}>{(open) => <IB icon="clip" label="Add files" onClick={open} />}</Choose>}<textarea ref={input} rows="1" aria-label={`Message ${ch.name}`} placeholder={`Message #${ch.name}`} value={text} onPaste={(e) => { const d = e.clipboardData; if (d.files.length && !d.getData('text/plain')) { e.preventDefault(); take([...d.files]); } }} onInput={(e) => { setText(e.target.value); drafts.set(key, e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }} />{srv.can.files && <button type="button" class="ib gifb" title="GIFs" aria-label="GIFs" data-keep onClick={(e) => setPop(pop?.t === 'gif' ? null : { t: 'gif', at: rectOf(e.currentTarget) })}>GIF</button>}<IB icon="smile" label="Emoji" data-keep onClick={(e) => setPop(pop?.t === 'emoji' ? null : { t: 'emoji', at: rectOf(e.currentTarget) })} /><IB icon="send" label="Send" type="submit" class="snd" disabled={tray.busy || (!text.trim() && !tray.files.length)} /></form></div>}
+    {pop?.t === 'pins' && <Pins at={pop.at} srv={srv} close={() => setPop(null)} go={(m) => { setPop(null); jump(m); }} />}{pop?.t === 'gif' && <Gifs at={pop.at} close={() => setPop(null)} send={gif} settings={() => { setPop(null); settings(); }} />}{zoom && <Zoom srv={srv} at={zoom} act={act} close={() => setZoom(null)} />}{pop?.t === 'emoji' && <Emoji at={pop.at} pick={add} close={() => setPop(null)} />}{pop?.t === 'react' && <Emoji key={pop.m} at={pop.at} pick={(e) => { act('react', pop.m, e); setPop(null); }} close={() => setPop(null)} />}</main>;
+}
+
+function Link({ srv }) {
+  const [s, setS] = useState({ ms: null, h: helpers(), w: 0 });
+  const ok = srv.peers.filter((p) => p.ok), key = ok.map((p) => p.id).join();
+  useEffect(() => { let live = true; const f = async () => { const ms = ok[0] ? await ping(srv.id, ok[0].id) : null; if (live) setS({ ms, h: helpers(), w: walled(srv.id) }); }; f(); const t = setInterval(f, 4000); return () => { live = false; clearInterval(t); }; }, [srv.id, key]);
+  const n = new Set(ok.map((p) => p.pub)).size, alone = srv.members.length < 2 && !srv.pending;
+  const [a, b, cls] = n ? [`Connected to ${n} ${n === 1 ? 'person' : 'people'}`, s.w ? `${s.w} more online, but not reachable` : 'Direct' + (s.ms != null ? `, ${s.ms} ms` : ''), 'ok'] : s.w ? ['Could not connect', 'A network is in the way. Still trying', ''] : !s.h.open ? ['Connecting', 'Trying to reach the public helpers', ''] : alone ? ['Ready', 'Invite a friend to start', ''] : ['Nobody else is online', 'Connects by itself when they are', ''];
+  return <div class={`vcard ${cls}`} role="status"><strong>{a}</strong><small>{b}</small></div>;
+}
+
+/** While joining: waiting for anyone, or a friend is there and the networks do not let the two PCs meet. */
+function Joining({ srv }) {
+  const [w, setW] = useState(0); useEffect(() => { const f = () => setW(walled(srv)), t = setInterval(f, 2000); f(); return () => clearInterval(t); }, [srv]);
+  return <><div class="spin" />{w ? <><h1>Your friend is online, but you could not connect</h1><p>A router or firewall is blocking the direct path between your PCs. Yapyard keeps trying. If this stays, one of you can try another connection, such as a phone hotspot.</p></> : <><h1>Looking for someone online</h1><p>At least one member must have the app open. You can leave this running.</p></>}</>;
+}
+
+function Welcome({ pub }) {
+  const [old, setOld] = useState(false), [name, setName] = useState(''), [color, setColor] = useState(hash(pub) % 8), [pic, setPic] = useState(null);
+  return <div class="hello"><div class="card"><PicEdit has={!!pic} set={setPic} round add="Use your own picture"><Avatar id={pub} color={color} s={72} src={pic ? picUrl(pic) : ''} /></PicEdit><h1>What should friends call you?</h1><p>No email and no password. Your account is made on this PC.</p>
+    <Form button="Continue" go={() => call('setProfile', { name, color, pic })}><Field label="Display name" value={name} maxlength={40} autofocus onInput={(e) => setName(e.target.value)} /><div class="field"><span>Avatar</span><Pick value={color} set={setColor} pub={pub} /></div></Form><button class="lnk" onClick={() => setOld(true)}>I have a backup</button></div>{old && <Restore close={() => setOld(false)} />}</div>;
+}
+
+/** The little red number on the taskbar button. */
+function badge(n) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 32; g.fillStyle = '#d0353a'; g.beginPath(); g.arc(16, 16, 16, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `700 ${n > 9 ? 18 : 22}px "Segoe UI"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n > 99 ? '99' : n, 16, 17); return c.toDataURL('image/png');
+}
+
+function App({ link }) {
+  const [v, setV] = useState(null), [dlg, setDlg] = useState(link ? { t: 'add', link } : null), [menu, setMenu] = useState(false), [hit, setHit] = useState(null), [room, setRoom] = useState(null), [say, setSay] = useState('');
+  const at = useRef({ srv: localStorage.srv ?? null, ch: JSON.parse(localStorage.ch ?? '{}'), limit: 100 });
+  const load = async () => { const a = at.current, r = await call('view', a.srv, a.ch[a.srv], a.limit); if (!r.server && r.servers.length) { a.srv = r.servers[0].id; return load(); } voice.sync(r.voice); if (r.voiceWhy) { setSay(r.voiceWhy); setRoom(null); } setFaces(r); setV(r); };
+  // `room` is the voice channel on screen. A click joins it, or shows it when already inside.
+  const enter = async (srv, c) => { setSay(''); setRoom({ srv, ch: c.id }); try { await voice.join(srv, c.id); } catch (e) { setSay(e.message); setRoom(null); } await load(); };
+  const jump = async (m) => { const a = at.current; await go(undefined, m.ch); a.limit = Math.max(a.limit, (await call('back', a.srv, m.id)) + 60); await load(); setHit({ id: m.id, n: Date.now() }); };
+  const go = (srv, ch) => { const a = at.current; setRoom(null); setSay(''); if (srv !== undefined) a.srv = srv; if (ch) a.ch[a.srv] = ch; a.limit = 100; localStorage.srv = a.srv ?? ''; localStorage.ch = JSON.stringify(a.ch); setMenu(false); return load(); };
+  useEffect(() => { load().then(() => { try { const [srv, ch] = JSON.parse(sessionStorage.voice ?? '[]'); if (ch) setTimeout(() => voice.join(srv, ch).catch(() => {}), 1500); } catch {} }); host.onChanged(() => { load().catch((e) => console.error('screen', e?.stack ?? e)); }); host.onLink((l) => setDlg({ t: 'add', link: l })); host.onGoto((srv, ch) => { setDlg(null); go(srv, ch); }); }, []);
+  useEffect(() => { const n = v?.servers.reduce((s, x) => s + x.unread, 0); document.title = n ? `(${n}) Yapyard` : 'Yapyard'; }, [v]);
+  const un = v?.servers.reduce((n, x) => n + (v.look.mute.includes(x.id) ? 0 : x.unread), 0) ?? 0; useEffect(() => { if (v) call('badge', un, un ? badge(un) : null); }, [un, !v]); useEffect(() => { document.body.classList.toggle('compact', !!v?.look.compact); }, [v?.look.compact]);
+  useEffect(() => { if (!menu) return; const f = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('.shead')) setMenu(false); }; addEventListener('mousedown', f); addEventListener('keydown', f); return () => { removeEventListener('mousedown', f); removeEventListener('keydown', f); }; }, [menu]);
+  if (!v) return null;
+  const s = v.server, close = () => setDlg(null), D = dlg?.t;
+  const bar = <div class="tbar">{s?.name || 'Yapyard'}{v.profile ? ` (${v.profile})` : ''}</div>;
+  if (!v.ready) return <>{bar}<Welcome pub={v.me.pub} /></>;
+  const inCall = (pub) => s?.channels.find((c) => c.people?.some((p) => p.pub === pub))?.name, sharing = (pub) => s?.channels.some((c) => c.people?.some((p) => p.pub === pub && p.s));
+  const here = s && room?.srv === s.id && !s.pending && !s.out ? s.channels.find((c) => c.id === room.ch) : null, shown = here?.id;
+  // Channels without a heading of their own are split into text and voice.
+  const cats = s ? [...new Set(s.channels.map((c) => c.cat))] : [], groups = cats.flatMap((c) => c ? [{ key: c, cat: c, title: c, list: s.channels.filter((x) => x.cat === c) }] : ['text', 'voice'].map((kind) => ({ key: kind, cat: '', kind, title: kind === 'text' ? 'Text channels' : 'Voice channels', list: s.channels.filter((x) => !x.cat && (x.kind === 'voice') === (kind === 'voice')) })))
+    .filter((g) => g.list.length || (g.kind === 'voice' && s.can.channels && !s.channels.some((x) => x.kind === 'voice')));
+  return <>{bar}<div class="body">
+    <nav class="servers" aria-label="Servers">{v.servers.map((x) => <button class={`srv ${x.id === s?.id ? 'on' : ''}`} title={x.name || 'Joining a server'} aria-label={(x.name || 'Joining a server') + (x.unread ? `, ${x.unread} unread` : '')} onClick={() => go(x.id)}><SrvIcon x={x} />{x.unread > 0 && <em>{x.unread > 99 ? '99+' : x.unread}</em>}</button>)}<button class="srv add" title="Create or join a server" aria-label="Create or join a server" onClick={() => setDlg({ t: 'add' })}><b><Icon n="add" /></b></button></nav>
+    {say && <p class="toast" role="alert">{say}<IB icon="x" size={16} label="Close message" onClick={() => setSay('')} /></p>}<aside class="side">{s && <div class="shead"><button class="sname" aria-expanded={menu} onClick={() => setMenu(!menu)}><strong>{s.name || 'Joining…'}</strong><Icon n="down" s={16} /></button>{s.can.invite && !s.out && !s.pending && <IB icon="invite" label="Invite people" onClick={() => setDlg({ t: 'invite' })} />}
+      {menu && <div class="menu">{!s.out && !s.pending && [[s.can.invite, 'invite', 'Invite people'], [s.can.channels, 'channel', 'Create channel'], [s.can.roles, 'roles', 'Roles'], [s.owner, 'rename', 'Name and picture']].map(([ok, t, n]) => ok && <button key={t} onClick={() => { setMenu(false); setDlg({ t }); }}>{n}</button>)}{!s.out && !s.pending && <button onClick={() => { setMenu(false); call('setAppSettings', { quiet: s.id }); }}>{v.look.mute.includes(s.id) ? 'Turn notifications on' : 'Turn notifications off'}</button>}<button class="bad" onClick={() => { setMenu(false); setDlg({ t: 'leave' }); }}>{s.pending ? 'Stop joining' : 'Leave server'}</button></div>}</div>}
+      <div class="chans">{s && !s.pending && !s.out && groups.map((g) => <div key={g.key}><h3><span>{g.title}</span>{s.can.channels && <IB icon="add" size={16} label="Create channel" onClick={() => setDlg({ t: 'channel', cat: g.cat, kind: g.kind })} />}</h3>{g.list.map((x) => <div key={x.id}><div class={`ch ${x.id === (shown ?? s.channel?.id) ? 'on' : ''} ${x.unread ? 'un' : ''}`}><button disabled={x.kind === 'voice' && !x.join} title={x.kind === 'voice' && !x.join ? 'Your roles do not allow joining' : undefined} onClick={() => x.kind === 'voice' ? enter(s.id, x) : go(undefined, x.id)}><Icon n={x.kind === 'voice' ? 'vol' : x.see ? 'lock' : 'hash'} s={18} /><span>{x.name}</span>{x.kind === 'voice' && x.see && <i class="plock" title="Private"><Icon n="lock" s={14} /></i>}{x.unread > 0 && <em>{x.unread > 99 ? '99+' : x.unread}</em>}</button>{s.can.channels && <IB icon="gear" size={15} label={`Edit ${x.name}`} onClick={() => setDlg({ t: 'channel', ch: x })} />}{x.people?.length > 0 && <small>{x.people.length}</small>}</div>{x.people?.length > 0 && <InChannel people={x.people} live={v.voice?.ch === x.id} open={(pub) => setDlg({ t: 'person', pub })} />}</div>)}</div>)}</div>
+      {v.voice ? <Status v={v.voice} show={() => { const { srv, ch } = v.voice; go(srv).then(() => setRoom({ srv, ch })); }} /> : s && !s.out && <Link srv={s} />}<div class="me"><Avatar id={v.me.pub} color={v.me.color} s={34} /><div><strong>{v.me.name}</strong><small title={v.me.status || undefined}>{v.me.status || 'Online'}</small></div><MicButtons /><IB icon="gear" label="Settings" onClick={() => setDlg({ t: 'settings' })} /></div></aside>
+    {!s ? <main class="main mid"><h1>Start with a server</h1><p>A server is a private place for you and your friends. It lives on your PCs, not on ours.</p><button class="btn pri" onClick={() => setDlg({ t: 'add' })}>Create or join a server</button></main>
+      : s.out ? <main class="main mid"><h1>You are no longer in {s.name}</h1><p>Someone who manages this server removed you. What you already had stays on this PC until you remove the server.</p><button class="btn pri" onClick={() => setDlg({ t: 'leave' })}>Remove from my list</button></main>
+      : s.pending ? <main class="main mid">{s.problem ? <><h1>{s.problem === 'old' ? 'This invite link has expired' : 'This invite link does not work'}</h1><p>Ask your friend for a new link.</p><button class="btn pri" onClick={() => setDlg({ t: 'add', join: true })}>Use another link</button></> : <Joining srv={s.id} />}</main>
+      : here ? (v.voice?.ch === here.id ? <Call v={v.voice} srv={s} hush={(pub, on) => call('hush', s.id, pub, on)} /> : <CallButton ch={here} join={() => enter(s.id, here)} />)
+      : s.channel ? <Chat srv={s} online={v.online} settings={() => setDlg({ t: 'settings', at: 'Files' })} hit={hit} jump={jump} ask={(m) => setDlg({ t: 'erase', m })} more={() => { at.current.limit += 200; load(); }} /> : <main class="main mid"><h1>No channels yet</h1><p>{s.can.channels ? 'Create one to start talking.' : 'Someone who manages channels can create one.'}</p></main>}
+    {s && !s.pending && !s.out && <aside class="members" aria-label="Members">{[['Host', (m) => m.owner], ...s.roles.filter((r) => r.id !== 'all').map((r) => [r.name, (m) => !m.owner && m.online && m.roles[0] === r.id]), ['Members', (m) => !m.owner && m.online && !m.roles.length], ['Offline', (m) => !m.owner && !m.online]].map(([n, f]) => { const l = s.members.filter(f); return l.length > 0 && <><h3><span>{n}</span></h3>{l.map((m) => <button class={`person ${m.online ? '' : 'off'}`} key={m.pub} onClick={() => setDlg({ t: 'person', pub: m.pub })}><span class="avs"><Avatar id={m.pub} color={m.color} s={32} /><i class={`dot ${m.online ? '' : 'off'}`} /></span><span><b style={{ color: tint(m) }}>{m.name}</b><small title={m.status || undefined}>{m.me ? m.status || 'You' : (sharing(m.pub) ? 'Sharing screen' : inCall(m.pub) ? `In ${inCall(m.pub)}` : m.online ? m.status || 'Online' : 'Offline')}</small></span></button>)}</>; })}</aside>}
+  </div>
+    {D === 'add' && <AddServer link={dlg.link} join={dlg.join} close={close} done={(id) => { close(); go(id); }} />}
+    {D === 'invite' && s && <Invite srv={s} close={close} />}{D === 'rename' && <Rename srv={s} close={close} />}
+    {D === 'channel' && <Channel srv={s} ch={dlg.ch} cat={dlg.cat} kind={dlg.kind} close={close} done={(id, kind) => { close(); id && kind !== 'voice' ? go(undefined, id) : load(); }} />}
+    {D === 'person' && s && <Person srv={s} pub={dlg.pub} close={close} />}{D === 'roles' && s && <Roles srv={s} close={close} />}{D === 'erase' && s && <Erase srv={s} m={dlg.m} close={close} />}
+    {D === 'leave' && <Leave srv={s} close={close} done={() => { close(); go(null); }} />}{D === 'settings' && <Settings v={v} at={dlg.at} close={close} />}</>;
+}
+
+const info = await host.ready();
+startNet(info);
+// A file dropped beside the chat must not replace the app.
+for (const t of ['dragover', 'drop']) addEventListener(t, (e) => e.preventDefault());
+render(<App link={info.link} />, document.getElementById('app'));
