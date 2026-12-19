@@ -114,3 +114,18 @@ test('the online GIF answer is read as documented, without adverts', () => {
   const r = readGifs({ result: true, data: { data: [{ type: 'gif', title: 'Hello', file }, { type: 'ad', content: '<b>' }, { type: 'gif', title: 'x', file: { md: { webp: { url: 'https://elsewhere.example/x.webp' } } } }], has_next: true } });
   assert.deepEqual(r, { more: true, list: [{ g: 'https://static.klipy.com/ii/m.webp', small: 'https://static.klipy.com/ii/s.webp', w: 498, l: 300, n: 'Hello' }] }); assert.deepEqual(readGifs({ result: false }).list, []);
 });
+test('with no limit large files come by themselves too, but never fill the disk', async () => {
+  const { w, ps: [a, b], id, ch } = await party(['a', 'b'], 1 * MB), GB = 2 ** 30; let free = 500 * GB; b.node.files.disk = () => ({ bavail: free, bsize: 1 }); void w;
+  const one = make(3 * MB), m = await send(a, id, ch, disk(one, 'one.bin')); await gets(b, id, ch, m); await wait(200); assert.equal(last(b, id, ch).f[0].st, 'none');
+  b.auto = 10 * GB; last(b, id, ch); await until(() => last(b, id, ch).f[0].st === 'here', 'the large file');
+  // More than 5 GB together is fine now, and 10 GB of the disk stay free.
+  b.node.files.used = () => 50 * GB; const m2 = await send(a, id, ch, disk(make(2 * MB), 'two.bin')); await gets(b, id, ch, m2); await until(() => last(b, id, ch).f[0].st === 'here', 'past five gigabytes');
+  free = 10 * GB + MB; const m3 = await send(a, id, ch, disk(make(2 * MB), 'three.bin')); await gets(b, id, ch, m3); await wait(200); assert.equal(last(b, id, ch).f[0].st, 'none');
+  // It can still be fetched by hand. With a limit the five gigabytes count again.
+  b.node.files.get(id, m3, 0, false); await until(() => last(b, id, ch).f[0].st === 'here', 'by hand'); free = 500 * GB; b.auto = 5 * MB; const m4 = await send(a, id, ch, disk(make(MB), 'four.bin')); await gets(b, id, ch, m4); await wait(200); assert.equal(last(b, id, ch).f[0].st, 'none');
+});
+test('editing the text of a message with files keeps the files', async () => {
+  const { ps: [a, b], id, ch } = await party(['a', 'b'], 1 * MB), data = make(200_000), m = await send(a, id, ch, disk(data, 'plan.zip'), 'old text'); await gets(b, id, ch, m); await until(() => last(b, id, ch).f[0].st === 'here', 'the file');
+  a.node.edit(id, m, 'new text'); await until(() => last(b, id, ch).x === 'new text', 'the edit'); assert.equal(last(b, id, ch).f.length, 1); assert.equal(last(b, id, ch).f[0].st, 'here'); b.node.files.sweep(); assert.equal(last(b, id, ch).f[0].st, 'here');
+  a.node.edit(id, m, ''); await until(() => last(b, id, ch).x === '', 'no text'); assert.equal(last(b, id, ch).f[0].st, 'here'); assert.ok(fs.readFileSync(b.node.files.source('m', id, m, 0)?.path ?? b.store.files()[0].path).equals(data));
+});

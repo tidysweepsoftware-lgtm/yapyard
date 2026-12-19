@@ -16,8 +16,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
 ## What it does
 
-- **Text channels** with emoji, reactions, pins, search, pictures, files and GIFs.
-- **Voice channels** for up to ten people, with noise canceling on your own PC and push to talk.
+- **Text channels** with emoji, reactions, pins, search, pictures, files and GIFs. Edit your messages, and use bold, code blocks, spoilers and ANSI colors.
+- **Voice channels** for up to ten people, with DPDFNet or FastEnhancer noise canceling on your own PC, push to talk, and a volume for yourself, each person and each shared screen.
 - **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Cameras too.
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
@@ -32,6 +32,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Members can see each other's IP address,** because their PCs connect directly. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.
 - **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on.
+  When a connection fails, it checks the firewall, the router and the network, and fixes what it can: it opens a path in the
+  router (UPnP) while you are connected, and offers to allow itself in Windows Firewall.
 - **Sharing costs upload for each person watching:** about 14 Mbps at 1440p and 60 fps, 8 at 1080p and 60 fps.
   The app lowers the quality when there is less.
 

@@ -1,0 +1,20 @@
+// How fast do friends come back after the line was gone? Everything runs through a made-up router, which can cut it.
+// node test/drop.mjs [exe or -] [unused] [wav with speech, full path]
+import os from 'node:os'; import { Copy, finish, step, wait } from './copy.mjs'; import { fakeRouter } from './fake-router.mjs'; import { isPrivate } from '../src/main/router.js';
+const lan = Object.values(os.networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal && isPrivate(a.address) && !a.address.startsWith('169.254.')).address;
+const router = await fakeRouter({ ip: lan, bind: lan, refuse: (out, port) => out === port ? 718 : 0 }); process.env.P2PCHAT_ROUTER = JSON.stringify({ at: router.at, client: lan });
+const voice = process.argv[4]; const MIC = () => ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(voice ? [`--use-file-for-fake-audio-capture=${voice}`] : [])], a = new Copy('mara', 9531, MIC()), b = new Copy('theo', 9532, MIC());
+const CUT = `(()=>{const P=RTCPeerConnection.prototype,add=P.addIceCandidate,set=P.setRemoteDescription;P.addIceCandidate=function(c){return /^candidate:10000/.test(c?.candidate??'')?add.call(this,c):Promise.resolve()};P.setRemoteDescription=function(d){return set.call(this,{type:d.type,sdp:d.sdp.replace(/a=candidate:.*\\r\\n/g,'')})}})()`;
+const on = (c) => c.js('[...document.querySelectorAll(".vcard:not(.call) strong")].some(x=>/Connected to/.test(x.textContent))||document.querySelectorAll(".tile:not(.scr)").length>1');
+await finish([a, b], async () => {
+  for (const [c, x] of [[a, 'Mara'], [b, 'Theo']]) { await c.open(); await c.js(CUT); await c.type('.field input', x); await c.click('Continue'); }
+  await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.click('Create server'); await a.until('!!document.querySelector(".comp")'); await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.click('Join server'); await b.until('!!document.querySelector(".comp")', 90000, 'connected'); step('connected');
+  for (const c of [a, b]) await c.click('Lounge'); for (const c of [a, b]) await c.until('sound.now.linked.size===1&&sound.streams.size===1', 60000, 'in the call'); step('both in a call'); for (const c of [a, b]) { await c.js(`[...document.querySelectorAll('.ch')].find(x=>x.querySelector('button span').textContent==='general').querySelector('button').click()`); await c.until('!!document.querySelector(".comp textarea")'); }
+  const say = (m) => a.say(m);
+  let n = 0; const alive = async (label, max = 180000) => { const t = Date.now(), m = 'back ' + ++n; await say(m); let first = 0; while (Date.now() - t < max) { if (await b.js(`[...document.querySelectorAll('.m p')].some(p=>p.textContent===${JSON.stringify(m)})`)) { first = Date.now() - t; break; } await wait(200); } step(label, first ? (first / 1000).toFixed(1) + ' s until a message arrives' : 'NOT BACK'); if (!first) throw new Error('not back: ' + label); const t2 = Date.now(); for (const c of [a, b]) { await c.until('sound.now.linked.size===1&&sound.streams.size===1', 60000, 'voice again'); await c.until(`(async()=>{const an=[...sound.ears.values()][0]?.an;if(!an)return false;const d=new Float32Array(1024);let m=0;for(let i=0;i<100;i++){an.getFloatTimeDomainData(d);for(const v of d)m=Math.max(m,Math.abs(v));await new Promise(r=>setTimeout(r,50))}return m>0.005})()`, 60000, 'sound again'); } step('   voice is back, checked after s', ((Date.now() - t2) / 1000).toFixed(1)); await wait(3000); };
+  await alive('no outage');
+  for (const s of [3, 20, 60]) { router.cut = true; await wait(s * 1000); router.cut = false; await alive(`line gone for ${s} s`); }
+  router.forget(); await alive('router restarted, all paths gone');
+});
+router.stop(); setTimeout(() => process.exit(), 500).unref();

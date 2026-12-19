@@ -9,13 +9,18 @@ export function Pop({ at, close, cls = '', label, children }) {
   const ref = useRef(), [pos, setPos] = useState({ left: -9999, top: 0 });
   useLayoutEffect(() => {
     const { width: w, height: h } = ref.current.getBoundingClientRect(), up = at.top - h - 8;
-    setPos({ left: Math.max(8, Math.min(at.right - w, innerWidth - w - 8)), top: at.below ? at.bottom + 8 : up > 40 ? up : Math.max(40, Math.min(at.bottom + 8, innerHeight - h - 8)) });
+    setPos({ left: Math.max(8, Math.min(at.right - w, innerWidth - w - 8)), top: at.below ? Math.max(40, Math.min(at.bottom + 8, innerHeight - h - 8)) : up > 40 ? up : Math.max(40, Math.min(at.bottom + 8, innerHeight - h - 8)) });
   }, []);
   useEffect(() => {
     const f = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target) && !e.target.closest('[data-keep]')) close(); };
     addEventListener('mousedown', f); addEventListener('keydown', f); return () => { removeEventListener('mousedown', f); removeEventListener('keydown', f); };
   }, []);
   return <section ref={ref} class={`pop ${cls}`} role="dialog" aria-label={label} style={{ left: pos.left + 'px', top: pos.top + 'px' }}>{children}</section>;
+}
+/** The menu of a right click. `list` holds [text, what it does, red?]; empty places are left out. */
+export function Menu({ x, y, list, close, label }) {
+  const ref = useRef(); useEffect(() => { const was = document.activeElement; ref.current.querySelector('button')?.focus(); return () => { if (document.activeElement === document.body) was?.focus?.(); }; }, []);
+  return <Pop at={{ top: y, bottom: y - 8, right: x + 220, below: true }} close={close} cls="menu tip" label={label}><div ref={ref} onContextMenu={(e) => e.preventDefault()}>{list.filter(Boolean).map(([t, go, bad]) => <button key={t} class={bad ? 'bad' : ''} onClick={() => { close(); go(); }}>{t}</button>)}</div></Pop>;
 }
 export const rectOf = (el, below) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, below }; };
 
@@ -51,8 +56,8 @@ function Who({ label, value, set, roles, people, note, all = 'Everyone' }) {
   return <fieldset class="who"><legend>{label}</legend><div class="seg"><button type="button" aria-pressed={!some} class={some ? '' : 'on'} onClick={() => set(null)}>{all}</button><button type="button" aria-pressed={some} class={some ? 'on' : ''} onClick={() => set(value ?? [])}>Only some</button></div>
     {some && <div class="checks">{own.length ? own.map((r) => <Check key={r.id} on={value.includes(r.id)} set={(on) => set(on ? [...value, r.id] : value.filter((x) => x !== r.id))}><Dot c={r.color} />{r.name}</Check>) : null}{people.map((m) => <Check key={m.key} on={value.includes(m.key)} set={(on) => set(on ? [...value, m.key] : value.filter((x) => x !== m.key))}><Avatar id={m.pub} color={m.color} s={22} />{m.name}</Check>)}{!own.length && !people.length && <p class="note">Nobody else is in this server yet. You can add people here later.</p>}<p class="note">{note}</p></div>}</fieldset>;
 }
-export function Channel({ srv, ch, cat, kind, close, done }) {
-  const [f, setF] = useState({ name: ch?.name ?? '', cat: ch?.cat ?? cat ?? '', topic: ch?.topic ?? '', see: ch?.see ?? null, talk: ch?.talk ?? null, kind: ch?.kind ?? kind ?? 'text' }), [sure, setSure] = useState(false), put = (k) => (v) => setF((o) => ({ ...o, [k]: v }));
+export function Channel({ srv, ch, gone, cat, kind, close, done }) {
+  const [f, setF] = useState({ name: ch?.name ?? '', cat: ch?.cat ?? cat ?? '', topic: ch?.topic ?? '', see: ch?.see ?? null, talk: ch?.talk ?? null, kind: ch?.kind ?? kind ?? 'text' }), [sure, setSure] = useState(!!gone), put = (k) => (v) => setF((o) => ({ ...o, [k]: v }));
   if (sure) return <Dialog title={`Delete ${ch.kind === 'text' ? '#' : ''}${ch.name}?`} onClose={close}><Form danger button="Delete channel" go={async () => { await call('removeChannel', srv.id, ch.id); done(null); }}><p>The channel and its messages disappear for everyone. This cannot be undone.</p></Form></Dialog>;
   const cats = [...new Set(srv.channels.map((c) => c.cat).filter(Boolean))], voice = f.kind === 'voice', people = srv.members.filter((m) => !m.owner && !m.me), host = srv.owner ? 'You are the host, so you always can.' : 'The host always can.';
   return <Dialog title={ch ? 'Edit channel' : 'Create a channel'} onClose={close}><Form button={ch ? 'Save' : 'Create channel'} go={async () => done(await call('saveChannel', srv.id, { ch: ch?.id, ...f }), f.kind)}>

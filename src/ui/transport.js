@@ -2,9 +2,24 @@
 // is encrypted with a password made from the server's secret meeting place. Everything after that goes directly, over WebRTC.
 import { joinRoom, getRelaySockets } from 'trystero';
 
+/** The router is asked to open a path when a connection is not there after a few seconds. Once that was needed, it is asked at once. */
+export const wide = (on) => { if (on) localStorage.router = '1'; return localStorage.router === '1'; };
 /** Voice is sent with a spare copy of each piece (RED), so one lost packet is not heard. */
 class Pc extends RTCPeerConnection {
-  constructor(...a) { super(...a); this.addEventListener('signalingstatechange', () => this.signalingState === 'stable' && settled?.()); }
+  constructor(...a) {
+    super(...a); this.ports = new Map(); this.addEventListener('signalingstatechange', () => { if (this.signalingState === 'stable') settled?.(); this.widen(); });
+    this.addEventListener('icecandidate', ({ candidate: c }) => { if (c?.protocol === 'udp' && c.type === 'host' && c.port > 1023 && this.ports.size < 6 && !this.ports.has(c.port)) { this.ports.set(c.port, { mid: c.sdpMid, line: c.sdpMLineIndex, ufrag: c.usernameFragment, asked: false }); this.widen(); } });
+  }
+  /** Offers the friend one more address: the port the router has opened. Only once a real person is at the other end. */
+  widen() {
+    if (!this.remoteDescription || this.connectionState === 'connected' || this.connectionState === 'closed') return;
+    if (!wide() && !this.late) { this.later ??= setTimeout(() => { this.late = true; this.widen(); }, 4000); return; }
+    for (const [port, p] of this.ports) if (!p.asked) { p.asked = true; host.call('openPort', port).then((r) => {
+      if (!r) return; if (this.connectionState === 'closed') return host.call('closePort', port); p.open = true; wide(true);
+      const c = { candidate: `candidate:${1e9 + port} 1 udp 1677000000 ${r.ip} ${r.port} typ srflx raddr 0.0.0.0 rport 0 generation 0 ufrag ${p.ufrag}`, sdpMid: p.mid, sdpMLineIndex: p.line, usernameFragment: p.ufrag }; this.onicecandidate?.({ candidate: { ...c, toJSON: () => c } });
+    }).catch(() => {}); }
+  }
+  close() { super.close(); clearTimeout(this.later); for (const [port, p] of this.ports) if (p.open) { p.open = false; host.call('closePort', port).catch(() => {}); } }
   addTrack(track, ...streams) {
     const sender = super.addTrack(track, ...streams);
     if (track.kind === 'audio') try {
@@ -23,8 +38,10 @@ class Pc extends RTCPeerConnection {
 export const codecs = (srv, peer) => (pcOf(srv, peer)?.remoteDescription?.sdp.match(/a=rtpmap:\d+ (red|opus)\S*|m=audio.*/g) ?? []).join(' | ');
 const APP = 'ts-p2pchat-v1';
 /** People who are online but cannot be reached: their network or this one blocks the direct path. Server -> (connection id -> when). */
-const walls = new Map(), WALL = 150_000;
-export const walled = (srv) => [...walls.get(srv)?.values() ?? []].filter((t) => Date.now() - t < WALL).length;
+const shutOut = new Map(), WALL = 150_000;
+export const walled = (srv) => [...shutOut.get(srv)?.values() ?? []].filter((t) => Date.now() - t < WALL).length;
+/** Servers with someone who cannot be reached. */
+export const walls = () => [...shutOut.keys()].filter((s) => rooms.has(s) && walled(s));
 const host = window.host, rooms = new Map(), jobs = new Map();
 let me;
 
@@ -47,14 +64,14 @@ async function join({ srv, topic }) {
   // Pieces of files come in only when this PC asked that person for them.
   file.onReceive(({ peerId, metadata, byteLength }) => byteLength <= 1 << 20 && asked.has(peerId + metadata?.r));
   file.onMessage((data, { peerId, metadata }) => { if (asked.delete(peerId + metadata?.r) && data?.byteLength != null) host.net({ k: 'data', srv, peer: peerId, r: metadata.r, data: data instanceof Uint8Array ? data : new Uint8Array(data) }); });
-  room.onError((e) => { console.warn('connection', e.code, e.message); if (e.code === 'peer-connect-failed') { if (!walls.has(srv)) walls.set(srv, new Map()); walls.get(srv).set(e.peerId, Date.now()); } });
+  room.onError((e) => { console.warn('connection', e.code, e.message); if (e.code === 'peer-connect-failed') { if (!shutOut.has(srv)) shutOut.set(srv, new Map()); shutOut.get(srv).set(e.peerId, Date.now()); } });
   room.onPeerStream((stream, { peerId, metadata }) => { const t = metadata?.t; if (t === 'voice') heard?.(srv, peerId, stream); else if (Object.hasOwn(seen, t ?? '')) { stream.addEventListener('removetrack', () => seen[t](srv, peerId, stream)); seen[t](srv, peerId, stream); } });
   room.onPeerLeave(({ peerId }) => { for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); heard?.(srv, peerId, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); });
-  room.onPeerJoin(({ peerId, userId }) => { walls.delete(srv); host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
+  room.onPeerJoin(({ peerId, userId }) => { shutOut.delete(srv); host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
 }
 async function leave(srv) {
   const r = rooms.get(srv); if (!r) return;
-  rooms.delete(srv); walls.delete(srv);
+  rooms.delete(srv); shutOut.delete(srv);
   for (const p of Object.keys(r.room.getPeers())) host.net({ k: 'leave', srv, peer: p });
   await r.room.leave();
 }

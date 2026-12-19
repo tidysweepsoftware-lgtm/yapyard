@@ -29,9 +29,10 @@ function Crop({ img, round, done, close }) {
     {err && <p class="err" role="alert">{err}</p>}<button type="button" class="btn pri" onClick={async () => { try { await done(await pack(draw)); close(); } catch (e) { setErr(e.message); } }}>Use this picture</button></Dialog>;
 }
 /** The current picture with its buttons. `set` gets the new one, or null to take it away. */
-export function PicEdit({ children, has, set, round, add = 'Choose a picture' }) {
+export function PicEdit({ children, has, set, round, now, add = 'Choose a picture' }) {
   const file = useRef(), [img, setImg] = useState(null), [err, setErr] = useState('');
   const open = async (f) => { setErr(''); if (!f) return; try { const b = await createImageBitmap(f); if (b.width < 16 || b.height < 16) throw 0; setImg(b); } catch { setErr('Yapyard cannot open this file. Use a JPG, PNG, WebP or GIF picture.'); } file.current.value = ''; };
+  useEffect(() => { if (now) file.current.click(); }, []); // opens the file window right away
   const drop = async () => { setErr(''); try { await set(null); } catch (e) { setErr(e.message); } };
   return <div class="picedit">{children}<div><div class="btns"><button type="button" class="btn" onClick={() => file.current.click()}>{has ? 'Change picture' : add}</button>{has && <button type="button" class="btn" onClick={drop}>Remove</button>}</div>{err && <p class="err" role="alert">{err}</p>}</div>
     <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden onChange={(e) => open(e.target.files[0])} />{img && <Crop img={img} round={round} done={set} close={() => { img.close(); setImg(null); }} />}</div>;

@@ -4,11 +4,12 @@ import { Avatar, Dialog, Field, Form, IB, Pick, Seg, call } from './base.jsx';
 import { PicEdit } from './pic.jsx';
 import { FileSettings } from './files.jsx';
 import { VoiceSettings } from './call.jsx';
+import { Connection } from './doctor.jsx';
 import { VideoSettings } from './share.jsx';
 import { BoardSettings } from './board.jsx';
 import { helpers } from './transport.js';
 
-const PAGES = [['Profile'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Privacy'], ['About']];
+const PAGES = [['Profile'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Connection'], ['Privacy'], ['About']];
 const useApp = () => { const [s, setS] = useState(null); useEffect(() => { call('appSettings').then(setS); }, []); return [s, async (o) => setS(await call('setAppSettings', o))]; };
 const Tog = ({ t, d, on, set, off }) => <label class="row tog"><div><strong>{t}</strong><p>{d}</p></div><input type="checkbox" role="switch" checked={on} disabled={off} onChange={(e) => set(e.target.checked)} /></label>;
 const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
@@ -18,7 +19,7 @@ export function Settings({ v, close, at }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
     <div class="pg"><div class="dh"><h1>{PAGES.find((p) => p[0] === page)?.[1] ?? page}</h1><IB icon="x" label="Close settings" onClick={close} /></div>
-      {{ Profile: () => <Profile v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Privacy: () => <Privacy files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
+      {{ Profile: () => <Profile v={v} />, General: () => <General />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Connection: () => <Connection />, Privacy: () => <Privacy files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
 }
 
 function Profile({ v }) {
@@ -47,9 +48,13 @@ function Notify({ v }) {
   const [s, put] = useApp(); if (!s) return null;
   return <><Tog t="Show notifications" d="When a message arrives and Yapyard is not in front. Messages that come together become one." on={s.notify} set={(notify) => put({ notify })} />
     <Tog t="Show the message text" d="Off shows only who wrote and where." on={s.text} off={!s.notify} set={(text) => put({ text })} /><Tog t="Play a sound" d="The normal Windows notification sound." on={s.sound} off={!s.notify} set={(sound) => put({ sound })} />
-    <Tog t="Keep running when I close the window" d="Yapyard stays next to the clock, so messages and friends still reach you. Right-click its icon to quit." on={s.tray} set={(tray) => put({ tray })} />
-    {s.canBoot && <Tog t="Start with Windows" d="Opens quietly next to the clock when you sign in." on={s.boot} set={(boot) => put({ boot })} />}
     {v.servers.length > 0 && <><h3 class="gh"><span>Servers</span></h3>{v.servers.map((x) => <Tog key={x.id} t={x.name || 'Joining a server'} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}</>;
+}
+function General() {
+  const [s, put] = useApp(); if (!s) return null;
+  return <><Tog t="Start with Windows" d={s.canBoot ? 'Yapyard opens by itself when you sign in to this PC.' : 'Only works in the installed app.'} on={s.boot} off={!s.canBoot} set={(boot) => put({ boot })} />
+    <Tog t="Start quietly" d={s.tray ? 'When it starts with Windows, it waits next to the clock and opens no window.' : 'Needs “Keep running when I close the window”.'} on={s.quietly && s.tray} off={!s.boot || !s.tray} set={(quietly) => put({ quietly })} />
+    <Tog t="Keep running when I close the window" d="Yapyard stays next to the clock, so messages and friends still reach you. Right-click its icon to quit." on={s.tray} set={(tray) => put({ tray })} /></>;
 }
 function Looks() {
   const [s, put] = useApp(); if (!s) return null;
@@ -62,7 +67,7 @@ function Privacy({ files }) {
   return <><Row t="Usage tracking" d="There is none. This app never reports what you do."><b>None</b></Row>
     <Row t="Your messages" d="They go straight from PC to PC, encrypted on the way. Everyone in a server keeps a copy of what they may read. No company stores them." />
     <Row t="Your IP address" d="Members of your servers can see it, because your PCs connect directly. Only join servers of people you trust." />
-    <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
+    <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other, together with address servers of Cloudflare and Google. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
     <Row t="Online GIFs" d="When on, KLIPY gets your IP address and the words you search for."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
     <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
 }

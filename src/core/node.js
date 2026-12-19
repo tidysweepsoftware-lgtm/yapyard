@@ -2,6 +2,7 @@
 // `net` is the pipe to other people. The window supplies it over WebRTC; tests supply a fake one.
 //   net.join({ srv, topic })   net.leave(srv)   net.send(srv, peerId, object)   net.data(srv, peerId, r, bytes)
 // and it calls back: peerJoin(srv, peerId, userId), peerLeave(srv, peerId), receive(srv, peerId, object)
+import { words } from './format.js';
 import crypto from 'node:crypto';
 import { b64, checkInvite, idOf, invitePub, inviteProof, isPub, makeLink, newIdentity, newKey, open, pairKeys, pubOf, readLink, rid, seal, signer, unb64, userIdOf, verify } from './crypto.js';
 import { Files } from './files.js';
@@ -71,7 +72,7 @@ export class Node {
     if (p.lam <= (head?.lam ?? 0)) return null;
     if (!first && !s.st.isKnown(p.by)) return null;
     if (!verify(p.by, TAG + w.p, w.s)) return null;
-    const e = { ...p, id, feed, rts: this.now(), x: (p.t === 'msg' || p.t === 'pic') && typeof w.x === 'string' && w.x.length <= MAX_EVENT && idOf(w.x) === p.b.h ? w.x : null };
+    const e = { ...p, id, feed, rts: this.now(), x: (p.t === 'msg' || p.t === 'pic' || p.t === 'edit') && typeof w.x === 'string' && w.x.length <= MAX_EVENT && idOf(w.x) === p.b.h ? w.x : null };
     e.rx = this.store.addEvent(s.info.id, { ...e, p: w.p, s: w.s });
     s.heads.set(feed, { seq: p.seq, id, lam: p.lam }); s.lam = Math.max(s.lam, p.lam);
     if ((s.st.last && order(s.st.last, e) > 0) || !s.st.apply(e)) s.st.rebuild(this.store.events(s.info.id).map((r) => this.parse(r)));
@@ -209,17 +210,32 @@ export class Node {
     this.onChange();
     return l.srv;
   }
+  clean(x) {
+    x = String(x).replace(/\r\n/g, '\n').replace(/\0/g, '').trim();
+    if (x.length > LIMIT.msg) throw oops(`Messages can be up to ${LIMIT.msg} characters. This one has ${x.length}.`); return x;
+  }
+  /** Text goes beside its event, with only the hash inside, so it can be erased later. In private channels it is locked. */
+  writeText(s, t, ch, b, all) {
+    if (s.st.channels.get(ch).see) { const k = this.channelKey(s, ch), raw = seal(k.key, all, `${s.info.id}|${ch}`); this.write(s, t, { ...b, k: k.id, h: idOf(raw) }, raw); }
+    // The random start keeps anyone from guessing a deleted text from its hash.
+    else { const raw = rid(9) + all; this.write(s, t, { ...b, h: idOf(raw) }, raw); }
+  }
+  /** Changes the text of an own message. Its files stay. */
+  edit(id, m, x) {
+    const s = this.need(id), r = this.message(s, m), b = this.body(s, r); x = this.clean(x);
+    if (r.by !== this.pub) throw oops('You can only change your own messages.');
+    if (!b) throw oops('This message has not fully arrived yet.');
+    if (!x && !b.f.length) throw oops('Write something, or delete the message.');
+    if (!s.st.canTalk(this.pub, r.ch)) throw oops('Your roles do not allow writing here.');
+    if (x !== b.x) this.writeText(s, 'edit', r.ch, { m }, x + (b.tail ?? ''));
+  }
   say(id, ch, x, files) {
-    const s = this.need(id), fs = this.files.entries(files); x = String(x).replace(/\r\n/g, '\n').replace(/\0/g, '').trim();
+    const s = this.need(id), fs = this.files.entries(files); x = this.clean(x);
     if (!x && !fs.length) return;
-    if (x.length > LIMIT.msg) throw oops(`Messages can be up to ${LIMIT.msg} characters. This one has ${x.length}.`);
     const c = s.st.channels.get(ch); if (!c || c.gone) throw oops('This channel was deleted.');
     if (!s.st.canTalk(this.pub, ch)) throw oops('Your roles do not allow writing here.');
     if (fs.length) this.must(s, 'files');
-    const all = fs.length ? x + '\0' + JSON.stringify(fs) : x, f = fs.length ? { f: fs.length } : {};
-    if (c.see) { const k = this.channelKey(s, ch), raw = seal(k.key, all, `${id}|${ch}`); this.write(s, 'msg', { ch, k: k.id, h: idOf(raw), ...f }, raw); }
-    // The random start keeps anyone from guessing a deleted text from its hash.
-    else { const raw = rid(9) + all; this.write(s, 'msg', { ch, h: idOf(raw), ...f }, raw); }
+    this.writeText(s, 'msg', ch, { ch, ...(fs.length ? { f: fs.length } : {}) }, fs.length ? x + '\0' + JSON.stringify(fs) : x);
     this.files.sent(files);
     this.markRead(id, ch);
   }
@@ -271,18 +287,19 @@ export class Node {
   }
   /** A message's text `x` and files `f`, or null while its text or key has not arrived. */
   body(s, m) {
-    if (m.x != null) return { x: m.x, f: [] };
-    if (m.raw == null) return null;
-    if (m.body) return m.body;
-    let t = m.raw.slice(12);
-    if (m.k) { const key = this.keyOf(s, m.ch, m.k); t = key && open(key, m.raw, `${s.info.id}|${m.ch}`)?.toString('utf8'); if (t == null) return null; }
+    const now = m.edit ?? m;
+    if (now.x != null) return { x: now.x, f: [] };
+    if (now.raw == null) return null;
+    if (now.body) return now.body;
+    let t = now.raw.slice(12);
+    if (now.k) { const key = this.keyOf(s, m.ch, now.k); t = key && open(key, now.raw, `${s.info.id}|${m.ch}`)?.toString('utf8'); if (t == null) return null; }
     const at = t.indexOf('\0'); let f = [];
     if (at >= 0 && m.f) try { f = readEntries(JSON.parse(t.slice(at + 1)), m.f); } catch {}
-    return m.body = { x: (at < 0 ? t : t.slice(0, at)).slice(0, LIMIT.msg), f };
+    return now.body = { x: (at < 0 ? t : t.slice(0, at)).slice(0, LIMIT.msg), f, tail: at < 0 ? '' : t.slice(at) };
   }
   show(s, m) {
     const b = this.body(s, m);
-    return { id: m.id, ch: m.ch, by: m.by, x: b ? b.x : null, f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, re: [...m.re].map(([e, set]) => ({ e, n: set.size, mine: set.has(this.pub), who: [...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?') })) };
+    return { id: m.id, ch: m.ch, by: m.by, x: b ? b.x : null, f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...m.re].map(([e, set]) => ({ e, n: set.size, mine: set.has(this.pub), who: [...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?') })) };
   }
   markRead(id, ch) {
     const s = this.srv.get(id), l = s?.st.messages.get(ch); if (!l?.length) return;
@@ -363,7 +380,7 @@ export class Node {
   /** Says what just arrived, for notifications. Only what this person can read and has not read yet. */
   tellNews(s, ids) {
     const l = ids.map((i) => s.st.byId.get(i)).filter((m) => m && !m.del && this.visible(s, m.ch) && m.rx > (s.read[m.ch] ?? 0)).sort(order);
-    if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, channel: s.st.channels.get(m.ch).name, name: s.st.members.get(m.by)?.name ?? '?', text: b ? b.x || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
+    if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, channel: s.st.channels.get(m.ch).name, name: s.st.members.get(m.by)?.name ?? '?', text: b ? words(b.x) || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
   }
 
   /** Decides whether the other side may read this server. */

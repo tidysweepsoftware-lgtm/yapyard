@@ -42,6 +42,11 @@ export class ServerState {
   }
   rank(pub) { return pub === this.owner ? Infinity : this.rolesOf(pub)[0]?.pos ?? 0; }
   allowed(pub, list) { return list === null || pub === this.owner || list.some((r) => r[0] === '@' ? r === personKey(pub) : this.roles.has(r) && this.members.get(pub)?.roles.has(r)); }
+  /** Erases the text a message has now. */
+  dropText(m) {
+    for (const t of [m, m.edit]) if (t && !t.del) { t.x = t.raw = t.body = null; this.erased.push(t.id); }
+    if (m.edit) m.edit.del = true; m.h = null;
+  }
   /** A new picture for a person or the server. The old one is erased from every PC. */
   setPic(to, e) {
     const old = to.pic; if (old) { old.del = true; old.raw = null; this.erased.push(old.id); } to.pic = null;
@@ -106,7 +111,7 @@ export class ServerState {
       return;
     }
     if (!this.isMember(by)) return;
-    const mem = this.members.get(b.who), msg = this.byId.get(b.m);
+    const mem = this.members.get(b.who), any = this.byId.get(b.m), msg = any?.ch ? any : undefined; // pictures and edits are in there too, without a channel
     switch (e.t) {
       case 'profile': {
         const m = this.members.get(by), name = cleanName(b.name);
@@ -196,7 +201,12 @@ export class ServerState {
       }
       case 'del':
         if (!msg || msg.del || !(msg.by === by || (this.can(by, 'delete') && this.canSee(by, msg.ch)))) return;
-        msg.del = true; msg.x = msg.raw = msg.body = null; msg.pin = null; this.erased.push(msg.id); return;
+        this.dropText(msg); msg.del = true; msg.pin = null; return;
+      // New text for an own message. It takes the place of the old text, which is erased like a deleted one.
+      case 'edit':
+        if (!msg || msg.del || msg.by !== by || !this.canTalk(by, msg.ch) || !str(b.h, 24)) return;
+        this.dropText(msg); this.byId.set(e.id, msg.edit = { id: e.id, lam: e.lam, ch: null, by, f: 0, h: b.h, k: str(b.k, 24) ? b.k : null, raw: e.x ?? null, re: new Map(), del: false });
+        return;
       case 'pin': if (msg && !msg.del && this.can(by, 'pin') && this.canSee(by, msg.ch)) msg.pin = b.on ? { by, ts: Math.min(e.ts, e.rts) } : null; return;
       case 'react': {
         if (!msg || msg.del || !this.canSee(by, msg.ch) || !isEmoji(b.e)) return;

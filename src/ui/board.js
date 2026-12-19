@@ -37,7 +37,7 @@ async function sound(id) {
 
 /* ---- playing ---- */
 function start(who, buf, x) {
-  const m = voice.mixer(); let ctx = m?.ctx, to = m?.speakers; if (!ctx) { alone ??= new AudioContext({ sampleRate: 48000 }); ctx = alone; to = ctx.destination; if (voice.set.out) ctx.setSinkId(voice.set.out).catch(() => {}); ctx.resume(); }
+  const m = voice.mixer(); let ctx = m?.ctx, to = m?.speakers; if (!ctx) { alone ??= new AudioContext({ sampleRate: 48000 }); ctx = alone; to = ctx.destination; voice.useSpeakers(ctx); ctx.resume(); }
   live.get(who)?.stop(); const s = ctx.createBufferSource(), gain = ctx.createGain(); s.buffer = buf; gain.gain.value = set.vol; s.connect(gain).connect(to); s.start();
   const mine = { gain, stop: () => { try { s.onended = null; s.stop(); } catch {} gain.disconnect(); } }; live.set(who, mine); now.on.set(who, { name: x.name, emoji: x.emoji });
   s.onended = () => { if (live.get(who) !== mine) return; live.delete(who); now.on.delete(who); gain.disconnect(); if (!live.size && alone) { alone.close(); alone = null; } tell(); }; tell();

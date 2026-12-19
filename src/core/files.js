@@ -7,7 +7,7 @@ import path from 'node:path';
 import { rid, sha } from './crypto.js';
 import { MAX_FILE, MAX_FILES, PIECE, cleanPhoto, fileId, fileName, pieces, sniff } from './filekit.js';
 
-const MB = 2 ** 20, COPY = 100 * MB, KEEP = 5 * 2 ** 30, WINDOW = 4, ACTIVE = 3, WEEK = 7 * 864e5, QUIET = 120_000;
+const MB = 2 ** 20, COPY = 100 * MB, KEEP = 5 * 2 ** 30, SPARE = 10 * 2 ** 30, WINDOW = 4, ACTIVE = 3, WEEK = 7 * 864e5, QUIET = 120_000;
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 const isGif = (t) => t === 'image/gif' || t === 'image/webp';
 
@@ -37,6 +37,13 @@ export class Files {
   }
   put(id, row) { this.store.putFile({ id, ...row }); this.seen.delete(id); this.failed.delete(id); }
   used() { return this.store.files().reduce((n, f) => n + (f.kept ? f.size : 0), 0); }
+  /** Is there room to get a file by itself? All of them together stay under 5 GB. With no limit, some of the disk stays free. */
+  fits(size) {
+    let due = size; for (const j of this.jobs.values()) if (!j.manual) due += j.size;
+    if (this.auto() < MAX_FILE) return this.used() + due < KEEP;
+    try { const d = this.disk(this.dir); return d.bavail * d.bsize - due > SPARE; } catch { return false; }
+  }
+  disk(dir) { return fs.statfsSync(dir); }
   entry(srv, m, i, pub = this.node.pub) {
     const s = this.node.srv.get(srv), r = s?.st.byId.get(m);
     return r && !r.del && s.st.canSee(pub, r.ch) ? this.node.body(s, r)?.f[i] ?? null : null;
@@ -111,10 +118,10 @@ export class Files {
     this.tell(srv);
   }
   cancel(srv, m, i) { const f = this.need(srv, m, i), j = this.jobs.get(f.h); this.skip.add(f.h); if (j) this.drop(j); this.tell(srv); }
-  /** Gets small files by itself, so they stay available when the sender is offline. */
+  /** Gets files up to the chosen size by itself, so they stay available when the sender is offline. */
   want(s, r) {
     if (!this.dir || !this.auto() || !r.f || r.del || r.by === this.node.pub || !s.st.canSee(this.node.pub, r.ch)) return;
-    (this.node.body(s, r)?.f ?? []).forEach((f, i) => { if (f?.h && f.s <= this.auto() && !this.jobs.has(f.h) && !this.skip.has(f.h) && !this.failed.has(f.h) && !this.here(f.h) && this.used() + f.s < KEEP) this.begin({ id: f.h, size: f.s, srv: s.info.id, m: r.id, i, name: f.n, to: '' }); });
+    (this.node.body(s, r)?.f ?? []).forEach((f, i) => { if (f?.h && f.s <= this.auto() && !this.jobs.has(f.h) && !this.skip.has(f.h) && !this.failed.has(f.h) && !this.here(f.h) && this.fits(f.s)) this.begin({ id: f.h, size: f.s, srv: s.info.id, m: r.id, i, name: f.n, to: '' }); });
   }
   wantNew(s) { if (this.dir && this.auto()) for (const r of s.st.byId.values()) if (r.f && r.ts > this.node.now() - WEEK) this.want(s, r); }
 

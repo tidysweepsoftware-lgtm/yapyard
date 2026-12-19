@@ -88,13 +88,13 @@ function Web({ send, settings }) {
 }
 
 /* ---- settings ---- */
-const MB = 1024 ** 2;
+const MB = 1024 ** 2, ALL = 10 * 1024 * MB; // the largest file that can be sent, so it means all of them
 export function FileSettings() {
   const [s, setS] = useState(null), [key, setKey] = useState(''), [ask, setAsk] = useState(false), put = async (o) => setS(await call('setFileSettings', o));
   useEffect(() => { call('fileSettings').then(setS); }, []);
   if (!s) return null;
   return <><div class="row"><div><strong>Save files to</strong><p class="path">{s.dir}</p></div><button class="btn" onClick={async () => setS(await call('chooseFolder'))}>Change</button></div>
-    <div class="row"><div><strong>Get files by themselves up to</strong><p>They then stay available when the sender is offline. Larger ones wait until you download them.</p></div><Seg label="Get files by themselves up to" value={s.auto} options={[[0, 'Never'], [25 * MB, '25 MB'], [100 * MB, '100 MB'], [500 * MB, '500 MB']]} set={(auto) => put({ auto })} /></div>
+    <div class="row"><div><strong>Get files by themselves up to</strong><p>They then stay available when the sender is offline. {s.auto >= ALL ? 'Every file comes by itself, as long as your disk keeps 10 GB free.' : s.auto ? 'Larger ones wait until you download them. Together they use up to 5 GB.' : 'Now every file waits until you download it.'}</p></div><Seg label="Get files by themselves up to" value={s.auto} options={[[0, 'Never'], [25 * MB, '25 MB'], [100 * MB, '100 MB'], [500 * MB, '500 MB'], [ALL, 'No limit']]} set={(auto) => put({ auto })} /></div>
     <div class="row"><div><strong>Files kept by the app</strong><p>{size(s.used)} used. Freeing space removes what you got from others. Your own files and GIFs stay.</p></div><button class="btn" disabled={!s.used} onClick={async () => setS(await call('clearFiles'))}>Free up space</button></div>
     <label class="row tog"><div><strong>Online GIFs</strong><p>Search GIFs on KLIPY and show the ones friends send from there. KLIPY gets your IP address and the words you search for.</p></div><input type="checkbox" role="switch" checked={s.online} onChange={(e) => put({ online: e.target.checked })} /></label>
     {s.online && <div class="row"><div><strong>KLIPY key</strong><p>{s.key ? 'A key is saved on this PC.' : <>Searching needs a key from a <a href="https://klipy.com/developers" onClick={(e) => { e.preventDefault(); call('open', 'https://klipy.com/developers'); }}>KLIPY developer account</a>. GIFs from friends show without it.</>}</p></div>{s.key ? <button class="btn" onClick={() => put({ key: '' })}>Remove</button> : <button class="btn" onClick={() => setAsk(true)}>Enter key</button>}</div>}

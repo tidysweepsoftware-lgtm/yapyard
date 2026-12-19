@@ -159,3 +159,28 @@ test('a private channel can let in single people', async () => {
   // Removed from the server: off the list too.
   a.node.removePerson(id, b.node.pub); await wait(250); assert.deepEqual(V(a, id).channels.find((x) => x.id === p).see, []);
 });
+test('an edited message shows the new text everywhere and the old text is erased', async () => {
+  const { w, a, b, c, id, ch, mod } = await trio(); b.node.say(id, ch, 'meet at ocelot'); await wait(250); w.off(c); const m = V(b, id).messages.at(-1).id;
+  b.node.react(id, m, '👍'); a.node.setRoles(id, a.node.pub, []); b.node.edit(id, m, 'meet at eight'); await wait(200); b.node.edit(id, m, 'meet at nine'); await wait(200); w.back(c); await wait(400);
+  const d = w.person('Dee'); d.node.join(a.node.invite(id, 0)); await wait(500);
+  for (const p of [a, b, c, d]) { const x = V(p, id, ch).messages; assert.equal(x.length, 1); assert.equal(x[0].id, m); assert.equal(x[0].x, 'meet at nine'); assert.equal(x[0].ed, true); assert.equal(x[0].re.length, 1); assert.ok(!/ocelot|at eight/.test(JSON.stringify(p.store.events(id))), p.name); assert.equal(p.node.search(id, 'ocelot').total, 0); assert.equal(p.node.search(id, 'nine').total, 1); }
+  same(id, a, b, c, d); raw(c, id).st.rebuild(c.store.events(id).map((r) => c.node.parse(r))); assert.deepEqual(texts(c, id, ch), ['meet at nine']);
+  // Deleting it afterwards leaves nothing.
+  b.node.erase(id, m); await wait(250); for (const p of [a, b, c, d]) { assert.deepEqual(texts(p, id, ch), []); assert.ok(!JSON.stringify(p.store.events(id)).includes('nine'), p.name); }
+  assert.throws(() => b.node.edit(id, m, 'again'), /deleted/); void mod;
+});
+test('nobody can edit for someone else, or when they may not write', async () => {
+  const { a, b, c, id, ch } = await trio(); b.node.say(id, ch, 'mine'); await wait(250); const m = V(b, id).messages[0].id;
+  assert.throws(() => a.node.edit(id, m, 'x'), /your own/); assert.throws(() => b.node.edit(id, m, '  '), /Write something/); assert.throws(() => b.node.edit(id, m, 'x'.repeat(4001)), /4000/);
+  a.node.writeText(raw(a, id), 'edit', ch, { m }, 'forged'); await wait(250); for (const p of [a, b, c]) assert.deepEqual(texts(p, id, ch), ['mine']);
+  const n = raw(b, id).heads.get(raw(b, id).feed).seq; b.node.edit(id, m, 'mine '); assert.equal(raw(b, id).heads.get(raw(b, id).feed).seq, n);
+  a.node.saveChannel(id, { ch, name: 'general', talk: [] }); await wait(250); assert.throws(() => b.node.edit(id, m, 'late'), /do not allow/); b.node.writeText(raw(b, id), 'edit', ch, { m }, 'late'); await wait(250); for (const p of [a, c]) assert.deepEqual(texts(p, id, ch), ['mine']); same(id, a, b, c);
+});
+test('an edit in a private channel is locked, and an app that does not know edits catches up after its update', async () => {
+  const { a, b, c, id, mod } = await trio(); const p1 = a.node.saveChannel(id, { name: 'plans', see: [mod] }); a.node.setRoles(id, b.node.pub, [mod]); await wait(300);
+  b.node.say(id, p1, 'first secret'); await wait(300); const m = V(b, id, p1).messages[0].id; b.node.edit(id, m, 'second walrus'); await wait(300);
+  assert.deepEqual(texts(a, id, p1), ['second walrus']); assert.ok(!JSON.stringify([a.store.events(id), c.store.events(id)]).includes('walrus')); assert.ok(!V(c, id).channels.some((x) => x.id === p1));
+  // Version 1.0.0 keeps the event but not its text. After the update the text is asked for.
+  const ch = V(a, id).channels.find((x) => x.name === 'general').id; a.node.say(id, ch, 'old words'); await wait(250); const k = V(a, id, ch).messages[0].id; a.node.edit(id, k, 'new words'); await wait(250);
+  const st = raw(c, id).st, e = st.byId.get(k).edit; e.raw = e.body = null; c.store.setText(id, e.id, null); assert.deepEqual(texts(c, id, ch), [null]); a.node.say(id, ch, 'more'); await wait(1300); assert.deepEqual(texts(c, id, ch), ['new words', 'more']);
+});

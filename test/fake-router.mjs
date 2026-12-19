@@ -1,0 +1,12 @@
+// A made-up home router: it opens ports when asked (UPnP) and passes packets on, for each sender from a port of its own.
+import dgram from 'node:dgram'; import http from 'node:http';
+export async function fakeRouter({ ip = '203.0.113.7', bind = null, refuse = () => 0 } = {}) {
+  const open = new Map(), log = [], soap = (act, x = '') => `<?xml version="1.0"?><s:Envelope><s:Body><u:${act}Response>${x}</u:${act}Response></s:Body></s:Envelope>`;
+  const pass = (out, port, client) => new Promise((ok, no) => { const s = dgram.createSocket('udp4'), ways = new Map(); s.on('error', no); s.on('message', (b, r) => { const k = r.address + ':' + r.port; let w = ways.get(k); if (!w) { w = dgram.createSocket('udp4'); w.on('error', () => {}); w.on('message', (x) => { if (box.cut) return; box.packets++; s.send(x, r.port, r.address); }); ways.set(k, w); } if (box.cut) return; box.packets++; w.send(b, port, client); }); s.bind(out, bind, () => ok({ port, stop: () => { s.close(); for (const w of ways.values()) w.close(); } })); });
+  const web = http.createServer((q, a) => { if (q.method === 'GET') return a.end('<root><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType><controlURL>/c</controlURL></service></root>'); let t = ''; q.on('data', (b) => { t += b; }).on('end', async () => {
+    const act = /#(\w+)/.exec(q.headers.soapaction)[1], g = (n) => new RegExp(`<${n}>([^<]*)<`).exec(t)?.[1], out = Number(g('NewExternalPort')); log.push([act, out, g('NewLeaseDuration')]); const no = (c) => { a.statusCode = 500; a.end(`<s:Fault><errorCode>${c}</errorCode></s:Fault>`); };
+    if (act === 'GetExternalIPAddress') return a.end(soap(act, `<NewExternalIPAddress>${ip}</NewExternalIPAddress>`));
+    if (act === 'AddPortMapping') { const c = refuse(out, Number(g('NewInternalPort')), Number(g('NewLeaseDuration'))); if (c) return no(c); try { open.get(out)?.stop(); open.set(out, bind ? await pass(out, Number(g('NewInternalPort')), g('NewInternalClient')) : { port: Number(g('NewInternalPort')), stop() {} }); } catch { return no(718); } return a.end(soap(act)); }
+    if (act === 'DeletePortMapping') { open.get(out)?.stop(); open.delete(out); return a.end(soap(act)); } no(401); }); });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r)); const box = { at: `http://127.0.0.1:${web.address().port}/d.xml`, open, log, packets: 0, cut: false, forget() { for (const o of open.values()) o.stop(); open.clear(); }, stop: () => { for (const o of open.values()) o.stop(); web.closeAllConnections(); web.close(); } }; return box;
+}

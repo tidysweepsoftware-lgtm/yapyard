@@ -1,6 +1,6 @@
 {
   "name": "yapyard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Private chat between friends, with no server in the middle.",
   "main": "src/main/main.js",
   "scripts": {
@@ -25,7 +25,7 @@
   "build": {
     "appId": "com.tidysweepsoftware.p2pchat",
     "productName": "Yapyard",
-    "copyright": "TidySweep Software",
+    "copyright": "Copyright © 2026 TidySweep Software",
     "directories": {
       "output": "dist"
     },

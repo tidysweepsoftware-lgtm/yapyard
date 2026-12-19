@@ -1,5 +1,6 @@
 // Small parts every screen uses.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { parse } from '../core/format.js';
 
 export const host = window.host, call = host.call;
 export const COLORS = ['#d98a5b', '#5b9bd9', '#6bb58a', '#c97fb5', '#c9b45b', '#8d86d6', '#d97070', '#5bb8bd'];
@@ -11,8 +12,8 @@ export const ICONS = {
   screen: 'M3 5h18v11.5H3zM9 20h6M12 16.5V20M12 13.500V8.500M9.500 10.500 12 8l2.500 2.500', cam: 'M3.500 7h11v10h-11zM14.500 11l6-3v8l-6-3', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   mic: 'M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1-5.6 0v-5A2.8 2.8 0 0 1 12 3.5zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3', micoff: 'M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1-5.6 0v-5A2.8 2.8 0 0 1 12 3.5zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M4 3l16 18', head: 'M4 15v-2.5a8 8 0 0 1 16 0V15M4 14.5h3.5V20H4zM20 14.5h-3.5V20H20z', wave: 'M3 12h2M7.500 8v8M12 4.500v15M16.500 8.500v7M19.500 12h2', hang: 'M3 14.500c5-5 13-5 18 0l-2.500 3-4-1.500v-2.500c-1.700-.5-3.300-.5-5 0V16l-4 1.500z', headoff: 'M4 15v-2.5a8 8 0 0 1 16 0V15M4 14.5h3.5V20H4zM20 14.5h-3.5V20H20zM4 3l16 18',
   file: 'M7 4h7l4 4v12H7zM14 4v4h4', get: 'M12 4v11M7.500 11l4.500 4.500L16.500 11M5 20h14', folder: 'M4 7a1 1 0 0 1 1-1h4.500l2 2.500H19a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z', clip: 'M18.500 11.500l-6.800 6.800a4 4 0 0 1-5.700-5.700l7.500-7.500a2.700 2.700 0 0 1 3.800 3.800l-7.400 7.400a1.300 1.300 0 0 1-1.900-1.900l6.700-6.700', star: 'M12 4.500l2.300 4.800 5.200.7-3.800 3.600.9 5.200L12 16.300l-4.600 2.500.9-5.200L4.500 10l5.200-.7z',
-  hash: 'M9 4 7 20M17 4l-2 16M4.5 9h16M3.5 15h16', vol: 'M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', add: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6 6 18', down: 'm7 10 5 5 5-5', send: 'M4 12 20 4.5 15 20l-3.5-6.5z',
-  pin: 'M9 4h6l-.8 6 3.3 3.5h-11L9.8 10zM12 13.500V21', search: 'M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM15.500 15.500 20 20', smile: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM8.800 14c1.700 2 4.700 2 6.400 0M9.300 10h.01M14.700 10h.01',
+  hash: 'M9 4 7 20M17 4l-2 16M4.5 9h16M3.5 15h16', vol: 'M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', pen: 'M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14 6.500l3.500 3.500', volx: 'M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5', add: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6 6 18', down: 'm7 10 5 5 5-5', send: 'M4 12 20 4.5 15 20l-3.5-6.5z',
+  ok: 'M5 12.5l4.5 4.5L19 7.5', pin: 'M9 4h6l-.8 6 3.3 3.5h-11L9.8 10zM12 13.500V21', search: 'M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM15.500 15.500 20 20', smile: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM8.800 14c1.700 2 4.700 2 6.400 0M9.300 10h.01M14.700 10h.01',
   trash: 'M5 7h14M10 4h4M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500', lock: 'M7 11h10a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H7a1.500 1.500 0 0 1-1.500-1.500v-6A1.500 1.500 0 0 1 7 11zM8.500 11V8.500a3.500 3.500 0 0 1 7 0V11',
   gear: 'M4 7h9M17.2 7H20M4 17h2.8M11.2 17H20M15 4.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM9 14.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z',
   invite: 'M9 5a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 9 5zM3 19.500c0-3.400 2.500-5.500 6-5.500s6 2.100 6 5.500M18.500 8v6M15.500 11h6',
@@ -35,14 +36,22 @@ export function Avatar({ id, color = 0, s = 40, drawn, src }) {
   const h = hash(id || 'x'), r = (h % 33) - 16, y = (h >> 6) % 4, m = (h >> 9) % 2 ? 4 : 2;
   return <span class="av" style={{ '--s': s + 'px' }}><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill={COLORS[color] ?? COLORS[0]} /><g transform={`rotate(${r} 20 20)`}><rect x="6" y={9 + y} width="29" height="40" rx={11 + y} fill="#1b1720" opacity=".82" /><circle cx="16" cy={20 + y} r="2.3" fill="#fff" /><circle cx="26" cy={20 + y} r="2.3" fill="#fff" /><path d={`M17 ${25.5 + y}q4 ${m} 8 0`} stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" /></g></svg></span>;
 }
-export const initials = (n) => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? w[0]?.[1] ?? '')).toUpperCase(); };
+/** Two letters for a name. Emoji are left out, unless the name has nothing else. */
+export const initials = (n) => { const w = n.split(/\s+/).map((x) => x.match(/[\p{L}\p{N}]/gu)).filter(Boolean); return w.length ? ((w[0][0]) + (w[1]?.[0] ?? w[0][1] ?? '')).toUpperCase() : [...new Intl.Segmenter().segment(n.trim())][0]?.segment ?? '?'; };
 export const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 export const dayKey = (t) => new Date(t).toDateString();
 export const dayName = (t) => { const d = dayKey(t), n = Date.now(); return d === dayKey(n) ? 'Today' : d === dayKey(n - 864e5) ? 'Yesterday' : new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
 export const list = (a) => a.length < 2 ? a.join('') : a.length > 3 ? `${a[0]}, ${a[1]} and ${a.length - 2} others` : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
-export function Text({ x }) {
-  return x.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'])/g).map((p, i) => i % 2 ? <a href={p} onClick={(e) => { e.preventDefault(); call('open', p); }}>{p}</a> : p);
-}
+const Spoiler = ({ children }) => { const [on, setOn] = useState(false); return on ? <span class="spo on">{children}</span> : <button type="button" class="spo" aria-label="Spoiler. Click to show" onClick={() => setOn(true)}><span aria-hidden="true">{children}</span></button>; };
+const part = (p) => {
+  if (typeof p === 'string') return p; const k = p.kids?.map(p.t === 'pre' ? (c) => <span class={[c.c !== undefined && 'c' + c.c, c.bg !== undefined && 'k' + c.bg, c.b && 'cb', c.u && 'cu'].filter(Boolean).join(' ') || undefined}>{c.x}</span> : part);
+  switch (p.t) {
+    case 'a': return <a href={p.x} onClick={(e) => { e.preventDefault(); call('open', p.x); }}>{p.x}</a>; case 'code': return <code>{p.x}</code>; case 'pre': return <code class="pre">{k}</code>;
+    case 'spoiler': return <Spoiler>{k}</Spoiler>; case 'q': return <span class="quo">{k}</span>; case 'h1': case 'h2': case 'h3': return <strong class={'hd ' + p.t}>{k}</strong>; default: return <p.t>{k}</p.t>;
+  }
+};
+/** A message with its links, text styles and color codes. */
+export function Text({ x }) { return useMemo(() => parse(x).map(part), [x]); }
 
 /* ---- windows on top ---- */
 export function Dialog({ title, onClose, children }) {

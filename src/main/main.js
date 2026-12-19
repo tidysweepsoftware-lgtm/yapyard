@@ -9,6 +9,9 @@ import { readTemplate, templateCode } from '../core/discord.js';
 import { readGifs } from '../core/filekit.js';
 import { serve } from './serve.js';
 import { watchKey } from './key.js';
+import { watchAudio } from './audio.js';
+import { fixFirewall, look as netLook, outside } from './netcheck.js';
+import { Router } from './router.js';
 import { Notes } from './notes.js';
 import { Sounds } from './sounds.js';
 import { isBackup, lock as lockFile, unlock as unlockFile } from './backup.js';
@@ -63,14 +66,18 @@ const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encr
 
 /* ---- how the app behaves on this PC ---- */
 const ZOOMS = [0.9, 1, 1.1, 1.25];
-const look = () => ({ tray: !testing, notify: true, text: true, sound: true, mute: [], zoom: 1, compact: false, ...store.get('app', {}) });
-const atStart = { path: process.execPath, args: ['--hidden'], name: 'Yapyard' }, canStart = app.isPackaged && !profile && !testing;
-const showLook = () => ({ ...look(), boot: canStart && app.getLoginItemSettings(atStart).openAtLogin, canBoot: canStart });
-const SWITCH = ['tray', 'notify', 'text', 'sound', 'compact'];
+const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, mute: [], zoom: 1, compact: false, ...store.get('app', {}) });
+const probe = testing && process.env.P2PCHAT_START, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !!probe || (app.isPackaged && !profile && !testing);
+/** On means: Windows really starts it. Somebody may have switched it off in the Task Manager. */
+const boots = () => app.getLoginItemSettings({ path: atStart.path }).launchItems.some((x) => x.name === atStart.name && x.enabled && x.path.toLowerCase() === atStart.path.toLowerCase()); // openAtLogin is always false with arguments
+/** After a move to another folder, Windows has to learn the new place. */
+const keepBoot = () => { if (canStart && store.get('boot', '') && store.get('boot', '') !== process.execPath) { app.setLoginItemSettings({ ...atStart, openAtLogin: true }); store.set('boot', process.execPath); } };
+const showLook = () => ({ ...look(), boot: canStart && boots(), canBoot: canStart });
+const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'compact'];
 function setLook(o) {
   const p = look(), n = {}; for (const k of SWITCH) if (typeof o[k] === 'boolean') n[k] = o[k]; if (ZOOMS.includes(o.zoom)) n.zoom = o.zoom;
   if (typeof o.quiet === 'string') n.mute = p.mute.includes(o.quiet) ? p.mute.filter((x) => x !== o.quiet) : [...p.mute, o.quiet];
-  if (typeof o.boot === 'boolean' && canStart) app.setLoginItemSettings({ ...atStart, openAtLogin: o.boot });
+  if (typeof o.boot === 'boolean' && canStart) { app.setLoginItemSettings({ ...atStart, openAtLogin: o.boot }); store.set('boot', o.boot ? process.execPath : ''); }
   store.set('app', { ...store.get('app', {}), ...n }); if ('zoom' in n) zoom(); if ('tray' in n) setTray(); changed(); return showLook();
 }
 function zoom() { const z = look().zoom; win.webContents.setZoomFactor(z); win.setTitleBarOverlay({ height: Math.round(32 * z) }); }
@@ -121,10 +128,11 @@ function finishRestore(dir) {
 }
 
 let template = null, source = null;
+const router = new Router(testing && process.env.P2PCHAT_ROUTER ? JSON.parse(process.env.P2PCHAT_ROUTER) : null, async () => /^(\d+\.\d+\.\d+\.\d+):/.exec((await outside(4)).ports.find((x) => !x.startsWith('v6')) ?? '')?.[1] ?? null);
 const shown = (m) => Object.assign(new Error(m), { shown: true });
 const CALLS = {
   view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look() }),
-  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'markRead', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
+  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'markRead', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
   unstage: (key) => node.files.unstage(key),
   getFile: (srv, m, i, save) => node.files.get(srv, m, i, !!save),
   cancelFile: (srv, m, i) => node.files.cancel(srv, m, i),
@@ -157,6 +165,9 @@ const CALLS = {
     return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); return { id: x.id, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
   },
   pickSource: (id, sound) => { source = typeof id === 'string' && /^(screen|window):/.test(id) ? { id, sound: !!sound } : null; },
+  netCheck: () => netLook(router), fixFirewall: () => fixFirewall(),
+  openPort: async (port) => { const r = await router.let(port); return r && { ip: r.ip, port: r.port }; }, closePort: (port) => router.shut(port),
+  watchAudio: (on) => watchAudio(on === true, (s) => tell('audio', s)),
   talkKey: (vk) => watchKey(vk, (down) => tell('key', down)),
   readDiscord: async (link) => {
     const code = templateCode(link); if (!code) throw shown('This is not a Discord template link. It looks like https://discord.new/ followed by letters.');
@@ -183,7 +194,7 @@ function createWindow() {
     webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
   if (b.max) win.maximize();
-  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !look().tray) win.show(); });
+  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !look().tray || !look().quietly) win.show(); });
   win.webContents.on('did-finish-load', zoom);
   win.webContents.setWindowOpenHandler(({ url }) => { CALLS.open(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -191,7 +202,7 @@ function createWindow() {
   win.on('close', (e) => {
     if (!quitting && look().tray && tray) {
       e.preventDefault(); win.hide(); if (store.get('told', false)) return; store.set('told', true);
-      return notify({ title: 'Yapyard is still running', body: 'Friends can still reach you. To close it, right-click its icon next to the clock. You can change this in Settings, Notifications.', silent: true });
+      return notify({ title: 'Yapyard is still running', body: 'Friends can still reach you. To close it, right-click its icon next to the clock. You can change this in Settings, General.', silent: true });
     } const max = win.isMaximized(), r = win.getNormalBounds(); store.set('window', { width: r.width, height: r.height, max }); });
   win.webContents.on('context-menu', (_e, p) => {
     const t = [];
@@ -232,7 +243,7 @@ app.whenReady().then(() => {
   // Others ignore a connection id they saw leave for up to a minute. A reloaded window gets a new id, so coming back is quick.
   let sendings = 0; const sending = new Map();
   const left = new Set();
-  const fresh = () => { left.clear(); uiReady = false; watchKey(0); if (win && !win.isDestroyed()) win.webContents.reload(); };
+  const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchAudio(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
   const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
   node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => notes.add(srv, name, l), identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto } });
@@ -263,7 +274,9 @@ app.whenReady().then(() => {
   });
   // Nobody wants an open microphone on a PC that just woke up.
   powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', fresh);
-  createWindow(); setTray();
+  createWindow(); setTray(); keepBoot();
 });
 app.on('before-quit', () => { quitting = true; });
+// Paths in the router are closed before the app ends.
+app.on('will-quit', (e) => { if (router.open.size) { e.preventDefault(); router.shutAll().finally(() => app.quit()); } });
 app.on('window-all-closed', () => { node?.stop(); store?.close(); app.quit(); });

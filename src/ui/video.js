@@ -135,7 +135,8 @@ export async function camera(on = !now.cam) {
   try { await tellRoom(); } catch (e) { stop('cam', true); return say(e.message); }
   if (now.cam?.stream === stream) now.cam.told = true; tick(); feed(); tell();
 }
-export const openCam = () => navigator.mediaDevices.getUserMedia({ video: { ...(set.cam ? { deviceId: { ideal: set.cam } } : {}), width: { ideal: Math.round(set.camH * 16 / 9) }, height: { ideal: set.camH }, frameRate: { ideal: 30, max: 60 } } });
+/** The chosen camera. When it is gone, any other one. */
+export const openCam = () => { const f = (id) => navigator.mediaDevices.getUserMedia({ video: { ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: Math.round(set.camH * 16 / 9) }, height: { ideal: set.camH }, frameRate: { ideal: 30, max: 60 } } }); return f(set.cam).catch((e) => { if (!set.cam || !['OverconstrainedError', 'NotFoundError'].includes(e.name)) throw e; return f(''); }); };
 export const camWhy = (e) => ({ NotFoundError: 'No camera was found.', NotAllowedError: 'Windows does not let Yapyard use the camera. Open Windows Settings, Privacy and security, Camera, and allow desktop apps.', NotReadableError: 'Another program is using the camera.' })[e.name] ?? 'The camera could not be opened.';
 /** After a change in the settings. */
 export const recam = () => { if (now.cam) camera(true); };
