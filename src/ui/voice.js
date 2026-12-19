@@ -1,6 +1,6 @@
 // The sound of a call: microphone -> noise canceling -> mute -> friends, and friends -> their volume -> speakers.
 import { call, host } from './base.jsx';
-import { codecs, onVoice, pcOf, voiceTo } from './transport.js';
+import { codecs, onPassed, onVoice, passTo, pcOf, voiceTo } from './transport.js';
 import { KINDS } from './kinds.js';
 
 const read = () => { try { return JSON.parse(localStorage.voice ?? '{}'); } catch { return {}; } };
@@ -14,16 +14,18 @@ export const now = { talking: new Set(), linked: new Set(), problem: '', note: '
 /** The picture part (video.js) hooks in here. */
 export const hooks = { sync: null, more: null, gone: null };
 export const people = () => room?.people ?? [], where = () => room?.srv ?? null, mixer = () => room && ctx && speakers ? { ctx, speakers } : null;
-let room = null, ctx = null, chain = null, speakers = null, master = null, timer = null, turn = 0, job = Promise.resolve(); const ears = new Map(), streams = new Map();
+let room = null, ctx = null, chain = null, speakers = null, master = null, timer = null, turn = 0, job = Promise.resolve(); const ears = new Map(), streams = new Map(), passed = new Map();
 const say = (what) => { now.problem = what; tell(); };
 
 /** A volume from 0 to 2. Above full loudness it bends softly instead of crackling. Below 90 percent nothing changes. */
 const CURVE = Float32Array.from({ length: 8193 }, (_, i) => { const x = (i / 4096 - 1) * 4, a = Math.abs(x); return a <= 0.9 ? x : Math.sign(x) * (0.9 + 0.1 * Math.tanh((a - 0.9) / 0.1)); });
 function knob(v) { const g = ctx.createGain(), s = ctx.createWaveShaper(); s.curve = CURVE; g.gain.value = v / 4; g.connect(s); return { in: g, out: s, set: (x) => g.gain.setTargetAtTime(x / 4, ctx.currentTime, 0.01), stop: () => { g.disconnect(); s.disconnect(); } }; }
+/** What friends hear. It stays the same for the whole call, also when the microphone is opened again, so nothing has to be agreed on anew. */
+let mouth = null;
 async function open() {
   if (ctx) return ctx;
   ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); speakers = ctx.createGain(); master = knob(set.outVol); speakers.connect(master.in); master.out.connect(ctx.destination);
-  await useSpeakers(ctx);
+  mouth = { node: ctx.createMediaStreamDestination(), used: false }; mouth.node.channelCount = 1; await useSpeakers(ctx);
   await ctx.audioWorklet.addModule('worklet.js'); return ctx;
 }
 const WHY = { NotFoundError: 'No microphone was found. You can still listen.', NotAllowedError: 'Windows does not let Yapyard use the microphone. Open Windows Settings, Privacy and security, Microphone, and allow desktop apps. You can still listen.', NotReadableError: 'Another program is using the microphone, or it does not answer. You can still listen.' };
@@ -75,11 +77,11 @@ async function build() {
   // A chosen microphone that does not answer gives way to the one Windows uses.
   const media = await take(id).catch((e) => { if (!id || e.name === 'NotAllowedError') throw e; return take(''); });
   mine.stop.push(() => { for (const t of media.getTracks()) t.stop(); }); if (chain !== mine) return end(mine);
-  const src = ctx.createMediaStreamSource(media); mine.raw = meter(); src.connect(mine.raw); mine.gate = ctx.createGain(); mine.clean = meter(); mine.dest = ctx.createMediaStreamDestination(); mine.dest.channelCount = 1; mine.stop.push(() => { src.disconnect(); mine.gate.disconnect(); });
+  const src = ctx.createMediaStreamSource(media); mine.raw = meter(); src.connect(mine.raw); mine.gate = ctx.createGain(); mine.clean = meter(); mine.dest = mouth.node; mine.stop.push(() => { src.disconnect(); mine.gate.disconnect(); });
   let from = src; now.noise = want;
   if (want === 'strong' || want === 'light') try { const c = await cleanNode(want, mine); mine.stop.push(c.stop); src.connect(c.node); from = c.node; } catch (e) { console.warn('noise', e.message); if (chain === mine) lower(want); return end(mine); }
   if (chain !== mine) return end(mine);
-  mine.level = knob(set.micVol); mine.stop.push(mine.level.stop); from.connect(mine.level.in); from = mine.level.out; from.connect(mine.clean); from.connect(mine.gate); mine.gate.gain.value = 0; mine.gate.connect(mine.dest); mine.self = ctx.createGain(); mine.self.gain.value = 0; from.connect(mine.self); mine.self.connect(master.in); mine.stop.push(() => mine.self.disconnect()); mine.track = media.getAudioTracks()[0]; mine.track.onmute = mine.track.onunmute = tell; mine.ok = true;
+  mine.level = knob(set.micVol); mine.stop.push(mine.level.stop); from.connect(mine.level.in); from = mine.level.out; from.connect(mine.clean); from.connect(mine.gate); mine.gate.gain.value = 0; mine.gate.connect(mine.dest); mine.self = ctx.createGain(); mine.self.gain.value = 0; from.connect(mine.self); mine.self.connect(master.in); mine.stop.push(() => mine.self.disconnect()); mine.track = media.getAudioTracks()[0]; mine.track.onmute = mine.track.onunmute = tell; mine.ok = mouth.used = true;
   mine.track.onended = () => { if (chain === mine) restart(); }; tell();
 }
 const meter = () => { const a = ctx.createAnalyser(); a.fftSize = 1024; a.data = new Float32Array(1024); return a; };
@@ -94,7 +96,7 @@ export function restart() {
   }).catch((e) => console.error('voice', e)); return job;
 }
 /** Lets go of the speakers and the microphone when nothing needs them. */
-function quiet() { if (room || now.testing) return; clearInterval(timer); timer = null; ctx?.close(); ctx = null; speakers = null; master = null; now.talking = new Set(); now.linked = new Set(); tell(); }
+function quiet() { if (room || now.testing) return; clearInterval(timer); timer = null; ctx?.close(); ctx = null; mouth = null; speakers = null; master = null; now.talking = new Set(); now.linked = new Set(); tell(); }
 const hushed = () => room?.people.find((p) => p.me)?.hush;
 const open_ = () => !!room && !now.testing && !set.m && !set.d && !hushed() && (!set.ptt || now.held);
 function gate() { if (chain?.ok && ctx) { chain.gate.gain.setTargetAtTime(open_() ? 1 : 0, ctx.currentTime, 0.006); chain.self.gain.setTargetAtTime(now.testing && howl < 8 ? 1 : 0, ctx.currentTime, 0.01); } if (speakers) speakers.gain.setTargetAtTime(set.d || now.testing ? 0 : 1, ctx.currentTime, 0.01); }
@@ -102,21 +104,30 @@ function gate() { if (chain?.ok && ctx) { chain.gate.gain.setTargetAtTime(open_(
 /* ---- friends ---- */
 const others = () => room?.people.filter((p) => !p.me) ?? [];
 function link() {
-  // Up to five people get 96 kbps each. Above that 64, which is still full voice quality.
-  const ids = others().flatMap((p) => p.ids); for (const srv of new Set([room?.srv, last].filter(Boolean))) voiceTo(srv, srv === room?.srv ? ids : [], srv === room?.srv ? chain?.dest?.stream ?? null : null, ids.length < 5 ? 96000 : 64000); last = room?.srv ?? null;
+  // Up to five people get 96 kbps each, then 64, which is still full voice quality. Above ten 40, so that twenty fit through a normal upload.
+  const ids = others().flatMap((p) => p.ids), rate = ids.length < 5 ? 96000 : ids.length < 11 ? 64000 : 40000; for (const srv of new Set([room?.srv, last].filter(Boolean))) voiceTo(srv, srv === room?.srv ? ids : [], srv === room?.srv && mouth?.used ? mouth.node.stream : null, rate); 
   const live = new Set();
-  if (ctx) for (const p of others()) for (const id of p.ids) { const s = streams.get(room.srv + id); if (!s?.getAudioTracks().length) continue; // empty when that person has just stopped sending
+  if (ctx) for (const p of others()) for (const id of p.ids) { const s = [streams.get(room.srv + id), p.far ? passed.get(room.srv + id + ' ' + p.via) : null].find((x) => x?.getAudioTracks().length); if (!s) continue; // empty when that person has just stopped sending
       const k = room.srv + id; live.add(k); let e = ears.get(k); if (e?.stream !== s) { e?.stop(); e = ear(s); ears.set(k, e); } e.pub = p.pub; e.gain.gain.value = p.hush ? 0 : set.vol[p.pub] ?? 1; }
   if (ctx) for (const { key, stream, vol } of hooks.more?.() ?? []) { live.add(key); let e = ears.get(key); if (e?.stream !== stream) { e?.stop(); e = ear(stream); ears.set(key, e); } e.gain.gain.value = vol; }
   for (const [k, e] of ears) if (!live.has(k)) { e.stop(); ears.delete(k); }
+  // Voices this PC passes on are taken before the own volume, so what is set here changes nothing for others.
+  const pass = (room && ctx ? room.carry ?? [] : []).map((x) => ({ ...x, stream: streams.get(room.srv + x.from)?.getAudioTracks().length ? ears.get(room.srv + x.from)?.out() : null })).filter((x) => x.stream);
+  for (const srv of new Set([room?.srv, last].filter(Boolean))) passTo(srv, srv === room?.srv ? pass : [], rate); last = room?.srv ?? null;
 }
 let last = null, howl = 0; // how long the test has been louder than any voice, in steps of 90 ms
 function ear(stream) {
   // Chromium only runs a friend's sound through the mixer while a player holds it, so a silent one does.
   const a = new Audio(); a.muted = true; a.srcObject = stream; a.play().catch(() => {}); const src = ctx.createMediaStreamSource(stream), gain = ctx.createGain(), an = meter(); src.connect(an); src.connect(gain); gain.connect(speakers);
-  return { stream, gain, an, stop: () => { a.srcObject = null; src.disconnect(); gain.disconnect(); } };
+  let dest = null; const out = () => { if (!dest) { dest = ctx.createMediaStreamDestination(); dest.channelCount = 1; src.connect(dest); } return dest.stream; };
+  return { stream, gain, an, out, stop: () => { a.srcObject = null; src.disconnect(); gain.disconnect(); } };
 }
 onVoice((srv, peer, stream) => { if (stream) streams.set(srv + peer, stream); else streams.delete(srv + peer); if (room?.srv === srv) link(); });
+
+/** A voice that comes through a friend counts only from the friend who was asked for it. */
+onPassed((srv, by, of, stream) => {
+  if (stream) passed.set(srv + of + ' ' + by, stream); else for (const k of passed.keys()) if (k.startsWith(srv) && k.endsWith(' ' + by)) passed.delete(k); if (room?.srv === srv) link();
+});
 
 /* ---- a soft sound for a new private message: two quiet notes that fade out ---- */
 export function notes(c, to, t = c.currentTime) {
@@ -137,7 +148,7 @@ function look() {
   if (now.testing && chain?.ok && howl < 8) { howl = loud(chain.clean) > 0.25 ? howl + 1 : 0; if (howl === 8) { gate(); tell(); } }
   const t = new Set(); if (chain?.ok && open_() && loud(chain.clean) > 0.004) t.add(me()); const l = new Set();
   for (const e of ears.values()) { if (e.pub && e.gain.gain.value > 0 && !set.d && loud(e.an) > 0.004) t.add(e.pub); }
-  for (const p of others()) if (p.ids.some((id) => pcOf(room.srv, id)?.connectionState === 'connected')) l.add(p.pub);
+  for (const p of others()) if (p.ids.some((id) => pcOf(room.srv, id)?.connectionState === 'connected')) l.add(p.pub); else if (p.far && p.ids.some((id) => passed.get(room.srv + id + ' ' + p.via)?.getAudioTracks().length)) l.add(p.pub);
   // Someone who just stopped stays marked for a moment, so the green ring does not flicker between words.
   const at = performance.now(); for (const p of t) ring.set(p, at + 350); for (const [p, until] of ring) if (until > at) t.add(p); else ring.delete(p);
   if ([...t].sort().join() !== [...now.talking].sort().join() || [...l].join() !== [...now.linked].join()) { now.talking = t; now.linked = l; tell(); }
@@ -207,4 +218,4 @@ export const levels = () => chain?.ok ? [loud(chain.raw), loud(chain.clean)] : [
 /** Numbers for tests and for finding faults. */
 export async function facts() { const out = []; for (const p of others()) for (const id of p.ids) { const pc = pcOf(room.srv, id); if (pc) for (const r of (await pc.getStats()).values()) if ((r.type === 'inbound-rtp' || r.type === 'outbound-rtp') && r.kind === 'audio') { const c = (await pc.getStats(null)).get(r.codecId); out.push({ name: p.name, type: r.type, codec: c?.mimeType, fmtp: c?.sdpFmtpLine, bytes: r.bytesSent ?? r.bytesReceived, lost: r.packetsLost, jitter: r.jitterBufferDelay / r.jitterBufferEmittedCount, level: r.audioLevel, target: r.targetBitrate, concealed: r.concealedSamples, samples: r.totalSamplesReceived }); } } return out; }
 /** For the tests in test/two-copies-step4.mjs. */
-window.sound = { notes, rings: () => rings, windows: (s) => { win = s; return check(); }, win: () => win, lower, codecs: () => others().map((p) => codecs(room.srv, p.ids[0])), facts, now, set, streams, ears, chain: () => chain, ctx: () => ctx, master: () => master, loud, meter };
+window.sound = { notes, rings: () => rings, windows: (s) => { win = s; return check(); }, win: () => win, lower, codecs: () => others().map((p) => codecs(room.srv, p.ids[0])), facts, now, set, streams, passed, ears, chain: () => chain, ctx: () => ctx, master: () => master, loud, meter };

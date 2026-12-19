@@ -2,12 +2,13 @@
 // `net` is the pipe to other people. The window supplies it over WebRTC; tests supply a fake one.
 //   net.join({ srv, topic })   net.leave(srv)   net.send(srv, peerId, object)   net.data(srv, peerId, r, bytes)
 // and it calls back: peerJoin(srv, peerId, userId), peerLeave(srv, peerId), receive(srv, peerId, object)
-import { atNames, mentions, words } from './format.js';
+import { atNames, links, mentions, words } from './format.js';
 import crypto from 'node:crypto';
 import { b64, checkInvite, idOf, invitePub, inviteProof, isPub, makeLink, newIdentity, newKey, open, pairKeys, pubOf, readLink, rid, seal, signer, unb64, userIdOf, verify } from './crypto.js';
 import { Files } from './files.js';
 import { readEntries } from './filekit.js';
 import { DM, Private } from './private.js';
+import { Bridge } from './bridge.js';
 import { Voice } from './voice.js';
 import { isPicture } from './picture.js';
 import { COLORS, LIMIT, MODERATOR, PERMS, ServerState, cleanName, feedKey, isEmoji, order, personKey } from './server-state.js';
@@ -16,6 +17,8 @@ const MAX_EVENT = 24_000, CHUNK = 200;
 const TAG = 'p2pchat-event-1\n';
 /** The hash of a picture that has arrived and is one, or nothing. */
 const picOf = (p) => p?.raw && (p.fine ??= isPicture(p.raw)) ? p.h : '';
+/** Who wrote an old message on Discord, and the reactions it had there. */
+const oldOf = (v) => v && typeof v.d === 'string' ? { name: cleanName(v.d) || 'Someone', re: (Array.isArray(v.r) ? v.r : []).slice(0, LIMIT.emoji).filter((r) => Array.isArray(r) && isEmoji(r[0]) && safeInt(r[1]) && r[1] < 1e7) } : undefined;
 const safeInt = (n) => Number.isSafeInteger(n) && n > 0;
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 
@@ -25,7 +28,7 @@ export class Node {
     this.jwk = identity ?? newIdentity();
     this.pub = pubOf(this.jwk); this.uid = userIdOf(this.pub); this.sign = signer(this.jwk); this.pair = pairKeys(this.jwk);
     this.profile = store.get('profile', null);
-    this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this); this.dm = new Private(this);
+    this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this); this.bridge = new Bridge(this); this.dm = new Private(this);
     for (const s of store.servers()) this.load(s);
     this.files = new Files({ node: this, ...files }); this.files.start();
   }
@@ -37,7 +40,7 @@ export class Node {
     for (const e of evs) if (e.seq > (heads.get(e.feed)?.seq ?? 0)) heads.set(e.feed, { seq: e.seq, id: e.id, lam: e.lam });
     st.rebuild(evs);
     // `dev` names this PC's own numbered list of events, made new on every join, so lists never clash.
-    const s = { info, st, heads, feed: `${this.pub}/${info.dev}`, lam: evs.reduce((m, e) => Math.max(m, e.lam), 0), peers: new Map(), known: this.store.get(`known:${info.id}`, {}), read: this.store.get(`read:${info.id}`, {}), timers: {}, problem: '' };
+    const s = { info, st, heads, feed: `${this.pub}/${info.dev}`, lam: evs.reduce((m, e) => Math.max(m, e.lam), 0), peers: new Map(), far: new Map(), known: this.store.get(`known:${info.id}`, {}), read: this.store.get(`read:${info.id}`, {}), timers: {}, problem: '' };
     this.srv.set(info.id, s);
     return s;
   }
@@ -54,9 +57,17 @@ export class Node {
     const wire = { p, s: b64(this.sign(TAG + p)), ...(x ? { x } : {}) };
     const e = this.accept(s, wire, true);
     if (!e) throw new Error('own event refused: ' + t);
+    if (s.hold) { s.hold.push(wire); return e; }
     for (const [id, peer] of s.peers) if (peer.ok) { this.send(s, id, { k: 'ev', l: [wire] }); }
     this.changed(s);
     return e;
+  }
+  /** Writes many events in one go: stored together and sent in larger parcels. What was written before an error stays. */
+  many(s, fn) {
+    let err; s.hold = []; this.store.tx(() => { try { fn(); } catch (e) { err = e; } });
+    const l = s.hold; s.hold = null;
+    for (let i = 0; i < l.length; i += CHUNK) for (const [id, peer] of s.peers) if (peer.ok) this.send(s, id, { k: 'ev', l: l.slice(i, i + CHUNK) });
+    this.changed(s); if (err) throw err;
   }
 
   /** Checks one event and stores it. Returns it, or null when it is refused or already here. 'gap' means earlier ones are missing. */
@@ -224,7 +235,7 @@ export class Node {
   /** Changes the text of an own message. Its files stay. */
   edit(id, m, x) {
     const s = this.need(id), r = this.message(s, m), b = this.body(s, r); x = this.clean(x);
-    if (r.by !== this.pub) throw oops('You can only change your own messages.');
+    if (r.by !== this.pub || r.o) throw oops('You can only change your own messages.');
     if (!b) throw oops('This message has not fully arrived yet.');
     if (!x && !b.f.length) throw oops('Write something, or delete the message.');
     if (!s.st.canTalk(this.pub, r.ch)) throw oops('Your roles do not allow writing here.');
@@ -241,6 +252,33 @@ export class Node {
     if (s.info.dm) this.dm.announce(s);
     this.markRead(id, ch);
   }
+  /* ---- old messages from Discord ---- */
+  /** The open channel with the same name as one on Discord, if there is one. */
+  sameChannel(id, { name, cat }) {
+    const s = this.need(id), f = (t) => cleanName(t, LIMIT.channel).toLowerCase().replace(/\s/g, '-'), l = [...s.st.channels.values()].filter((c) => c.kind === 'text' && !c.gone && f(c.name) === f(name));
+    return l.find((c) => f(c.cat) === f(cat)) ?? l[0] ?? null;
+  }
+  /** When the messages that already came over were written. Deleted ones count too, so they do not come back. */
+  oldTimes(id, ch) { return new Set((this.need(id).st.messages.get(ch) ?? []).filter((m) => m.o).map((m) => m.o)); }
+  /** Old messages with links but without previews, by their time. Ones that someone pinned or reacted to are left alone. */
+  oldBare(id, ch) {
+    const s = this.need(id), out = new Map();
+    for (const m of s.st.messages.get(ch) ?? []) if (m.o && !m.del && !m.pin && !m.re.size) { const b = this.body(s, m); if (b && !b.f.some((f) => f?.u) && links(b.x).length) out.set(m.o, { id: m.id, files: b.f.length }); }
+    return out;
+  }
+  /** Each message is signed by the owner who brings it. The writer's name and the reactions stand in the text, so they can be erased with it. */
+  saveOld(id, ch, l) {
+    const s = this.need(id); this.mustOwn(s); const c = s.st.channels.get(ch); if (!c || c.gone) throw oops('This channel was deleted.');
+    this.many(s, () => {
+      for (const m of l) {
+        if (m.swap) this.write(s, 'del', { m: m.swap });
+        const fs = this.files.entries(m.files), end = '\0' + JSON.stringify([...fs, { d: cleanName(m.name) || 'Someone', r: m.re }]);
+        let x = String(m.x).replace(/\r\n/g, '\n').replace(/\0/g, '').trim().slice(0, LIMIT.msg).toWellFormed(); while (x && Buffer.byteLength(x + end) > 16_000) x = x.slice(0, Math.floor(x.length * 0.8)).toWellFormed();
+        this.writeText(s, 'msg', ch, { ch, o: m.ts, ...(fs.length ? { f: fs.length } : {}) }, x + end); this.files.sent(m.files);
+      }
+    });
+    this.markRead(id, ch);
+  }
   message(s, m) { const r = s.st.byId.get(m); if (!r || r.del || !s.st.canSee(this.pub, r.ch)) throw oops('This message was deleted.'); return r; }
   erase(id, m) { const s = this.need(id), r = this.message(s, m); if (r.by !== this.pub) this.must(s, 'delete'); this.write(s, 'del', { m }); }
   pin(id, m, on) { const s = this.need(id); this.message(s, m); this.must(s, 'pin'); this.write(s, 'pin', { m, on: !!on }); }
@@ -254,7 +292,7 @@ export class Node {
     const s = this.need(id), fold = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), words = fold(String(text)).split(/\s+/).filter(Boolean), out = [];
     if (!words.length) return { total: 0, list: [] };
     for (const m of s.st.byId.values()) if (!m.del && this.visible(s, m.ch)) { const b = this.body(s, m), t = b && [b.x, ...b.f.map((f) => f?.n)].join(' '); if (t) { const f = fold(t); if (words.every((w) => f.includes(w))) out.push(m); } }
-    out.sort((a, b) => order(b, a));
+    out.sort((a, b) => a.o || b.o ? b.ts - a.ts : order(b, a));
     return { total: out.length, list: out.slice(0, 100).map((m) => ({ ...this.show(s, m), channel: s.st.channels.get(m.ch).name })) };
   }
   /** How many messages from the newest one a message is. */
@@ -295,13 +333,15 @@ export class Node {
     if (now.body) return now.body;
     let t = now.raw.slice(12);
     if (now.k) { const key = this.keyOf(s, m.ch, now.k); t = key && open(key, now.raw, `${s.info.id}|${m.ch}`)?.toString('utf8'); if (t == null) return null; }
-    const at = t.indexOf('\0'); let f = [];
-    if (at >= 0 && m.f) try { f = readEntries(JSON.parse(t.slice(at + 1)), m.f); } catch {}
-    return now.body = { x: (at < 0 ? t : t.slice(0, at)).slice(0, LIMIT.msg), f, tail: at < 0 ? '' : t.slice(at) };
+    const at = t.indexOf('\0'); let f = [], old;
+    if (at >= 0 && (m.f || m.o)) try { const l = JSON.parse(t.slice(at + 1)); f = readEntries(l, m.f); if (m.o) old = oldOf(l.at(-1)); } catch {}
+    return now.body = { old, x: (at < 0 ? t : t.slice(0, at)).slice(0, LIMIT.msg), f, tail: at < 0 ? '' : t.slice(at) };
   }
   show(s, m) {
     const b = this.body(s, m);
-    return { id: m.id, ch: m.ch, by: m.by, x: b ? b.x : null, ping: m.by !== this.pub && this.pings(s, b?.x), f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...m.re].map(([e, set]) => ({ e, n: set.size, mine: set.has(this.pub), who: [...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?') })) };
+    const re = new Map((b?.old?.re ?? []).map(([e, n]) => [e, { e, n, mine: false, who: [`${n} on Discord`] }]));
+    for (const [e, set] of m.re) { const h = re.get(e); re.set(e, { e, n: set.size + (h?.n ?? 0), mine: set.has(this.pub), who: [...[...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?'), ...(h?.who ?? [])] }); }
+    return { id: m.id, ch: m.ch, by: m.by, ...(m.o ? { old: b?.old?.name ?? 'Someone' } : {}), x: b ? b.x : null, ping: !m.o && m.by !== this.pub && this.pings(s, b?.x), f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...re.values()] };
   }
   people() { return this.dm.people(picOf); }
   markRead(id, ch) {
@@ -334,7 +374,7 @@ export class Node {
     s.peers.set(peerId, { uid: userId, pub: null, ok: false, vec: {} });
     this.hello(s, peerId); this.onChange(id);
   }
-  peerLeave(id, peerId) { const s = this.srv.get(id); if (s?.peers.delete(peerId)) { this.files.peerLeave(id, peerId); this.voice.clock(s); this.onChange(id); } }
+  peerLeave(id, peerId) { const s = this.srv.get(id); if (s?.peers.delete(peerId)) { this.files.peerLeave(id, peerId); this.bridge.look(s); this.voice.clock(s); this.onChange(id); } }
   data(id, peerId, r, bytes) { return this.files.data(id, peerId, r, bytes); }
 
   receive(id, peerId, m) {
@@ -362,6 +402,7 @@ export class Node {
     if (typeof m.k === 'string' && m.k[0] === 'f') return void (peer.ok && this.files.receive(s, peerId, peer, m));
     if (m.k === 'dm') return void (peer.ok && !s.info.dm && this.dm.asked(peer.pub));
     if (m.k === 'v') return void (peer.ok && this.voice.receive(s, peer, m));
+    if (m.k === 'near' || m.k === 'pass' || m.k === 'bring' || m.k === 'busy') return void (peer.ok && this.bridge.receive(s, peerId, peer, m));
     if (m.k === 'want' && peer.ok && Array.isArray(m.l)) {
       const l = m.l.slice(0, CHUNK).map((i) => s.st.byId.get(i)).filter((x) => x?.raw).map((x) => [x.id, x.raw]);
       return void (l.length && this.send(s, peerId, { k: 'text', l }));
@@ -383,7 +424,7 @@ export class Node {
 
   /** Says what just arrived, for notifications. Only what this person can read and has not read yet. */
   tellNews(s, ids) {
-    const l = ids.map((i) => s.st.byId.get(i)).filter((m) => m && !m.del && this.visible(s, m.ch) && m.rx > (s.read[m.ch] ?? 0)).sort(order);
+    const l = ids.map((i) => s.st.byId.get(i)).filter((m) => m && !m.del && !m.o && this.visible(s, m.ch) && m.rx > (s.read[m.ch] ?? 0)).sort(order);
     if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, ...(s.info.dm ? { dm: true } : {}), ping: this.pings(s, b?.x), channel: s.st.channels.get(m.ch).name, name: s.info.dm ? this.dm.who(s).name : s.st.members.get(m.by)?.name ?? '?', text: b ? words(b.x) || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
   }
 
@@ -400,7 +441,7 @@ export class Node {
     peer.ok = true;
     this.send(s, peerId, { k: 'have', v: this.vec(s) });
     this.fill(s, peerId, peer);
-    this.files.peerReady(s, peerId); this.voice.tell(s, peerId); if (!s.info.dm) this.dm.met(peer.pub);
+    this.files.peerReady(s, peerId); this.bridge.look(s); this.voice.tell(s, peerId); if (!s.info.dm) this.dm.met(peer.pub);
     this.onChange(s.info.id);
   }
   vec(s) { const v = {}; for (const [f, h] of s.heads) v[f] = h.seq; return v; }
@@ -442,7 +483,7 @@ export class Node {
   }
   changed(s) {
     for (const [id, p] of s.peers) if (p.ok && !s.st.isMember(p.pub)) { p.ok = false; p.voice = null; p.told = ''; this.send(s, id, { k: 'no', why: 'out' }); }
-    this.voice.check(s); if (this.voice.me?.srv === s.info.id) this.voice.tell(s);
+    this.bridge.look(s); this.voice.check(s); if (this.voice.me?.srv === s.info.id) this.voice.tell(s);
     if (s.st.keys.size) this.soon(s, 'keys', 200 + Math.random() * 1500, () => this.shareKeys(s));
     if (s.st.name && s.st.name !== s.info.name) { s.info.name = s.st.name; this.store.putServer(s.info); }
     this.onChange(s.info.id);
@@ -453,7 +494,7 @@ export class Node {
     const servers = [...this.srv.values()].filter((s) => !s.info.dm).map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
     const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
     const s = this.srv.get(id); if (!s || s.info.off) return out; const dm = s.info.dm ? this.dm.who(s) : null;
-    const online = new Set([this.pub, ...[...s.peers.values()].filter((p) => p.ok).map((p) => p.pub)]);
+    const online = new Set([this.pub, ...[...s.peers.values(), ...s.far.values()].filter((p) => p.ok).map((p) => p.pub)]);
     const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id), from: this.voice.since(s, c.id) } : {}) }));
     const cur = channels.find((c) => c.id === ch && c.kind === 'text') ?? channels.find((c) => c.kind === 'text');
     const list = cur ? (s.st.messages.get(cur.id) ?? []).filter((m) => !m.del) : [];
@@ -464,10 +505,10 @@ export class Node {
     const who = {}; for (const [pub, m] of s.st.members) who[pub] = { name: m.name, color: m.color, pic: picOf(m.pic), tint: tint(pub), gone: !m.active };
     if (dm) { const w = who[dm.pub], m = members.find((x) => x.pub === dm.pub), o = { name: dm.name, color: dm.color, pic: picOf(dm.pic) }; Object.assign(w, o); Object.assign(m, o, { online: dm.online }); }
     const readers = cur ? members.filter((m) => !m.me && s.st.canSee(m.pub, cur.id)) : [];
-    const mine = list.findLast((m) => m.by === this.pub && m.feed === s.feed);
+    const mine = list.findLast((m) => m.by === this.pub && m.feed === s.feed && !m.o);
     out.server = { id: s.info.id, name: dm?.name ?? (s.st.name || s.info.name), dm: dm && { pub: dm.pub, name: dm.name, color: dm.color, status: dm.status, online: dm.online }, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, problem: s.problem, out: this.isOut(s),
       can: Object.fromEntries(PERMS.map((p) => [p, s.st.can(this.pub, p)])),
-      roles: [...s.st.roles.values()].sort((a, b) => b.pos - a.pos).map((r) => ({ id: r.id, name: r.name, color: r.color, perms: [...r.perms], below: r.pos < rank, n: members.filter((m) => r.id === 'all' || m.roles.includes(r.id)).length })), peers: [...s.peers].map(([pid, p]) => ({ id: pid, pub: p.pub, ok: p.ok })),
+      roles: [...s.st.roles.values()].sort((a, b) => b.pos - a.pos).map((r) => ({ id: r.id, name: r.name, color: r.color, perms: [...r.perms], below: r.pos < rank, n: members.filter((m) => r.id === 'all' || m.roles.includes(r.id)).length })), far: new Set([...s.far.values()].map((f) => f.pub)).size, peers: [...s.peers].map(([pid, p]) => ({ id: pid, pub: p.pub, ok: p.ok })),
       channels, channel: cur ?? null, members, who, total: list.length, messages: list.slice(-limit).map((m) => this.show(s, m)),
       delivery: mine ? { id: mine.id, waiting: readers.filter((m) => (s.known[m.pub] ?? 0) < mine.seq).map((m) => m.name), others: readers.length } : null };
     return out;
@@ -477,7 +518,7 @@ export class Node {
     if (!x?.includes('@')) return false; const names = [...s.st.members.values()].filter((m) => m.active).map((m) => m.name), me = s.st.members.get(this.pub)?.name, key = me + '\0' + names.join('\0');
     if (s.at?.key !== key) s.at = { key, re: atNames(names), seen: new Map() }; let r = s.at.seen.get(x); if (r === undefined) { if (s.at.seen.size > 5000) s.at.seen.clear(); s.at.seen.set(x, r = mentions(x, s.at.re, me)); } return r;
   }
-  unreadPings(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del && this.pings(s, this.body(s, m)?.x)), 0); }
-  unread(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del), 0); }
+  unreadPings(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del && !m.o && this.pings(s, this.body(s, m)?.x)), 0); }
+  unread(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del && !m.o), 0); }
 }
 export { DM, TAG };

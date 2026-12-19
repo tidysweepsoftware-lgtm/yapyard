@@ -1,4 +1,4 @@
-import { app, net as web, protocol, BrowserWindow, dialog, ipcMain, safeStorage, shell, clipboard, powerMonitor, session, desktopCapturer, Menu, Tray, Notification, nativeImage } from 'electron';
+import { app, net as web, protocol, BrowserWindow, dialog, ipcMain, safeStorage, shell, clipboard, powerMonitor, session, desktopCapturer, Menu, Tray, Notification, nativeImage, screen } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { Store } from '../core/store.js';
 import { Node, TAG } from '../core/node.js';
 import { readTemplate, templateCode } from '../core/discord.js';
+import { History } from '../core/history.js';
 import { MAX_FILE, readGifs, sniff } from '../core/filekit.js';
 import { serve } from './serve.js';
 import { watchKey } from './key.js';
+import { service, watchShare, windows } from './protect.js';
 import { watchAudio } from './audio.js';
 import { fixFirewall, look as netLook, outside } from './netcheck.js';
 import { Router } from './router.js';
@@ -155,6 +157,12 @@ function finishRestore(dir) {
 }
 
 let template = null, source = null;
+/** Makes the picture of a link preview small and gets it ready to send. Null when it is not a picture. */
+const linkPic = async (img) => {
+  const pic = nativeImage.createFromBuffer(img), z = pic.getSize(); let bytes = img, w, l; if (!pic.isEmpty()) { const p = z.width > 800 ? pic.resize({ width: 800, quality: 'good' }) : pic; ({ width: w, height: l } = p.getSize()); bytes = p.toJPEG(82); } else if (sniff(img) !== 'image/webp') return null;
+  const f = await node.files.stage({ bytes, name: 'Link picture.' + (w ? 'jpg' : 'webp') }); return { key: f.key, w, l, size: f.size };
+};
+const past = new History({ fetch: (...a) => web.fetch(...a), ...(testing && process.env.P2PCHAT_DISCORD ? JSON.parse(process.env.P2PCHAT_DISCORD) : {}) });
 const router = new Router(testing && process.env.P2PCHAT_ROUTER ? JSON.parse(process.env.P2PCHAT_ROUTER) : null, async () => /^(\d+\.\d+\.\d+\.\d+):/.exec((await outside(4)).ports.find((x) => !x.startsWith('v6')) ?? '')?.[1] ?? null);
 const shown = (m) => Object.assign(new Error(m), { shown: true });
 const CALLS = {
@@ -171,8 +179,7 @@ const CALLS = {
   keepOnline: (o, on) => { if (on) node.files.keepOnline(o); else node.files.dropGif(o?.g); changed(); },
   linkCard: async (url) => {
     if (!prefs().links) return null; const r = await readWeb(String(url)); if (!r) return null; const { img, ...card } = r; if (!img) return card;
-    const pic = nativeImage.createFromBuffer(img), z = pic.getSize(); let bytes = img, w, l; if (!pic.isEmpty()) { const p = z.width > 800 ? pic.resize({ width: 800, quality: 'good' }) : pic; ({ width: w, height: l } = p.getSize()); bytes = p.toJPEG(82); } else if (sniff(img) !== 'image/webp') return card;
-    try { const f = await node.files.stage({ bytes, name: 'Link picture.' + (w ? 'jpg' : 'webp') }); return { ...card, key: f.key, w, l }; } catch { return card; }
+    try { const f = await linkPic(img); return f ? { ...card, ...f } : card; } catch { return card; }
   },
   fileSettings: showPrefs,
   restart: () => { keepCall(); if (!testing) app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); setTimeout(() => { quitting = true; app.quit(); }, 200); },
@@ -200,14 +207,21 @@ const CALLS = {
   markRead: (srv, ch) => { node.markRead(srv, ch); for (const x of [...held]) if (x.at === srv + ch) x.close(); },
   showLicenses: () => { const f = path.join(app.getPath('temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
   showData: () => { shell.openPath(app.getPath('userData')); },
-  ...(testing ? { testNotes: () => said, testOpened: () => opened, testMarks: () => mark.said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
-  videoState: (s, c) => node.voice.video(s, c), watching: (l) => node.voice.watching(l), seenBy: (l) => node.voice.seenBy(l),
+  ...(testing ? { testLoad: () => app.getAppMetrics().map((p) => [p.serviceName ?? p.type, Math.round(p.cpu.percentCPUUsage * 10) / 10]), testNotes: () => said, testOpened: () => opened, testMarks: () => mark.said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
+  videoState: (s, c, x) => node.voice.video(s, c, x), watching: (l) => node.voice.watching(l), seenBy: (l) => node.voice.seenBy(l),
   sources: async () => {
-    const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen'));
-    return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); return { id: x.id, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
+    const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen')), films = new Map((await windows()).map((w) => [w.id, service(w.title, w.kind)]));
+    return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); const black = n < 0 ? films.get(Number(x.id.split(':')[1])) ?? '' : ''; return { id: x.id, black, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: black || x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
   },
   /** A very small fresh picture of one screen or window. */
   glance: async (id) => { if (typeof id !== 'string' || !/^(screen|window):/.test(id)) return null; const x = (await desktopCapturer.getSources({ types: [id.split(':')[0]], thumbnailSize: { width: 64, height: 36 } })).find((y) => y.id === id); return !x || x.thumbnail.isEmpty() ? null : x.thumbnail.toBitmap(); },
+  /** Which streaming service makes the shared picture black and the sound silent. Changes come as 'protect'. Without an id it stops looking. */
+  protect: (id) => {
+    const [kind, n] = typeof id === 'string' ? id.split(':') : []; if (kind === 'window') return watchShare(() => ({ win: Number(n) }), (s) => tell('protect', s)); if (kind !== 'screen') return watchShare(null);
+    let shown = ''; desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then((l) => { shown = l.find((x) => x.id === id)?.display_id ?? ''; }, () => {});
+    // Until it is known which screen it is, a service on any screen counts.
+    return watchShare(() => { const d = shown && screen.getAllDisplays().find((x) => String(x.id) === shown); if (!d) return { screen: null }; const r = screen.dipToScreenRect(null, d.bounds); return { screen: [r.x, r.y, r.x + r.width, r.y + r.height] }; }, (s) => tell('protect', s));
+  },
   pickSource: (id, sound) => { source = typeof id === 'string' && /^(screen|window):/.test(id) ? { id, sound: !!sound } : null; },
   relay: () => ({ off: !relayOn, ice: help.pass?.ice ?? [], why: help.why, call: !!node.voice.me }),
   relayNow: () => help.renew(true),
@@ -224,6 +238,19 @@ const CALLS = {
     return template;
   },
   importDiscord: ({ name, channels, roles }) => node.createServer(name, { everyone: roles ? template.everyone : null, roles: roles ? template.roles : [], channels: template.channels.filter((c) => channels.includes(c.key)) }),
+  oldState: () => ({ ...past.state, srv: past.srv }), oldConnect: (token) => past.connect(token), oldStop: () => past.stop(),
+  oldForget: () => { if (!past.busy) past.forget(); }, oldDone: () => { if (!past.busy) past.state = { st: 'idle' }; },
+  oldChannels: async (srv, id) => {
+    if (past.busy) throw shown('Messages are being brought over right now.'); const r = await past.channels(id);
+    return { ...r, channels: r.channels.map((c) => { const x = node.sameChannel(srv, c); return { ...c, to: x?.name ?? '', open: !!x && x.see === null }; }) };
+  },
+  oldStart: (srv, o) => {
+    const s = node.need(srv); node.mustOwn(s); if (past.busy) throw shown('Messages are being brought over right now.');
+    past.start({ ids: Array.isArray(o?.ids) ? o.ids : [], days: o?.days, files: o?.files }, {
+      channel: (c) => node.sameChannel(srv, c)?.id ?? node.saveChannel(srv, { name: c.name, kind: 'text', cat: c.cat, topic: '', see: c.hidden ? [] : null, talk: null }),
+      has: (ch) => node.oldTimes(srv, ch), bare: (ch) => node.oldBare(srv, ch), picture: linkPic, drop: (key) => node.files.unstage(key), file: (bytes, name) => node.files.stage({ bytes, name }), save: (ch, l) => node.saveOld(srv, ch, l),
+    }); past.srv = srv;
+  },
   copy: (text) => clipboard.writeText(String(text)),
   open: (url) => { if (!/^https?:\/\//i.test(url)) return; if (testing) opened.push(url); else shell.openExternal(url); },
   secondCopy: () => {
@@ -241,7 +268,7 @@ function createWindow() {
     webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, devTools: testing || !app.isPackaged, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
   if (b.max) win.maximize();
-  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !look().tray || !look().quietly) win.show(); });
+  win.once('ready-to-show', () => { if (testing && process.env.P2PCHAT_UNSEEN) return; if (!process.argv.includes('--hidden') || !look().tray || !look().quietly) win.show(); });
   win.webContents.on('did-finish-load', zoom);
   win.webContents.setWindowOpenHandler(({ url }) => { CALLS.open(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -295,7 +322,7 @@ app.whenReady().then(() => {
   // Others ignore a connection id they saw leave for up to a minute. A reloaded window gets a new id, so coming back is quick.
   let sendings = 0; const sending = new Map();
   const left = new Set();
-  const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchAudio(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
+  const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchShare(null); watchAudio(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
   const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
   node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 } });

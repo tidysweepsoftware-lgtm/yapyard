@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import EMOJI from '../../dist-ui/emoji.json';
 import { Volume } from './call.jsx';
-import { Avatar, Dialog, Field, Form, Head, IB, Icon, Seg, Text, call, dayName, time, tint, useTrail } from './base.jsx';
+import { Avatar, Check, Dialog, Field, Form, Head, IB, Icon, Seg, Text, call, dayName, time, tint, useTrail, writer } from './base.jsx';
 
 /* ---- a small window next to the button that opened it ---- */
 export function Pop({ at, close, cls = '', label, children, over }) {
@@ -36,7 +36,7 @@ export function Emoji({ at, pick, close }) {
     <div class="emos">{groups.map(([g, l]) => <div key={g} class="eg"><h4>{g}</h4>{l.length ? <div>{l.map((e) => <button type="button" title={e[1]} aria-label={e[1]} onClick={() => take(e)}>{e[0]}</button>)}</div> : <p class="note">No emoji with that name.</p>}</div>)}</div></Pop>;
 }
 
-const Found = ({ srv, m, go }) => { const w = srv.who[m.by] ?? { name: '?', color: 0 }; return <button class="found" onClick={() => go(m)}><Avatar id={m.by} color={w.color} s={28} /><span><b style={{ color: tint(w) }}>{w.name}</b> <small>{m.channel ? `#${m.channel}, ` : ''}{dayName(m.ts)} {time(m.ts)}</small><p>{m.x === null ? 'Waiting for the text' : m.x || m.f.map((f) => f.n).join(', ')}</p></span></button>; };
+const Found = ({ srv, m, go }) => { const w = writer(srv, m); return <button class="found" onClick={() => go(m)}><Avatar id={w.id} color={w.color} s={28} /><span><b style={{ color: tint(w) }}>{w.name}</b> <small>{m.channel ? `#${m.channel}, ` : ''}{dayName(m.ts)} {time(m.ts)}</small><p>{m.x === null ? 'Waiting for the text' : m.x || m.f.map((f) => f.n).join(', ')}</p></span></button>; };
 export function Pins({ at, srv, close, go }) {
   const [l, setL] = useState(null), key = srv.messages.filter((m) => m.pin).map((m) => m.id).join();
   useEffect(() => { call('pins', srv.id, srv.channel.id).then(setL); }, [key]);
@@ -51,7 +51,6 @@ export function Search({ srv, go }) {
 }
 
 /* ---- channels ---- */
-const Check = ({ on, set, disabled, children }) => <label class={`check ${disabled ? 'no' : ''}`}><input type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} /><span>{children}</span></label>;
 const Dot = ({ c }) => <i class="rd" style={{ background: c || '#82838c' }} />;
 function Who({ label, value, set, roles, people, note, all = 'Everyone' }) {
   const own = roles.filter((r) => r.id !== 'all'), some = value !== null;
@@ -126,5 +125,5 @@ export function Import({ done }) {
     <Check on={roles} set={setRoles}>Bring {t.roles.length} {t.roles.length === 1 ? 'role' : 'roles'} with their permissions</Check>
     <div class="tree">{cats.map((c) => { const l = t.channels.filter((x) => x.cat === c), on = l.filter((x) => !off.has(x.key)).length; return <div key={c}><Check on={on > 0} set={(v) => flip(l.map((x) => x.key), v)}><b>{c || 'No category'}</b></Check>{l.map((x) => <Check key={x.key} on={!off.has(x.key)} set={(v) => flip([x.key], v)}><Icon n={x.kind === 'voice' ? 'vol' : x.see ? 'lock' : 'hash'} s={16} />{x.name}{x.see && roles ? <small>private</small> : x.talk && roles ? <small>{x.kind === 'voice' ? 'chosen roles' : 'read only'}</small> : null}</Check>)}</div>; })}</div>
     {!roles && t.channels.some((c) => c.see && !off.has(c.key)) && <p class="note">Without the roles, private channels are only open to you.</p>}
-    <p class="note">Messages, members, pictures and custom emoji are not in a template.{t.left.length ? ` Also left out: ${t.left.join(', ')}.` : ''}</p></Form>;
+    <p class="note">Messages are not in a template. You can bring them afterwards: open the menu of the new server and choose Bring Discord messages. Members, pictures and custom emoji do not come along.{t.left.length ? ` Also left out: ${t.left.join(', ')}.` : ''}</p></Form>;
 }

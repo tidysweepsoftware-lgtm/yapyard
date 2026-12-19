@@ -1,0 +1,30 @@
+// A streaming service in a shared window is black and silent for viewers, and YouTube, Twitch and Bilibili are not. Two real copies and a pretend browser.
+// node test/protect-share.mjs [exe or -]      Shares a window of its own only, and saves no pictures.
+// UNSEEN=1: nothing is shown on the screen and nothing on it is captured. The picture is a drawn one, everything after the capture is real.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import electron from 'electron';
+import { Copy, finish, step, tmp, wait } from './copy.mjs';
+import { windows } from '../src/main/protect.js';
+const unseen = !!process.env.UNSEEN; if (unseen) { process.env.P2PCHAT_UNSEEN = '1'; process.env.P2PCHAT_ROUTER = JSON.stringify({ at: 'http://127.0.0.1:9/', client: '127.0.0.1' }); }
+const DRAWN = `navigator.mediaDevices.getDisplayMedia=async(o)=>{const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');let n=0;setInterval(()=>{g.fillStyle='#00a040';g.fillRect(0,0,640,360);g.fillStyle='#fff';g.fillRect(n++%600,0,20,20)},30);const s=c.captureStream(30);if(o.audio){const x=new AudioContext(),d=x.createMediaStreamDestination(),u=x.createOscillator();u.connect(d);u.start();s.addTrack(d.stream.getAudioTracks()[0])}return s}`;
+let hwnd = 0; const start = async (c) => { if (!unseen) { await c.click('Share your screen'); await c.click('One window'); await c.until(`!!${tile}`, 12000, 'the window'); await c.js(tile + '.click()'); return c.click('Start sharing'); } await c.js(`void video.share({id:'window:${hwnd}:0',name:'Film'},{h:720,fps:30,sound:true})`); };
+const a = new Copy('mara', 9711, ['--use-fake-device-for-media-stream', '--mute-audio']), b = new Copy('theo', 9712, ['--use-fake-device-for-media-stream', '--mute-audio']);
+const file = path.join(tmp, 'title.txt'), title = (t) => fs.writeFileSync(file, t); title('Test film - YouTube - Google Chrome');
+const env = { ...process.env, MOVER: tmp, TITLE: file }; delete env.ELECTRON_RUN_AS_NODE; const film = spawn(electron, ['test/film.cjs'], { env, stdio: 'ignore' }); process.on('exit', () => film.kill());
+const tile = '[...document.querySelectorAll(".srcs button")].find(x=>/Test film|Netflix|Prime Video/.test(x.textContent))', V = 'document.querySelector(".stage video")';
+const look = (want) => `(()=>{const v=${V};if(!v?.videoWidth)return false;const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.drawImage(v,0,0,8,8);const d=g.getImageData(4,5,1,1).data,s=d[0]+d[1]+d[2]<60?'black':d[1]>110&&d[0]<70?'green':'other';return s===${JSON.stringify(want)}})()`;
+await finish([a, b], async () => {
+  await a.open(); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")'); await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await b.open(); await b.type('.field input', 'Theo'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.enter(); await b.until('!!document.querySelector(".comp")', 90000, 'joined'); for (const c of [a, b]) { await c.click('Lounge'); await c.until('!!document.querySelector(".tile")'); } await a.until('sound.now.linked.size===1', 60000, 'linked');
+  if (unseen) { await a.js(DRAWN); for (let i = 0; i < 50 && !hwnd; i++) { hwnd = (await windows()).find((w) => w.title === 'Test film - YouTube - Google Chrome' && w.r[0] < -9000)?.id ?? 0; await wait(100); } if (!hwnd) throw new Error('no film window'); } await start(a); await a.until('!!video.now.screen', 15000);
+  await b.until('!!document.querySelector(".tile.ask")', 9000); await b.click('Watch stream'); await b.until(look('green'), 15000, 'YouTube is shown'); step('YouTube is shown');
+  for (const t of ['Netflix - Google Chrome', 'Prism Video', 'Prime Video: The Boys - Google Chrome', 'One Piece | E1 - Watch on Crunchyroll — Mozilla Firefox']) {
+    // Counts the green pictures a viewer still gets after the title changed.
+    await b.js(`window.green=0;window.run=true;(function f(){const v=${V};if(!run)return;if(v)v.requestVideoFrameCallback(()=>{if(${look('green')})green++;f()})})()`); title(t); await b.until(look('black'), 4000, 'black: ' + t); const n = await b.js('green'); await b.until('!!document.querySelector(".stage .blk")', 3000, 'the text'); await wait(2500); if (!await b.js(look('black'))) throw new Error('did not stay black: ' + t);
+    const snd = await a.js('JSON.stringify(video.now.screen.stream.getAudioTracks().map(t=>t.enabled))'); if (/true/.test(snd)) throw new Error('sound still on'); step(t.slice(0, 22) + ': black, sound ' + snd + ', pictures before it', n); await b.js('run=false');
+    title('Test film - ' + (t.startsWith('N') ? 'Twitch' : t.startsWith('P') ? 'bilibili' : 'YouTube') + ' - Google Chrome'); await b.until(look('green'), 6000, 'back'); await b.until('!document.querySelector(".stage .blk")', 3000);
+  }
+  step('Twitch, Bilibili and YouTube come back'); await a.click('You are sharing. Change or stop'); await a.click('Stop sharing'); await b.until(`!${V}`, 8000); title('Netflix - Google Chrome'); await wait(100); if (!unseen) { await a.click('Share your screen'); await a.click('One window'); await a.until(`${tile}?.querySelector('em')`, 12000, 'marked in the list'); await a.js(tile + '.click()'); await a.click('Start sharing'); } else await start(a); await b.until('!!document.querySelector(".tile.ask")', 9000); await b.js(`window.ever=0;(function f(){const v=${V};if(v&&${look('green')})ever++;setTimeout(f,10)})()`); await b.click('Watch stream'); await b.until(look('black'), 15000); await wait(2000); if (await b.js('ever')) throw new Error('a picture was seen'); step('started on Netflix: not one picture is seen');
+});

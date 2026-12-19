@@ -25,18 +25,18 @@ test('people see who is in a voice channel, and who left', async () => {
 test('someone who comes online later sees the call', async () => {
   const { w, all: [a, b, c], id, v } = await crowd(3); w.off(c); a.node.voice.join(id, v); await wait(5); b.node.voice.join(id, v); await wait(30); w.back(c); await wait(80); assert.deepEqual(inside(c, id, v), ['P0', 'P1']);
 });
-test('a room holds ten, and everyone agrees who was too late', async () => {
-  const { all, id, v } = await crowd(12);
-  for (const p of all.slice(0, 9)) { p.node.voice.join(id, v); await wait(4); } await wait(60);
+test('a room holds twenty, and everyone agrees who was too late', async () => {
+  const { all, id, v } = await crowd(ROOM + 2), N = ROOM - 1;
+  for (const p of all.slice(0, N)) { p.node.voice.join(id, v); await wait(4); } await wait(60);
   // Two people press at the same moment for the last place.
-  all[9].node.voice.join(id, v); all[10].node.voice.join(id, v); await wait(120);
-  for (const p of all) assert.equal(inside(p, id, v).length, ROOM); assert.equal([9, 10].filter((i) => all[i].node.voice.me).length, 1);
-  assert.match(all[all[9].node.voice.me ? 10 : 9].node.view(id).voiceWhy, /full/); assert.throws(() => all[11].node.voice.join(id, v), /full/);
+  all[N].node.voice.join(id, v); all[N + 1].node.voice.join(id, v); await wait(400);
+  for (const p of all) assert.equal(inside(p, id, v).length, ROOM); assert.equal([N, N + 1].filter((i) => all[i].node.voice.me).length, 1);
+  assert.match(all[all[N].node.voice.me ? N + 1 : N].node.view(id).voiceWhy, /full/); assert.throws(() => all[N + 2].node.voice.join(id, v), /full/);
 });
 test('a slow clock does not push others out of a full room', async () => {
-  const { all, id, v } = await crowd(11); for (const p of all.slice(0, 10)) { p.node.voice.join(id, v); await wait(4); } await wait(60);
-  all[10].node.now = () => 1000; assert.throws(() => all[10].node.voice.join(id, v), /full/);
-  const at = all[0].node.voice.me.at; all[3].node.voice.leave(); await wait(30); all[10].node.voice.join(id, v); assert.ok(all[10].node.voice.me.at > at); await wait(50); assert.equal(all.filter((p) => p.node.voice.me).length, 10);
+  const { all, id, v } = await crowd(ROOM + 1); for (const p of all.slice(0, ROOM)) { p.node.voice.join(id, v); await wait(4); } await wait(60);
+  all[ROOM].node.now = () => 1000; assert.throws(() => all[ROOM].node.voice.join(id, v), /full/);
+  const at = all[0].node.voice.me.at; all[3].node.voice.leave(); await wait(100); all[ROOM].node.voice.join(id, v); assert.ok(all[ROOM].node.voice.me.at > at); await wait(200); assert.equal(all.filter((p) => p.node.voice.me).length, ROOM);
 });
 test('roles decide who may join, also when the app is changed', async () => {
   const { all: [a, b, c], id, v, mod } = await crowd(3);

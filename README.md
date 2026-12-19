@@ -24,12 +24,12 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
 - **Text channels** with emoji, reactions, pins, search, pictures, files and GIFs. Edit your messages, and use bold, code blocks, spoilers and ANSI colors.
 - **Private messages** between two people who share a server. Only they can read them, and they arrive when both are online.
-- **Voice channels** for up to ten people, with DPDFNet or FastEnhancer noise canceling on your own PC, push to talk, and a volume for yourself, each person and each shared screen.
-- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too.
+- **Voice channels** for up to twenty people, with DPDFNet or FastEnhancer noise canceling on your own PC, push to talk, and a volume for yourself, each person and each shared screen.
+- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too. Paid streaming services like Netflix are black for viewers.
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
 - **Soundboard** with eight sounds, and room for your own.
-- **Import from Discord:** channels, categories, roles and permissions from a server template link.
+- **Import from Discord:** channels, categories, roles and permissions from a server template link, and up to three months of messages with your own bot.
 
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.
 > Please report what does not work.
@@ -42,9 +42,11 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **IP addresses are hidden.** Yapyard never shows them. PCs still connect directly, so a person with special network tools
   could find the address of someone they are connected to. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.
-- **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on.
+- **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on. In a call, two people who
+  cannot connect hear each other through a friend in the same call who reaches both. That friend's PC hears both anyway.
   When a connection fails, it checks the firewall, the router and the network, and fixes what it can: it opens a path in the
   router (UPnP) while you are connected, and offers to allow itself in Windows Firewall.
+- **Streaming services:** while you share, Yapyard reads the titles of your open windows to find them. This stays on your PC.
 - **Sharing costs upload for each person watching:** about 14 Mbps at 1440p and 60 fps, 8 at 1080p and 60 fps.
   The app lowers the quality when there is less.
 

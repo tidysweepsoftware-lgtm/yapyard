@@ -44,6 +44,13 @@ class Pc extends RTCPeerConnection {
 
 export const codecs = (srv, peer) => (pcOf(srv, peer)?.remoteDescription?.sdp.match(/a=rtpmap:\d+ (red|opus)\S*|m=audio.*/g) ?? []).join(' | ');
 const APP = 'ts-p2pchat-v1';
+/** When someone opens their microphone again, the old and the new stream can arrive in any order, and the one that came last may be the empty one.
+ *  So all are kept, and the newest one that still carries something counts. */
+const came = new Map();
+function newest(srv, peer, kind, stream, say) {
+  const k = srv + peer + ' ' + kind, l = came.get(k) ?? []; came.set(k, l); const tell = () => { if (came.get(k) === l) say(l.findLast((s) => s.getTracks().some((t) => t.readyState === 'live')) ?? l.at(-1)); };
+  if (!l.includes(stream)) { l.push(stream); if (l.length > 8) l.shift(); for (const e of ['removetrack', 'addtrack']) stream.addEventListener(e, tell); } tell();
+}
 /** People who are online but cannot be reached: their network or this one blocks the direct path. Server -> (connection id -> when). */
 const shutOut = new Map(), WALL = 150_000;
 export const walled = (srv) => [...shutOut.get(srv)?.values() ?? []].filter((t) => Date.now() - t < WALL).length;
@@ -72,9 +79,9 @@ async function join({ srv, topic }) {
   file.onReceive(({ peerId, metadata, byteLength }) => byteLength <= 1 << 20 && asked.has(peerId + metadata?.r));
   file.onMessage((data, { peerId, metadata }) => { if (asked.delete(peerId + metadata?.r) && data?.byteLength != null) host.net({ k: 'data', srv, peer: peerId, r: metadata.r, data: data instanceof Uint8Array ? data : new Uint8Array(data) }); });
   room.onError((e) => { console.warn('connection', e.code, e.message); if (e.code === 'peer-connect-failed') { if (!shutOut.has(srv)) shutOut.set(srv, new Map()); shutOut.get(srv).set(e.peerId, Date.now()); } });
-  room.onPeerStream((stream, { peerId, metadata }) => { const t = metadata?.t; if (t === 'voice') heard?.(srv, peerId, stream); else if (Object.hasOwn(seen, t ?? '')) { stream.addEventListener('removetrack', () => seen[t](srv, peerId, stream)); seen[t](srv, peerId, stream); } });
-  room.onPeerLeave(({ peerId }) => { for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); heard?.(srv, peerId, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); });
-  room.onPeerJoin(({ peerId, userId }) => { shutOut.delete(srv); host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
+  room.onPeerStream((stream, { peerId, metadata }) => { const t = metadata?.t; if (t === 'voice') newest(srv, peerId, t, stream, (s) => heard?.(srv, peerId, s)); else if (t === 'pass') { if (typeof metadata.of === 'string') newest(srv, peerId, 'pass ' + metadata.of, stream, (s) => carried?.(srv, peerId, metadata.of, s)); } else if (Object.hasOwn(seen, t ?? '')) newest(srv, peerId, t, stream, (s) => seen[t](srv, peerId, s)); });
+  room.onPeerLeave(({ peerId }) => { for (const k of came.keys()) if (k.startsWith(srv + peerId + ' ')) came.delete(k); for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); for (const [k, x] of passes) if (x.srv === srv && x.peer === peerId) passes.delete(k); heard?.(srv, peerId, null); carried?.(srv, peerId, null, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); });
+  room.onPeerJoin(({ peerId, userId }) => { shutOut.get(srv)?.delete(peerId); host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
 }
 async function leave(srv) {
   const r = rooms.get(srv); if (!r) return;
@@ -95,16 +102,26 @@ export function startNet(info) {
   });
 }
 /* ---- voice ---- */
-let heard = null; const sends = new Map(); // server and person -> { srv, peer, stream, sender }
+let heard = null, carried = null; const passes = new Map(), sends = new Map(); // server and person -> { srv, peer, stream, sender }
 export const onVoice = (fn) => { heard = fn; };
+export const onPassed = (fn) => { carried = fn; };
+/** Passes the voices of friends on to people who have no line to them: [{ to, from, stream }]. Everything else of this kind ends. See core/bridge.js. */
+export function passTo(srv, list, rate) {
+  const want = new Map(list.map((x) => [srv + x.to + ' ' + x.from, x]));
+  for (const [k, p] of passes) if (want.get(k)?.stream !== p.stream) { passes.delete(k); try { rooms.get(p.srv)?.room.removeStream(p.stream, { target: p.peer }); } catch {} }
+  const room = rooms.get(srv)?.room; if (!room) return; const there = room.getPeers();
+  for (const [k, x] of want) if (there[x.to] && !passes.has(k)) { const p = { srv, peer: x.to, stream: x.stream }; passes.set(k, p); room.addStream(x.stream, { target: x.to, metadata: { t: 'pass', of: x.from } }).catch((e) => { console.warn('pass', e.message); if (passes.get(k) === p) passes.delete(k); }); }
+  pace(there, passes, rate);
+}
+/** The bit rate can only be set once the two sides have agreed on the sound. */
+const pace = (there, l, rate) => { for (const s of l.values()) { const snd = there[s.peer]?.connection?.getSenders().find((x) => x.track && s.stream.getTracks().includes(x.track)); if (!snd) continue; const p = snd.getParameters(), e = p.encodings?.[0]; if (e && e.maxBitrate !== rate) { Object.assign(e, { maxBitrate: rate, priority: 'high', networkPriority: 'high' }); snd.setParameters(p).catch(() => {}); } } };
 /** Sends this PC's voice to exactly these people, and stops sending it to everyone else. */
 export function voiceTo(srv, peers, stream, rate) {
   const want = new Set(stream ? peers.map((p) => srv + p) : []);
   for (const [k, s] of sends) if (!want.has(k) || s.stream !== stream) { sends.delete(k); try { rooms.get(s.srv)?.room.removeStream(s.stream, { target: s.peer }); } catch {} }
   const room = rooms.get(srv)?.room; if (!room || !stream) return; const there = room.getPeers();
   for (const peer of peers) if (there[peer] && !sends.has(srv + peer)) { const s = { srv, peer, stream }; sends.set(srv + peer, s); room.addStream(stream, { target: peer, metadata: { t: 'voice' } }).catch((e) => { console.warn('voice', e.message); if (sends.get(srv + peer) === s) sends.delete(srv + peer); }); }
-  // The bit rate can only be set once the two sides have agreed on the sound.
-  for (const s of sends.values()) { const snd = there[s.peer]?.connection?.getSenders().find((x) => x.track && s.stream.getTracks().includes(x.track)); if (!snd) continue; const p = snd.getParameters(), e = p.encodings?.[0]; if (e && e.maxBitrate !== rate) { Object.assign(e, { maxBitrate: rate, priority: 'high', networkPriority: 'high' }); snd.setParameters(p).catch(() => {}); } }
+  pace(there, sends, rate);
 }
 /* ---- soundboard ---- */
 let ring = null, wants = null;

@@ -133,3 +133,6 @@ progress{appearance:none;width:100%;height:4px;margin-top:6px;border:0;border-ra
 .pg .field,.pg .narrow .err{max-width:460px}.pg .who,.pg .drop,.pg .cutb{max-width:620px}
 .pg .wv{grid-template-columns:repeat(2,minmax(0,360px))}.pg .stor .sbar,.pg .stor ul{max-width:620px}
 .timer{flex:none;font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;color:#3fb950}.ch .timer{padding:0 6px}.chead .timer{margin-left:8px;font-size:13px}.vcard .timer{margin-left:4px}
+.inl{color:var(--al);font:inherit;padding:0;text-decoration:underline;text-underline-offset:2px}.dlgin ol.note{padding-left:20px;line-height:1.6}
+
+.stage .blk{color:#d5d8de;margin:0;padding:0 20px;text-align:center}.tile .blk{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:13px;color:#d5d8de}.srcs em{font-style:normal;font-size:13px;color:#d5d8de}

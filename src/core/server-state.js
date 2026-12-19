@@ -13,6 +13,8 @@ const str = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max
 export const cleanName = (s, max = LIMIT.name) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 export const isEmoji = (e) => typeof e === 'string' && e.length <= 32 && /^[\p{Emoji}\p{Emoji_Component}\u200d\ufe0f]+$/u.test(e) && !/^[\d#*]+$/.test(e);
 export const order = (a, b) => a.lam - b.lam || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** The place in a channel. Messages from Discord (`o` is when they were written there) go between the others by time. */
+const before = (a, b) => a.o && b.o ? a.o - b.o || order(a, b) : a.o || b.o ? (a.o || a.at) - (b.o || b.at) : order(a, b);
 const shorts = new Map();
 /** A short name for one person's list of events. */
 export const feedKey = (feed) => { let k = shorts.get(feed); if (!k) shorts.set(feed, k = idOf(feed).slice(0, 12)); return k; };
@@ -200,9 +202,10 @@ export class ServerState {
         const f = Number.isInteger(b.f) && b.f > 0 && b.f <= 10 ? b.f : 0;
         if (!this.canTalk(by, b.ch) || (b.f && !(f && this.can(by, 'files'))) || !(str(b.x, LIMIT.msg) || str(b.h, 24))) return;
         if (!this.messages.has(b.ch)) this.messages.set(b.ch, []);
-        const l = this.messages.get(b.ch);
-        const m = { id: e.id, lam: e.lam, ch: b.ch, by, feed: e.feed, seq: e.seq, f, h: b.h, k: str(b.k, 24) ? b.k : null, x: b.h ? null : b.x, raw: b.h ? e.x ?? null : null, ts: Math.min(e.ts, e.rts), rx: e.rx, pin: null, re: new Map(), del: false };
-        const at = l.findLastIndex((o) => order(o, m) < 0) + 1; if (at === l.length) l.push(m); else l.splice(at, 0, m);
+        // Only the owner can bring old messages over. They say whose words they are, so nobody else may.
+        const l = this.messages.get(b.ch), o = by === this.owner && Number.isSafeInteger(b.o) && b.o > 0 && b.o < e.ts ? b.o : 0;
+        const m = { id: e.id, lam: e.lam, ch: b.ch, by, feed: e.feed, seq: e.seq, f, h: b.h, k: str(b.k, 24) ? b.k : null, x: b.h ? null : b.x, raw: b.h ? e.x ?? null : null, o, at: e.ts, ts: o || Math.min(e.ts, e.rts), rx: e.rx, pin: null, re: new Map(), del: false };
+        const at = l.findLastIndex((x) => before(x, m) < 0) + 1; if (at === l.length) l.push(m); else l.splice(at, 0, m);
         this.byId.set(e.id, m); return;
       }
       case 'del':
@@ -210,7 +213,7 @@ export class ServerState {
         this.dropText(msg); msg.del = true; msg.pin = null; return;
       // New text for an own message. It takes the place of the old text, which is erased like a deleted one.
       case 'edit':
-        if (!msg || msg.del || msg.by !== by || !this.canTalk(by, msg.ch) || !str(b.h, 24)) return;
+        if (!msg || msg.del || msg.o || msg.by !== by || !this.canTalk(by, msg.ch) || !str(b.h, 24)) return;
         this.dropText(msg); this.byId.set(e.id, msg.edit = { id: e.id, lam: e.lam, ch: null, by, f: 0, h: b.h, k: str(b.k, 24) ? b.k : null, raw: e.x ?? null, re: new Map(), del: false });
         return;
       case 'pin': if (msg && !msg.del && this.can(by, 'pin') && this.canSee(by, msg.ch)) msg.pin = b.on ? { by, ts: Math.min(e.ts, e.rts) } : null; return;

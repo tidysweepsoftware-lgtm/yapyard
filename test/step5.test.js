@@ -39,3 +39,6 @@ test('everyone learns who watches which stream', async () => {
   a.node.voice.watching([b.node.pub]); a.node.voice.leave(); await wait(5); a.node.voice.join(id, v); await wait(30); assert.deepEqual(w(b, 'P0'), [], 'a new call starts without it');
   for (const bad of ['x', null, [1, {}, 'y'.repeat(500)], { length: 3 }]) { a.node.voice.me.w = bad; assert.doesNotThrow(() => a.node.voice.tell(a.node.srv.get(id))); await wait(10); assert.deepEqual(w(b, 'P0'), []); }
 });
+test('viewers learn that a stream is black on purpose, and when it is over', async () => {
+  const { a, b, id, v } = await two(), x = () => man(a, id, v, 'P1').x; b.node.voice.video([1080, 60], false); await wait(30); assert.equal(x(), false); b.node.voice.video([1080, 60], false, true); await wait(30); assert.equal(x(), true); b.node.voice.video([1080, 60], false, false); await wait(30); assert.equal(x(), false); b.node.voice.video(null, false, true); await wait(30); assert.equal(x(), false);
+});

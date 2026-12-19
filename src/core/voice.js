@@ -1,6 +1,6 @@
 // Who is in which voice channel. This is live news between copies that are online, never part of a server's history.
 // The sound itself goes from window to window. This part decides who may be heard and who may hear.
-export const ROOM = 10;
+export const ROOM = 20;
 /** A short break, like a lost connection or a restart, does not start the timer of a call again. */
 const BREAK = 60_000, LONGEST = 30 * 86400_000;
 const oops = (m) => Object.assign(new Error(m), { shown: true });
@@ -16,9 +16,9 @@ export class Voice {
   may(s, pub, ch) { const c = s.st.channels.get(ch); return !!c && !c.gone && c.kind === 'voice' && s.st.canSee(pub, ch) && s.st.can(pub, 'join') && s.st.allowed(pub, c.talk); }
   /** Everyone in a channel, first come first. The same on every PC, so all agree on who was too late for a full room. */
   all(s, ch) {
-    const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, w: v.w, e: v.e, at: v.at, from: v.from ?? null, ids: o?.ids ?? (id ? [id] : []) }); };
+    const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, x: v.x, w: v.w, e: v.e, at: v.at, from: v.from ?? null, ids: o?.ids ?? (id ? [id] : []) }); };
     if (this.me?.srv === s.info.id && this.me.ch === ch) add(this.node.pub, this.me);
-    for (const [id, p] of s.peers) if (p.ok && p.voice?.ch === ch && p.pub !== this.node.pub && this.may(s, p.pub, ch)) add(p.pub, p.voice, id);
+    for (const [id, p] of [...s.peers, ...s.far]) if (p.ok && p.voice?.ch === ch && p.pub !== this.node.pub && this.may(s, p.pub, ch)) add(p.pub, p.voice, id);
     return [...best.values()].sort((a, b) => a.at - b.at || (a.pub < b.pub ? -1 : 1));
   }
   people(s, ch) { return this.all(s, ch).slice(0, ROOM); }
@@ -40,21 +40,21 @@ export class Voice {
     if (this.people(s, ch).length >= ROOM) throw oops(`This voice channel is full. It has room for ${ROOM} people.`);
     this.leave(); this.why = '';
     // Later than everyone already here, even when this PC's clock is behind.
-    this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, w: [], e: [], from: null, alone: 0, at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
-    this.tell(s); this.clock(s); this.node.onChange(srv);
+    this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, x: false, w: [], e: [], from: null, alone: 0, at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
+    this.tell(s); this.clock(s); this.node.bridge.look(s); this.node.onChange(srv);
   }
   leave(why = '') {
     const was = this.me; if (!was) return; this.me = null; this.why = why;
-    const s = this.node.srv.get(was.srv); if (s) this.tell(s);
+    const s = this.node.srv.get(was.srv); if (s) { this.tell(s); this.node.bridge.look(s); }
     this.node.onChange(was.srv);
   }
   state(m, d) { if (!this.me || (this.me.m === !!m && this.me.d === !!d)) return; this.me.m = !!m; this.me.d = !!d; const s = this.node.srv.get(this.me.srv); if (s) this.tell(s); this.node.onChange(this.me.srv); }
 
-  /** A shared screen as [height, frames per second] or null, and the camera. */
-  video(s, c) {
+  /** A shared screen as [height, frames per second] or null, the camera, and whether the screen is black because of a streaming service. */
+  video(s, c, x = false) {
     if (!this.me) throw oops('You are not in a voice channel.'); const srv = this.node.need(this.me.srv);
     if ((s || c) && !srv.st.can(this.node.pub, 'share')) throw oops('Your roles do not allow sharing here.');
-    this.me.s = shape(s); this.me.c = !!c; this.tell(srv); this.node.onChange(this.me.srv);
+    this.me.s = shape(s); this.me.c = !!c; this.me.x = !!this.me.s && !!x; this.tell(srv); this.node.onChange(this.me.srv);
   }
 
   /** Whose streams are watched here. Everyone in the channel sees it, as the number at the eye. */
@@ -72,16 +72,16 @@ export class Voice {
   /** Tells people where this person is. Someone who cannot see the channel only learns that they are not in one they can see. */
   tell(s, only) {
     const v = this.me?.srv === s.info.id ? this.me : null;
-    for (const [id, p] of s.peers) if (p.ok && (!only || only === id)) {
-      const say = v && s.st.canSee(p.pub, v.ch) ? { k: 'v', ch: v.ch, m: v.m, d: v.d, at: v.at, ...(v.s ? { s: v.s, e: v.e } : {}), ...(v.c ? { c: true } : {}), ...(v.w?.length ? { w: v.w } : {}) } : { k: 'v', ch: null }, key = JSON.stringify([say, say.ch && !v.alone && v.from]);
+    for (const [id, p] of [...s.peers, ...s.far]) if (p.ok && (!only || only === id)) {
+      const say = v && s.st.canSee(p.pub, v.ch) ? { k: 'v', ch: v.ch, m: v.m, d: v.d, at: v.at, ...(v.s ? { s: v.s, e: v.e, ...(v.x ? { x: true } : {}) } : {}), ...(v.c ? { c: true } : {}), ...(v.w?.length ? { w: v.w } : {}) } : { k: 'v', ch: null }, key = JSON.stringify([say, say.ch && !v.alone && v.from]);
       if (p.told === key || (!p.told && !say.ch)) continue;
-      p.told = key; this.node.send(s, id, say.ch && v.from && !v.alone ? { ...say, t: Math.max(0, this.node.now() - v.from) } : say);
+      p.told = key; const m = say.ch && v.from && !v.alone ? { ...say, t: Math.max(0, this.node.now() - v.from) } : say; if (p.via) this.node.bridge.say(s, id, p, m); else this.node.send(s, id, m);
     }
   }
   receive(s, peer, v) {
     const ok = typeof v.ch === 'string' && v.ch.length <= 24 && Number.isSafeInteger(v.at) && v.at > 0;
-    peer.voice = ok ? { ch: v.ch, m: v.m === true, d: v.d === true, s: shape(v.s), c: v.c === true, w: names(v.w), e: Array.isArray(v.e) ? names(v.e) : null, at: v.at, from: Number.isFinite(v.t) && v.t >= 0 && v.t <= LONGEST ? this.node.now() - v.t : null } : null;
-    this.check(s); this.clock(s); this.node.onChange(s.info.id);
+    peer.voice = ok ? { ch: v.ch, m: v.m === true, d: v.d === true, s: shape(v.s), c: v.c === true, x: v.x === true, w: names(v.w), e: Array.isArray(v.e) ? names(v.e) : null, at: v.at, from: Number.isFinite(v.t) && v.t >= 0 && v.t <= LONGEST ? this.node.now() - v.t : null } : null;
+    this.check(s); this.clock(s); this.node.bridge.look(s); this.node.onChange(s.info.id);
   }
   /** After any change: still allowed, and still within the room's size? */
   check(s) {
@@ -92,10 +92,10 @@ export class Voice {
 
   /* ---- what the window shows ---- */
   show(s, ch) {
-    return this.people(s, ch).map((p) => { const m = s.st.members.get(p.pub), ok = s.st.can(p.pub, 'share'); return { pub: p.pub, name: m?.name ?? '?', color: m?.color ?? 0, ids: p.ids, m: p.m || p.d, d: p.d, s: ok ? p.s ?? null : null, c: ok && !!p.c, w: p.w ?? [], e: p.e ?? null, b: s.st.can(p.pub, 'sound'), hush: !!m?.hush, me: p.pub === this.node.pub }; });
+    return this.people(s, ch).map((p) => { const f = p.ids.length && !p.ids.some((id) => s.peers.get(id)?.ok) ? s.far.get(p.ids.find((id) => s.far.has(id))) : null, m = s.st.members.get(p.pub), ok = s.st.can(p.pub, 'share'); return { pub: p.pub, name: m?.name ?? '?', color: m?.color ?? 0, ids: p.ids, m: p.m || p.d, d: p.d, s: ok ? p.s ?? null : null, c: ok && !!p.c, x: ok && !!p.s && !!p.x, w: p.w ?? [], e: p.e ?? null, b: s.st.can(p.pub, 'sound'), hush: !!m?.hush, ...(f ? { far: true, via: f.via, by: s.st.members.get(s.peers.get(f.via)?.pub)?.name ?? '' } : {}), me: p.pub === this.node.pub }; });
   }
   view() {
     const v = this.me, s = v && this.node.srv.get(v.srv); if (!s) return null;
-    return { srv: v.srv, ch: v.ch, at: v.at, from: this.since(s, v.ch), name: s.st.channels.get(v.ch)?.name ?? '', server: s.st.name || s.info.name, people: this.show(s, v.ch) };
+    return { srv: v.srv, ch: v.ch, at: v.at, from: this.since(s, v.ch), name: s.st.channels.get(v.ch)?.name ?? '', server: s.st.name || s.info.name, carry: this.node.bridge.carry(s), people: this.show(s, v.ch) };
   }
 }

@@ -91,3 +91,7 @@ export const tint = (w) => {
   let c = [1, 3, 5].map((i) => parseInt(w.tint.slice(i, i + 2), 16)); const lum = () => c.reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v / 255) ** 2.2, 0);
   while (lum() < 0.26) c = c.map((v) => Math.min(255, v + (255 - v) * 0.12 + 1)); return `rgb(${c.map(Math.round).join(' ')})`;
 };
+/** One choice that can be on or off, in a list. */
+export const Check = ({ on, set, disabled, children }) => <label class={`check ${disabled ? 'no' : ''}`}><input type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} /><span>{children}</span></label>;
+/** Who to show as the writer of a message. Old messages from Discord keep the name they had there, with a drawn face. */
+export const writer = (srv, m) => m.old !== undefined ? { id: 'discord ' + m.old, name: m.old, color: hash(m.old) % COLORS.length, old: true } : { id: m.by, ...(srv.who[m.by] ?? { name: '?', color: 0 }) };

@@ -13,7 +13,7 @@ const subs = new Set(), tell = () => { for (const f of subs) f(); };
 export const onVideo = (f) => { subs.add(f); return () => subs.delete(f); };
 
 /** What the screens show. `screen` and `cam` are this PC's own, `picks` is whose streams this person chose to watch. Nothing starts by itself. */
-export const now = { screen: null, cam: null, picks: new Set(), problem: '', slow: [] };
+export const now = { dark: { pic: '', snd: '' }, screen: null, cam: null, picks: new Set(), problem: '', slow: [] };
 let room = null, seen = false, front = true, height = 0, timer = null, av1 = { make: false, show: false };
 const remote = new Map(), asks = new Map(), told = new Map(), lines = new Map();
 const say = (what) => { now.problem = what; tell(); };
@@ -121,18 +121,26 @@ async function watchLines() {
 }
 
 /* ---- starting and stopping ---- */
-const tellRoom = () => call('videoState', now.screen ? [now.screen.h, now.screen.fps] : null, !!now.cam);
+const tellRoom = () => call('videoState', now.screen ? [now.screen.h, now.screen.fps] : null, !!now.cam, !!now.dark.pic);
+/** Why the own stream is black or silent. */
+export const darkWhy = () => { const { pic, snd } = now.dark; return !now.screen ? '' : pic ? `${pic} is open, so viewers see a black screen${now.screen.sound ? ' and hear no computer sound' : ''}. Streaming services cannot be shared. YouTube, Twitch, Bilibili and other free sites can.` : snd && now.screen.sound && !now.screen.quiet ? `Your computer sound is off for viewers while ${snd} is open.` : ''; };
+/* Streaming services: a track that is off sends black, or silence. See main/protect.js. */
+const shade = () => { const s = now.screen; if (s) for (const t of s.stream.getTracks()) t.enabled = t.kind === 'video' ? !now.dark.pic : !s.quiet && !now.dark.snd; };
+const protect = async (id) => { const d = await call('protect', id); now.dark = d; };
+const open = () => { now.dark = { pic: '', snd: '' }; call('protect', null).catch(() => {}); };
+host.onProtect((d) => { if (!now.screen) return; const was = now.dark.pic; now.dark = d; shade(); tell(); if (!was !== !d.pic && now.screen.told) tellRoom().catch(() => {}); });
 export const sources = () => call('sources');
 const size = (h, fps) => ({ width: { max: Math.round(h * 32 / 9) }, height: { max: h }, frameRate: { ideal: fps, max: fps } });
 async function grab(source, h, fps, sound, quiet) {
   await call('pickSource', source.id, sound);
-  try { return await navigator.mediaDevices.getDisplayMedia({ video: size(h, fps), audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false }); } catch (e) { console.warn('screen', e.name, e.message); if (!quiet) say(/audio/i.test(e.message) ? 'The computer sound could not be captured. Try again without it.' : 'This screen or window could not be shared. Try another one.'); return null; }
+  // Black and silent until it is known what it shows.
+  try { const x = await navigator.mediaDevices.getDisplayMedia({ video: size(h, fps), audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false }); for (const t of x.getTracks()) t.enabled = false; return x; } catch (e) { console.warn('screen', e.name, e.message); if (!quiet) say(/audio/i.test(e.message) ? 'The computer sound could not be captured. Try again without it.' : 'This screen or window could not be shared. Try another one.'); return null; }
 }
 export async function share(source, { h, fps, sound }) {
   say(''); await ready; const r0 = room; if (!r0) return; const stream = await grab(source, h, fps, sound); if (!stream) return;
   if (room?.srv !== r0.srv || room.ch !== r0.ch) return end(stream);
-  stop('screen', true); const v = stream.getVideoTracks()[0]; v.contentHint = 'motion'; if (stream.getAudioTracks()[0]) stream.getAudioTracks()[0].contentHint = 'music';
-  banned = false; lines.clear(); now.screen = { stream, h, fps, sound: !!stream.getAudioTracks().length, source, name: source.name, to: new Set() }; v.onended = () => now.screen?.stream === stream && stop('screen');
+  stop('screen', true); await protect(source.id); if (room?.srv !== r0.srv || room.ch !== r0.ch) { open(); return end(stream); } const v = stream.getVideoTracks()[0]; v.contentHint = 'motion'; if (stream.getAudioTracks()[0]) stream.getAudioTracks()[0].contentHint = 'music';
+  banned = false; lines.clear(); now.screen = { stream, h, fps, sound: !!stream.getAudioTracks().length, source, name: source.name, to: new Set() }; v.onended = () => now.screen?.stream === stream && stop('screen'); shade();
   try { await tellRoom(); } catch (e) { stop('screen', true); return say(e.message); }
   if (now.screen?.stream === stream) now.screen.told = true; tick(); feed(); tell(); guard();
 }
@@ -145,20 +153,20 @@ async function frame(track) {
 async function guard() {
   const s = now.screen; if (!s || s.guarded) return; s.guarded = true;
   const f = new Frozen({ frame: () => frame(now.screen === s ? s.stream.getVideoTracks()[0] : null), source: () => call('glance', s.source.id), repair: async () => { if (now.screen !== s) return; console.warn('the capture stood still and starts again'); s.repaired = (s.repaired ?? 0) + 1; await change(null, false, true); } });
-  for (let ms = 2000; now.screen === s;) { await pause(ms); if (now.screen === s) ms = await f.step().catch((e) => { console.warn('guard', e.message); return 5000; }); }
+  for (let ms = 2000; now.screen === s;) { await pause(ms); if (now.dark.pic) { f.sent = null; f.fresh(); ms = 2000; } else if (now.screen === s) ms = await f.step().catch((e) => { console.warn('guard', e.message); return 5000; }); }
 }
 /** Another screen or window while sharing. The stream and its sound go on, so everyone who watches keeps watching. Sound that was not there from the start needs a new stream, which is a short gap. */
 export async function change(source, sound = false, quiet = false) {
   const s = now.screen; if (!s) return; source ??= s.source; const o = { h: s.h, fps: s.fps, sound: sound || s.sound };
   if (sound && !s.sound) return share(source, o);
-  if (!quiet) say(''); const fresh = await grab(source, s.h, s.fps, false, quiet); if (!fresh) return; if (now.screen !== s) return end(fresh);
+  if (!quiet) say(''); const fresh = await grab(source, s.h, s.fps, false, quiet); if (!fresh) return; if (now.screen !== s) return end(fresh); const dark = now.dark.pic; await protect(source.id); if (now.screen !== s) { if (!now.screen) open(); return end(fresh); }
   const was = s.stream.getVideoTracks()[0], v = fresh.getVideoTracks()[0]; v.contentHint = 'motion'; was.onended = null; v.onended = () => now.screen === s && stop('screen');
-  s.stream.addTrack(v); s.stream.removeTrack(was); Object.assign(s, { source, name: source.name }); banned = false; lines.clear();
+  s.stream.addTrack(v); s.stream.removeTrack(was); Object.assign(s, { source, name: source.name }); shade(); was.enabled = false; banned = false; lines.clear(); if (!dark !== !now.dark.pic) tellRoom().catch(() => {});
   try { await swapTrack('screen', was, v); } catch (e) { console.warn('switch', e.message); was.stop(); return now.screen === s ? share(source, o) : undefined; }
   was.stop(); if (now.screen !== s) return; feed(); tell();
 }
 /** The computer sound of the own stream, for everyone who watches. */
-export function hush(off) { const s = now.screen; if (!s) return; s.quiet = off; for (const t of s.stream.getAudioTracks()) t.enabled = !off; tell(); }
+export function hush(off) { const s = now.screen; if (!s) return; s.quiet = off; shade(); tell(); }
 /** Another size or frame rate, without stopping. */
 export async function quality(o) {
   const s = now.screen; if (!s) return; Object.assign(s, o); lines.clear(); await s.stream.getVideoTracks()[0].applyConstraints(size(s.h, s.fps)).catch((e) => console.warn('size', e.message)); feed(); tell(); await tellRoom().catch(() => {});
@@ -178,7 +186,7 @@ export const camWhy = (e) => ({ NotFoundError: 'No camera was found.', NotAllowe
 export const recam = () => { if (now.cam) camera(true); };
 const end = (s) => s.getTracks().forEach((t) => { t.onended = null; t.stop(); });
 export function stop(what, quiet) {
-  const x = now[what]; if (!x) return; now[what] = null; if (room) sendTo(what, room.srv, [], null); end(x.stream); if (what === 'screen') { now.slow = []; lines.clear(); }
+  const x = now[what]; if (!x) return; now[what] = null; if (room) sendTo(what, room.srv, [], null); end(x.stream); if (what === 'screen') { now.slow = []; lines.clear(); open(); }
   if (!quiet && room) tellRoom().catch(() => {}); tick(); tell();
 }
 const tick = () => { const on = !!room; if (on && !timer) timer = setInterval(watchLines, 1000); else if (!on && timer) { clearInterval(timer); timer = null; } };
@@ -186,7 +194,7 @@ const tick = () => { const on = !!room; if (on && !timer) timer = setInterval(wa
 /** Follows the call. */
 voice.hooks.sync = (v) => {
   const was = room; room = v; const same = was && v && was.srv === v.srv && was.ch === v.ch;
-  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.picks.clear(); posted = heads = ''; now.slow = []; now.problem = ''; }
+  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (k === 'screen') open(); if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.picks.clear(); posted = heads = ''; now.slow = []; now.problem = ''; }
   // A stream that ended is not watched any more. The next one of the same person waits for a click again.
   if (room) { for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); count(); }
   tick(); tell();

@@ -127,7 +127,7 @@ export class Files {
     if (!this.dir || !this.auto() || !r.f || r.del || r.by === this.node.pub || !s.st.canSee(this.node.pub, r.ch) || (this.days() && r.ts < this.node.now() - this.days() * 864e5)) return;
     (this.node.body(s, r)?.f ?? []).forEach((f, i) => { if (f?.h && f.s <= this.auto() && !this.jobs.has(f.h) && !this.skip.has(f.h) && !this.failed.has(f.h) && !this.here(f.h) && this.fits(f.s)) this.begin({ id: f.h, size: f.s, srv: s.info.id, m: r.id, i, name: f.n, to: '' }); });
   }
-  wantNew(s) { if (this.dir && this.auto()) for (const r of s.st.byId.values()) if (r.f && r.ts > this.node.now() - WEEK) this.want(s, r); }
+  wantNew(s) { if (this.dir && this.auto()) for (const r of s.st.byId.values()) if (r.f && (r.o ? r.at : r.ts) > this.node.now() - WEEK) this.want(s, r); }
 
   begin(g) {
     const n = pieces(g.size), j = { ...g, list: g.list ? Buffer.from(g.list, 'base64') : null, part: g.part ?? (g.to ? this.free(g.to, g.name) + '.part' : path.join(this.dir, g.id + '.part')), state: new Uint8Array(n), low: 0, left: n, done: 0, rate: 0, src: new Map(), bad: new Set(), on: false, busy: 0, at: Date.now() };
