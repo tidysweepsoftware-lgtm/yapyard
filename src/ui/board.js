@@ -56,7 +56,7 @@ const text = (s, n) => typeof s === 'string' ? [...s.replace(/[\p{C}]/gu, '')].s
 onSound(async (srv, peer, m, bytes) => {
   const p = person(srv, peer); if (!p) return;
   if (bytes) { // asked for below
-    const w = waiting.get(peer + m); waiting.delete(peer + m); if (!w) return; try { const b = await unpack(bytes); ready.set(m, b); for (const k of ready.keys()) { if (ready.size <= 80) break; if (!BASIC.some((x) => x.id === k)) ready.delete(k); } const q = person(srv, peer); if (q?.b && !q.hush && set.others && performance.now() - w.at < 6000) start(q.pub, b, w); } catch (e) { console.warn('sound', e.message); } return;
+    const w = waiting.get(peer + m); waiting.delete(peer + m); if (!w) return; try { const b = await unpack(bytes); ready.set(m, b); for (const k of ready.keys()) { if (ready.size <= 80) break; if (!BASIC.some((x) => x.id === k)) ready.delete(k); } const q = person(srv, peer); if (q?.b && !q.hush && set.others && performance.now() - w.at < (q.far ? 15000 : 6000)) start(q.pub, b, w); } catch (e) { console.warn('sound', e.message); } return;
   }
   if (m?.k === 'need' && now.own.some((x) => x.id === m.id)) { if (performance.now() - (last.get(peer + m.id) ?? -1e9) < 5000) return; last.set(peer + m.id, performance.now()); return bytesTo(srv, peer, new Uint8Array(await call('soundData', m.id)), m.id).catch(() => {}); }
   // The sender's app already checked, but an altered one might not.

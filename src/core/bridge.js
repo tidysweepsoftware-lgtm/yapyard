@@ -23,6 +23,10 @@ export class Bridge {
     if (from.length < 2 || from.some(([x]) => x === was)) return from.length < 2 ? from[0]?.[0] ?? null : was;
     const two = [pub, this.node.pub].sort().join(), lot = new Map(from.map(([x, p]) => [x, idOf(two + p.pub)])); return from.sort((a, b) => (lot.get(a[0]) < lot.get(b[0]) ? -1 : 1))[0][0];
   }
+  /** Everyone in this call who has a line to this person and to here, the one who passes on the voice first. */
+  ways(s, id, pub, ch, first) { return [...s.peers].filter(([, p]) => p.ok && p.voice?.ch === ch && p.near?.get(id) === pub).map(([x]) => x).sort((a, b) => (b === first) - (a === first)); }
+  /** Something from the soundboard for a person without a direct line. */
+  hand(srv, id, m) { const s = this.node.srv.get(srv), f = s?.far.get(id), x = JSON.stringify(m) ?? ''; if (f && x.length <= 4200 && f.voice && f.voice.ch === this.node.voice.me?.ch) this.say(s, id, f, { k: 's', m }); }
   /** Works out again who is only reached through a friend. */
   look(s) {
     if (s.info.dm) return; this.soon(s); const all = new Map(), far = s.far; let news = false;
@@ -57,7 +61,8 @@ export class Bridge {
     // The same words cannot be played again later.
     if (!d?.m || !Number.isSafeInteger(d.t) || d.t <= f.last) return; f.last = d.t;
     if (d.m.k === 'hey') { f.told = ''; return this.node.voice.tell(s, m.from); }
-    if (d.m.k === 'v') this.node.voice.receive(s, f, d.m);
+    if (d.m.k === 'v') return this.node.voice.receive(s, f, d.m);
+    if (d.m.k === 's' && f.voice && f.voice.ch === this.node.voice.me?.ch && s.info.id === this.node.voice.me?.srv) this.node.net.far?.(s.info.id, m.from, d.m.m);
   }
   /** Whose voices this PC passes on: [{ to, from }], only within the own call. */
   carry(s) {

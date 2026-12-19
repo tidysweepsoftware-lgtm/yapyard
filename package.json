@@ -1,6 +1,6 @@
 {
   "name": "yapyard",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Private chat between friends, with no server in the middle.",
   "main": "src/main/main.js",
   "scripts": {

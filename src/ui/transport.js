@@ -79,8 +79,8 @@ async function join({ srv, topic }) {
   file.onReceive(({ peerId, metadata, byteLength }) => byteLength <= 1 << 20 && asked.has(peerId + metadata?.r));
   file.onMessage((data, { peerId, metadata }) => { if (asked.delete(peerId + metadata?.r) && data?.byteLength != null) host.net({ k: 'data', srv, peer: peerId, r: metadata.r, data: data instanceof Uint8Array ? data : new Uint8Array(data) }); });
   room.onError((e) => { console.warn('connection', e.code, e.message); if (e.code === 'peer-connect-failed') { if (!shutOut.has(srv)) shutOut.set(srv, new Map()); shutOut.get(srv).set(e.peerId, Date.now()); } });
-  room.onPeerStream((stream, { peerId, metadata }) => { const t = metadata?.t; if (t === 'voice') newest(srv, peerId, t, stream, (s) => heard?.(srv, peerId, s)); else if (t === 'pass') { if (typeof metadata.of === 'string') newest(srv, peerId, 'pass ' + metadata.of, stream, (s) => carried?.(srv, peerId, metadata.of, s)); } else if (Object.hasOwn(seen, t ?? '')) newest(srv, peerId, t, stream, (s) => seen[t](srv, peerId, s)); });
-  room.onPeerLeave(({ peerId }) => { for (const k of came.keys()) if (k.startsWith(srv + peerId + ' ')) came.delete(k); for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); for (const [k, x] of passes) if (x.srv === srv && x.peer === peerId) passes.delete(k); heard?.(srv, peerId, null); carried?.(srv, peerId, null, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); });
+  room.onPeerStream((stream, { peerId, metadata }) => { const t = metadata?.t; if (t === 'voice') newest(srv, peerId, t, stream, (s) => heard?.(srv, peerId, s)); else if (t === 'pass') { if (typeof metadata.of === 'string') newest(srv, peerId, 'pass ' + metadata.of, stream, (s) => carried?.(srv, peerId, metadata.of, s)); } else if (t === 'passv') { if (typeof metadata.of === 'string' && (metadata.kind === 'screen' || metadata.kind === 'cam')) newest(srv, peerId, 'passv ' + metadata.kind + ' ' + metadata.of, stream, (s) => shown?.(srv, peerId, metadata.kind, metadata.of, s)); } else if (Object.hasOwn(seen, t ?? '')) newest(srv, peerId, t, stream, (s) => seen[t](srv, peerId, s)); });
+  room.onPeerLeave(({ peerId }) => { for (const k of came.keys()) if (k.startsWith(srv + peerId + ' ')) came.delete(k); for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); for (const l of [passes, pictures]) for (const [k, x] of l) if (x.srv === srv && x.peer === peerId) l.delete(k); shown?.(srv, peerId, null, null, null); heard?.(srv, peerId, null); carried?.(srv, peerId, null, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); });
   room.onPeerJoin(({ peerId, userId }) => { shutOut.get(srv)?.delete(peerId); host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
 }
 async function leave(srv) {
@@ -98,20 +98,25 @@ export function startNet(info) {
     if (o.k === 'join') queue(o.srv, () => join(o));
     else if (o.k === 'leave') queue(o.srv, () => leave(o.srv));
     else if (o.k === 'send') { const r = rooms.get(o.srv); if (o.m.k === 'fq') r?.asked.add(o.peer + o.m.r); r?.action.send(o.m, { target: o.peer }).catch(() => {}); }
+    else if (o.k === 'far') fromFar(o.srv, o.peer, o.m);
     else if (o.k === 'data') Promise.resolve(rooms.get(o.srv)?.file.send(o.data, { target: o.peer, metadata: { r: o.r } })).catch(() => {}).finally(() => host.net({ k: 'sent', id: o.id }));
   });
 }
 /* ---- voice ---- */
-let heard = null, carried = null; const passes = new Map(), sends = new Map(); // server and person -> { srv, peer, stream, sender }
+let heard = null, carried = null, shown = null; const passes = new Map(), pictures = new Map(), sends = new Map(); // server and person -> { srv, peer, stream, sender }
 export const onVoice = (fn) => { heard = fn; };
 export const onPassed = (fn) => { carried = fn; };
+/** A picture that comes through a friend: server, friend, kind, whose it is, stream. */
+export const onShown = (fn) => { shown = fn; };
 /** Passes the voices of friends on to people who have no line to them: [{ to, from, stream }]. Everything else of this kind ends. See core/bridge.js. */
-export function passTo(srv, list, rate) {
-  const want = new Map(list.map((x) => [srv + x.to + ' ' + x.from, x]));
-  for (const [k, p] of passes) if (want.get(k)?.stream !== p.stream) { passes.delete(k); try { rooms.get(p.srv)?.room.removeStream(p.stream, { target: p.peer }); } catch {} }
+export function passTo(srv, list, rate) { hand(passes, srv, list, (x) => ({ t: 'pass', of: x.from })); pace(rooms.get(srv)?.room.getPeers() ?? {}, passes, rate); }
+/** The same for screens and cameras: [{ to, from, kind, stream }]. */
+export const passPictures = (srv, list) => hand(pictures, srv, list, (x) => ({ t: 'passv', of: x.from, kind: x.kind }));
+function hand(l, srv, list, meta) {
+  const want = new Map(list.map((x) => [srv + x.to + ' ' + x.from + ' ' + (x.kind ?? ''), x]));
+  for (const [k, p] of l) if (want.get(k)?.stream !== p.stream) { l.delete(k); try { rooms.get(p.srv)?.room.removeStream(p.stream, { target: p.peer }); } catch {} }
   const room = rooms.get(srv)?.room; if (!room) return; const there = room.getPeers();
-  for (const [k, x] of want) if (there[x.to] && !passes.has(k)) { const p = { srv, peer: x.to, stream: x.stream }; passes.set(k, p); room.addStream(x.stream, { target: x.to, metadata: { t: 'pass', of: x.from } }).catch((e) => { console.warn('pass', e.message); if (passes.get(k) === p) passes.delete(k); }); }
-  pace(there, passes, rate);
+  for (const [k, x] of want) if (there[x.to] && !l.has(k)) { const p = { srv, peer: x.to, stream: x.stream }; l.set(k, p); room.addStream(x.stream, { target: x.to, metadata: meta(x) }).catch((e) => { console.warn('pass', e.message); if (l.get(k) === p) l.delete(k); }); }
 }
 /** The bit rate can only be set once the two sides have agreed on the sound. */
 const pace = (there, l, rate) => { for (const s of l.values()) { const snd = there[s.peer]?.connection?.getSenders().find((x) => x.track && s.stream.getTracks().includes(x.track)); if (!snd) continue; const p = snd.getParameters(), e = p.encodings?.[0]; if (e && e.maxBitrate !== rate) { Object.assign(e, { maxBitrate: rate, priority: 'high', networkPriority: 'high' }); snd.setParameters(p).catch(() => {}); } } };
@@ -126,8 +131,21 @@ export function voiceTo(srv, peers, stream, rate) {
 /* ---- soundboard ---- */
 let ring = null, wants = null;
 export const onSound = (fn, ask) => { ring = fn; wants = ask; };
-export const soundTo = async (srv, peer, m) => rooms.get(srv)?.word.send(m, { target: peer });
-export const bytesTo = async (srv, peer, bytes, id) => rooms.get(srv)?.tune.send(bytes, { target: peer, metadata: { id } });
+export const soundTo = async (srv, peer, m) => pcOf(srv, peer) ? rooms.get(srv)?.word.send(m, { target: peer }) : host.call('farSay', srv, peer, m);
+export async function bytesTo(srv, peer, bytes, id) {
+  if (pcOf(srv, peer)) return rooms.get(srv)?.tune.send(bytes, { target: peer, metadata: { id } });
+  // Through a friend it goes in small locked pieces, slowly enough that everything else still gets through.
+  const n = Math.ceil(bytes.length / PIECE); for (let i = 0; i < n; i++) { await host.call('farSay', srv, peer, { k: 'part', id, i, n, b: btoa(String.fromCharCode(...bytes.subarray(i * PIECE, (i + 1) * PIECE))) }); await new Promise((r) => setTimeout(r, 30)); }
+}
+const PIECE = 3000, parts = new Map(); // whose -> { id, n, got }
+/** From a person without a direct line. The friend in between could not read it. */
+function fromFar(srv, peer, m) {
+  if (!m || typeof m !== 'object') return; if (m.k !== 'part') return ring?.(srv, peer, m);
+  const k = srv + peer; if (typeof m.id !== 'string' || typeof m.b !== 'string' || !Number.isInteger(m.n) || m.n < 1 || m.n > 134 || !wants?.(peer, m.id)) return void parts.delete(k);
+  if (m.i === 0) parts.set(k, { id: m.id, n: m.n, got: [] }); const p = parts.get(k); if (!p || p.id !== m.id || p.n !== m.n || m.i !== p.got.length) return void parts.delete(k);
+  try { p.got.push(Uint8Array.from(atob(m.b), (c) => c.charCodeAt(0))); } catch { return void parts.delete(k); } if (p.got.length < p.n) return;
+  parts.delete(k); const all = new Uint8Array(p.got.reduce((s, x) => s + x.length, 0)); let at = 0; for (const x of p.got) { all.set(x, at); at += x.length; } if (all.length <= 400_000) ring?.(srv, peer, m.id, all);
+}
 
 /* ---- screens and cameras ---- */
 const seen = {}, shows = { screen: new Map(), cam: new Map() }; let asking = null, settled = null;

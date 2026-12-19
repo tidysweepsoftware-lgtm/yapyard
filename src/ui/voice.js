@@ -122,6 +122,12 @@ function ear(stream) {
   let dest = null; const out = () => { if (!dest) { dest = ctx.createMediaStreamDestination(); dest.channelCount = 1; src.connect(dest); } return dest.stream; };
   return { stream, gain, an, out, stop: () => { a.srcObject = null; src.disconnect(); gain.disconnect(); } };
 }
+/** The sound of a friend's screen as a track that can be sent on. Chromium sends nothing when the received track itself is used. */
+export function tap(stream) {
+  if (!ctx || !stream.getAudioTracks().length) return null; const a = new Audio(); a.muted = true; a.srcObject = stream; a.play().catch(() => {});
+  const src = ctx.createMediaStreamSource(stream), to = ctx.createMediaStreamDestination(); src.connect(to); const track = to.stream.getAudioTracks()[0]; track.contentHint = 'music'; return { track, stop: () => { a.srcObject = null; src.disconnect(); track.stop(); } };
+}
+export const mixing = () => ctx;
 onVoice((srv, peer, stream) => { if (stream) streams.set(srv + peer, stream); else streams.delete(srv + peer); if (room?.srv === srv) link(); });
 
 /** A voice that comes through a friend counts only from the friend who was asked for it. */

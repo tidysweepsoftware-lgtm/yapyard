@@ -92,7 +92,7 @@ export class Voice {
 
   /* ---- what the window shows ---- */
   show(s, ch) {
-    return this.people(s, ch).map((p) => { const f = p.ids.length && !p.ids.some((id) => s.peers.get(id)?.ok) ? s.far.get(p.ids.find((id) => s.far.has(id))) : null, m = s.st.members.get(p.pub), ok = s.st.can(p.pub, 'share'); return { pub: p.pub, name: m?.name ?? '?', color: m?.color ?? 0, ids: p.ids, m: p.m || p.d, d: p.d, s: ok ? p.s ?? null : null, c: ok && !!p.c, x: ok && !!p.s && !!p.x, w: p.w ?? [], e: p.e ?? null, b: s.st.can(p.pub, 'sound'), hush: !!m?.hush, ...(f ? { far: true, via: f.via, by: s.st.members.get(s.peers.get(f.via)?.pub)?.name ?? '' } : {}), me: p.pub === this.node.pub }; });
+    return this.people(s, ch).map((p) => { const f = p.ids.length && !p.ids.some((id) => s.peers.get(id)?.ok) ? s.far.get(p.ids.find((id) => s.far.has(id))) : null, m = s.st.members.get(p.pub), ok = s.st.can(p.pub, 'share'); return { pub: p.pub, name: m?.name ?? '?', color: m?.color ?? 0, ids: p.ids, m: p.m || p.d, d: p.d, s: ok ? p.s ?? null : null, c: ok && !!p.c, x: ok && !!p.s && !!p.x, w: p.w ?? [], e: p.e ?? null, b: s.st.can(p.pub, 'sound'), hush: !!m?.hush, ...(f ? { far: true, fid: p.ids.find((id) => s.far.has(id)), ways: this.node.bridge.ways(s, p.ids.find((id) => s.far.has(id)), p.pub, ch, f.via), via: f.via, by: s.st.members.get(s.peers.get(f.via)?.pub)?.name ?? '' } : {}), me: p.pub === this.node.pub }; });
   }
   view() {
     const v = this.me, s = v && this.node.srv.get(v.srv); if (!s) return null;

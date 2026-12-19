@@ -43,7 +43,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
   could find the address of someone they are connected to. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.
 - **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on. In a call, two people who
-  cannot connect hear each other through a friend in the same call who reaches both. That friend's PC hears both anyway.
+  cannot connect hear and see each other through a friend in the same call who reaches both. That friend's PC gets both anyway.
+  Pictures arrive at up to 720p this way and cost the friend up to 3 Mbps of upload each. They can turn that off.
   When a connection fails, it checks the firewall, the router and the network, and fixes what it can: it opens a path in the
   router (UPnP) while you are connected, and offers to allow itself in Windows Firewall.
 - **Streaming services:** while you share, Yapyard reads the titles of your open windows to find them. This stays on your PC.

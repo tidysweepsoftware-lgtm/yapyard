@@ -2,13 +2,15 @@
 // Viewers say what they look at, so nothing is sent that nobody sees.
 import { call, host } from './base.jsx';
 import { Frozen } from './frozen.js';
-import { onSettled, onStream, onWatch, pcOf, sendTo, swapTrack, watchTo } from './transport.js';
+import { onSettled, onShown, onStream, onWatch, passPictures, pcOf, sendTo, swapTrack, watchTo } from './transport.js';
 import * as voice from './voice.js';
 import { CAM, STEPS, camStep, step, steps } from './steps.js';
 
 const read = () => { try { return JSON.parse(localStorage.video ?? '{}'); } catch { return {}; } };
-export const set = { h: 1080, fps: 60, sound: true, cam: '', camH: 720, ...read() };
+export const set = { h: 1080, fps: 60, sound: true, cam: '', camH: 720, pass: true, ...read() };
 export const keep = (o) => { Object.assign(set, o); localStorage.video = JSON.stringify(set); tell(); };
+/** Whether this PC passes on pictures for friends who cannot reach each other. */
+export const helping = (on) => { keep({ pass: on }); if (room) { ask(); feed(); } };
 const subs = new Set(), tell = () => { for (const f of subs) f(); };
 export const onVideo = (f) => { subs.add(f); return () => subs.delete(f); };
 
@@ -25,11 +27,12 @@ const others = () => room?.people.filter((p) => !p.me) ?? [], mine = () => room?
 export const watched = () => others().filter((p) => p.s && now.picks.has(p.pub));
 /** Who watches the stream of this person. For the own stream: who asks for it. For others: what the sender says, and from a sender before 1.0.7 what the viewers say. */
 export const viewers = (pub) => { const o = room?.people.find((p) => p.pub === pub); if (!o) return []; return o.me ? audience() : room.people.filter((p) => p !== o && (p.me || !o.e ? p.w.includes(pub) : o.e.includes(p.pub))); };
-const audience = () => now.screen ? others().filter((p) => p.ids.some((id) => wish(id).s > 0)) : [];
+const audience = () => now.screen ? others().filter((p) => p.far ? p.w.includes(mine()?.pub) : p.ids.some((id) => wish(id).s > 0 && !wish(id).f)) : [];
 let heads = '';
 function count() { const l = audience().map((p) => p.pub).sort(), key = l.join(); if (room && key !== heads) { heads = key; call('seenBy', l).catch(() => { heads = '?'; }); tell(); } }
-export const screenOf = (p) => p.ids.map((id) => remote.get('screen' + room?.srv + id)).find((s) => s?.getVideoTracks().length) ?? null;
-export const camOf = (p) => p.me ? now.cam?.stream ?? null : p.ids.map((id) => remote.get('cam' + room?.srv + id)).find((s) => s?.getVideoTracks().length) ?? null;
+const got = (kind, p) => p.far ? [remote.get(`far ${kind}${room?.srv}${p.fid} ${routes.get(p.fid)?.by}`)] : p.ids.map((id) => remote.get(kind + room?.srv + id));
+export const screenOf = (p) => got('screen', p).find((s) => s?.getVideoTracks().length) ?? null;
+export const camOf = (p) => p.me ? now.cam?.stream ?? null : got('cam', p).find((s) => s?.getVideoTracks().length) ?? null;
 /** Watch a stream, alone or beside the others. */
 export const watch = (pub, add) => { if (!add) now.picks.clear(); now.picks.add(pub); picked(); };
 export const unwatch = (pub) => { now.picks.delete(pub); picked(); };
@@ -41,14 +44,57 @@ export const looking = (on, h = 0) => { seen = on; height = Math.round(h * devic
 
 /* ---- telling others what is looked at here ---- */
 function ask() {
-  if (!room) return; const w = new Set(watched());
+  if (!room) return; const w = new Set(watched()), far = new Map(), { take, no } = grants();
+  // 2: picture and sound, 1: sound only, because the chat is open
+  const want = (p) => ({ s: w.has(p) ? (seen && front ? 2 : 1) : 0, c: seen && front && p.c ? Math.max(1, height) : 0 });
+  for (const p of others()) if (p.far) { const m = want(p), by = route(p, m); if (by) far.set(by, { ...far.get(by), [p.fid]: m }); }
   for (const p of others()) for (const id of p.ids) {
-    // 2: picture and sound, 1: sound only, because the chat is open
-    const m = { s: w.has(p) ? (seen && front ? 2 : 1) : 0, c: seen && front && p.c ? Math.max(1, height) : 0, a: av1.show }, key = JSON.stringify(m);
+    const own = p.far ? { s: 0, c: 0 } : want(p), on = take.filter((x) => x.from === id), s = Math.max(0, ...on.map((x) => x.s ?? 0)), c = Math.max(0, ...on.map((x) => x.c ?? 0));
+    const m = { s: Math.max(own.s, s), c: Math.max(own.c, c), a: av1.show, ...(!own.s && s ? { f: 1 } : {}), ...(set.pass ? { p: 1 } : {}), ...(far.has(id) ? { far: far.get(id) } : {}), ...(no.has(id) ? { no: no.get(id) } : {}) }, key = JSON.stringify(m);
     if (told.get(id) !== key && pcOf(room.srv, id)) { told.set(id, key); watchTo(room.srv, id, m).catch(() => told.delete(id)); }
   }
 }
-onWatch((srv, peer, m) => { if (m === null) { asks.delete(srv + peer); told.delete(peer); } else asks.set(srv + peer, { s: m?.s === 2 ? 2 : m?.s === 1 ? 1 : 0, c: Number.isFinite(m?.c) ? Math.max(0, Math.min(4320, m.c)) : 0, a: m?.a === true }); if (room?.srv === srv) { feed(); count(); } });
+const much = (m) => ({ s: m?.s === 2 ? 2 : m?.s === 1 ? 1 : 0, c: Number.isFinite(m?.c) ? Math.max(0, Math.min(4320, m.c)) : 0 });
+onWatch((srv, peer, m) => {
+  if (m === null) { asks.delete(srv + peer); told.delete(peer); } else asks.set(srv + peer, { ...much(m), a: m?.a === true, f: m?.f === 1, p: m?.p === 1, far: m?.far && typeof m.far === 'object' ? Object.entries(m.far).slice(0, 20).map(([id, x]) => [id, much(x)]) : [] });
+  if (Array.isArray(m?.no)) for (const id of m.no.slice(0, 20)) { const r = routes.get(id); if (r?.by === peer) { r.no.set(peer, performance.now()); r.by = null; } }
+  if (room?.srv === srv) { ask(); feed(); count(); tell(); }
+});
+
+/* ---- pictures through a friend ----
+   Two people without a direct line see each other's screen and camera through somebody in the call who reaches both. That friend gets
+   the picture like any viewer and sends it on, smaller, because it costs their upload and graphics card. See core/bridge.js for voices. */
+const routes = new Map(), wraps = new Map(), AGAIN = 30_000, SLOW = 12_000, MOST = 3;
+/** Friends who can and want to pass on this person's pictures. */
+const ways = (p) => (p.ways ?? []).filter((id) => asks.get(room?.srv + id)?.p);
+export const reach = (p) => !p.far || ways(p).length > 0;
+/** Who passes it on to here. Somebody who is busy or does not manage it is left out for a while. */
+function route(p, m) {
+  if (!m.s && !m.c) { routes.delete(p.fid); return null; } const t = performance.now(), r = routes.get(p.fid) ?? { by: null, at: 0, no: new Map() }; routes.set(p.fid, r);
+  const has = (kind) => remote.get(`far ${kind}${room.srv}${p.fid} ${r.by}`)?.getVideoTracks().length; if (r.by && ((!m.s || has('screen')) && (!m.c || has('cam')))) r.at = t; else if (r.by && t - r.at > SLOW) { r.no.set(r.by, t); r.by = null; }
+  const l = ways(p).filter((id) => !(t - r.no.get(id) < AGAIN)); if (!l.includes(r.by)) { r.by = l[0] ?? null; r.at = t; } return r.by;
+}
+/** What this PC passes on, and what is too much for it. */
+function grants() {
+  const take = [], no = new Map(); if (!room) return { take, no }; const direct = new Map(others().filter((p) => !p.far).flatMap((p) => p.ids.map((id) => [id, p])));
+  for (const to of direct.keys()) for (const [from, x] of asks.get(room.srv + to)?.far ?? []) { const p = direct.get(from); if (!p || from === to) continue; for (const [k, kind, on] of [['s', 'screen', p.s], ['c', 'cam', p.c]]) if (x[k] && on) { if (set.pass && take.length < MOST) take.push({ to, from, kind, [k]: x[k] }); else if (!no.get(to)?.includes(from)) no.set(to, [...(no.get(to) ?? []), from]); } }
+  return { take, no };
+}
+function pass() {
+  const { take } = grants(), used = new Set(), list = [];
+  for (const x of take) {
+    const s = remote.get(x.kind + room.srv + x.from), v = s?.getVideoTracks()[0]; if (!v) continue; const k = x.kind + x.from, snd = s.getAudioTracks()[0], key = [v.id, snd?.id]; let w = wraps.get(k);
+    if (!w || w.key.join() !== key.join() || w.ctx !== voice.mixing()) { w?.stop(); const t = snd ? voice.tap(s) : null; w = { key, ctx: voice.mixing(), stream: new MediaStream([v, ...(t ? [t.track] : [])]), stop: () => t?.stop() }; wraps.set(k, w); }
+    used.add(k); list.push({ ...x, stream: w.stream });
+  }
+  if (room) passPictures(room.srv, list); for (const [k, w] of wraps) if (!used.has(k)) { w.stop(); wraps.delete(k); }
+  for (const x of list) for (const snd of pcOf(room.srv, x.to)?.getSenders() ?? []) if (snd.track && x.stream.getTracks().includes(snd.track)) adjust(snd, (e, p) => {
+    if (snd.track.kind === 'audio') { e.active = x.s > 0; e.maxBitrate = 128000; return; }
+    const q = x.kind === 'screen' ? STEPS.find((s) => s.h === 720 && s.fps === 30) : camStep(Math.min(x.c, 540)), src = snd.track.getSettings().height || (x.kind === 'screen' ? others().find((o) => o.ids.includes(x.from))?.s?.[0] : 0) || q.h;
+    e.active = x.kind === 'screen' ? x.s === 2 : true; e.maxBitrate = q.max; e.maxFramerate = q.fps; e.scaleResolutionDownBy = Math.max(1, src / q.h); p.degradationPreference = 'maintain-framerate'; const codec = pickCodec(p.codecs ?? [], asks.get(room.srv + x.to)?.a); if (codec) e.codec = codec;
+  });
+}
+onShown((srv, by, kind, of, s) => { if (kind) remote.set(`far ${kind}${srv}${of} ${by}`, s); else for (const k of [...remote.keys()]) if (k.startsWith('far ') && k.includes(srv) && k.endsWith(' ' + by)) remote.delete(k); voice.relink(); tell(); });
 onSettled(() => room && feed());
 // A window in the taskbar shows nothing, so nothing is sent to it.
 host.onFront((on) => { front = on; ask(); });
@@ -64,9 +110,12 @@ function feed() {
     for (const id of ids) if (own && wish(id)[want]) own.to.add(id);
     sendTo(kind, room.srv, own ? ids.filter((id) => own.to.has(id)) : [], own?.stream ?? null);
   }
-  for (const id of ids) tune(id);
+  for (const id of ids) tune(id); pass();
 }
 const line = (id) => { let l = lines.get(id); if (!l) lines.set(id, l = { at: 0, since: performance.now(), bad: 0, good: 0, pause: 6, up: 0, last: {} }); return l; };
+const adjust = (snd, f) => { const p = snd.getParameters(), e = p.encodings?.[0]; if (!e || !p.codecs?.length) return; const was = JSON.stringify([e, p.degradationPreference]); e.priority = e.networkPriority = 'low'; f(e, p); if (JSON.stringify([e, p.degradationPreference]) !== was) snd.setParameters(p).catch((x) => { if (x.name !== 'InvalidStateError') console.warn('quality', x.message); }); };
+/** The step that is sent now. A friend who only passes the picture on needs no more than they send. */
+const at = (id, list) => Math.max(line(id).at, wish(id).f ? list.findIndex((s) => s.h <= 720 && s.fps <= 30) : 0);
 let banned = false; // AV1 turned out to be too much for this PC
 function tune(id) {
   const pc = pcOf(room.srv, id); if (!pc) return; const w = wish(id);
@@ -76,7 +125,7 @@ function tune(id) {
     const was = JSON.stringify([e, p.degradationPreference]);
     e.priority = e.networkPriority = 'low';
     if (t.kind === 'audio') { e.active = w.s > 0; e.maxBitrate = 160000; } else {
-      const src = t.getSettings().height || (scr ? now.screen.h : set.camH), q = scr ? steps(now.screen.h, now.screen.fps)[line(id).at] : camStep(w.c);
+      const src = t.getSettings().height || (scr ? now.screen.h : set.camH), q = scr ? ((l) => l[at(id, l)])(steps(now.screen.h, now.screen.fps)) : camStep(w.c);
       e.active = scr ? w.s === 2 : w.c > 0; e.maxBitrate = q.max; e.maxFramerate = q.fps; e.scaleResolutionDownBy = Math.max(1, src / q.h); p.degradationPreference = 'maintain-framerate';
       const codec = pickCodec(p.codecs ?? [], w.a); if (codec) e.codec = codec;
     }
@@ -102,7 +151,7 @@ async function watchLines() {
     const pc = pcOf(room.srv, id), l = line(id); if (!pc || wish(id).s !== 2) { l.last = {}; l.since = performance.now(); continue; }
     const st = [...(await pc.getStats()).values()], own = new Set(now.screen?.stream.getVideoTracks().map((t) => t.id)), src = st.find((x) => x.type === 'media-source' && own.has(x.trackIdentifier)), out = src && st.find((x) => x.type === 'outbound-rtp' && x.mediaSourceId === src.id), pair = st.find((x) => x.type === 'candidate-pair' && x.nominated && x.availableOutgoingBitrate);
     if (!out || !now.screen) continue;
-    const list = steps(now.screen.h, now.screen.fps), q = list[l.at], frames = out.framesEncoded - (l.last.n ?? out.framesEncoded), ms = frames > 0 ? (out.totalEncodeTime - l.last.t) * 1000 / frames : 0; l.last = { n: out.framesEncoded, t: out.totalEncodeTime };
+    const list = steps(now.screen.h, now.screen.fps), q = list[at(id, list)], frames = out.framesEncoded - (l.last.n ?? out.framesEncoded), ms = frames > 0 ? (out.totalEncodeTime - l.last.t) * 1000 / frames : 0; l.last = { n: out.framesEncoded, t: out.totalEncodeTime };
     l.room = pair?.availableOutgoingBitrate ?? 0; l.why = out.qualityLimitationReason; l.codec = st.find((x) => x.id === out.codecId)?.mimeType; l.ms = ms;
     // When a picture grows while it runs, Chromium goes from the graphics card to the processor and stays there. A short off and on brings the card back.
     l.soft = out.powerEfficientEncoder === false && (l.codec !== 'video/AV1' || av1.make) ? (l.soft ?? 0) + 1 : 0; if (out.powerEfficientEncoder) l.tries = 0;
@@ -194,12 +243,13 @@ const tick = () => { const on = !!room; if (on && !timer) timer = setInterval(wa
 /** Follows the call. */
 voice.hooks.sync = (v) => {
   const was = room; room = v; const same = was && v && was.srv === v.srv && was.ch === v.ch;
-  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (k === 'screen') open(); if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.picks.clear(); posted = heads = ''; now.slow = []; now.problem = ''; }
+  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (k === 'screen') open(); if (was) sendTo(k, was.srv, [], null); end(x.stream); } if (was) passPictures(was.srv, []); for (const w of wraps.values()) w.stop(); wraps.clear(); routes.clear(); told.clear(); lines.clear(); for (const [k, x] of asks) asks.set(k, { s: 0, c: 0, a: x.a, p: x.p, far: [] }); now.picks.clear(); posted = heads = ''; now.slow = []; now.problem = ''; }
   // A stream that ended is not watched any more. The next one of the same person waits for a click again.
-  if (room) { for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); count(); }
+  // Somebody who comes back hears again what is wanted here.
+  if (room) { const here = new Set(others().flatMap((p) => p.ids)); for (const id of told.keys()) if (!here.has(id)) told.delete(id); for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); count(); }
   tick(); tell();
 };
 /** The sound of every watched stream joins the mix of voices. */
-voice.hooks.more = () => room ? watched().flatMap((w) => { const s = w.ids.map((id) => remote.get('screen' + room.srv + id)).find((x) => x?.getAudioTracks().length); return s ? [{ key: 'screen' + w.pub, stream: s, vol: voice.set.vol['s:' + w.pub] ?? 1 }] : []; }) : [];
+voice.hooks.more = () => room ? watched().flatMap((w) => { const s = got('screen', w).find((x) => x?.getAudioTracks().length); return s ? [{ key: 'screen' + w.pub, stream: s, vol: voice.set.vol['s:' + w.pub] ?? 1 }] : []; }) : [];
 /** For the tests. */
-window.video = { swapTrack, now, set, remote, lines, share, change, camera, quality, hush, watch, unwatch, viewers, stop, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };
+window.video = { swapTrack, now, set, remote, lines, share, change, camera, quality, hush, watch, unwatch, viewers, stop, helping, routes, wraps, grants, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };
