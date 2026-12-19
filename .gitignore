@@ -4,3 +4,5 @@ dist-ui/
 dist-probe/
 build/probe.nsh
 *.log
+# our own key for the online GIF search
+build/klipy.key

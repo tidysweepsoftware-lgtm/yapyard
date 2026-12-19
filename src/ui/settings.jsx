@@ -68,7 +68,7 @@ function Privacy({ files }) {
     <Row t="Your messages" d="They go straight from PC to PC, encrypted on the way. Everyone in a server keeps a copy of what they may read. No company stores them." />
     <Row t="Your IP address" d="Hidden. Yapyard never shows it, and nobody can look it up in the app. Your PCs still connect directly, so a person with special network tools could find it. Only join servers of people you trust." />
     <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other, together with address servers of Cloudflare and Google. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
-    <Row t="Online GIFs" d="When on, KLIPY gets your IP address and the words you search for."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
+    <Row t="Online GIFs" d="On by default. When on, KLIPY gets your IP address when GIFs load, and the words you search for. You can turn it off."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
     <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
 }
 function About({ v }) {
