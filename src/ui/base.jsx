@@ -8,6 +8,7 @@ export const NAMES = ['Orange', 'Blue', 'Green', 'Pink', 'Yellow', 'Purple', 'Re
 export const SRV = ['#b4552d', '#3f6f8f', '#6a4a9c', '#3f7d58', '#9c3f5d', '#7a6a2c'];
 export const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export const ICONS = {
+  back: 'M11 5.500 4.500 12l6.500 6.500M5 12h15',
   board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.500 19.500V14l4-1v5',
   screen: 'M3 5h18v11.5H3zM9 20h6M12 16.5V20M12 13.500V8.500M9.500 10.500 12 8l2.500 2.500', cam: 'M3.500 7h11v10h-11zM14.500 11l6-3v8l-6-3', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   mic: 'M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1-5.6 0v-5A2.8 2.8 0 0 1 12 3.5zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3', micoff: 'M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1-5.6 0v-5A2.8 2.8 0 0 1 12 3.5zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M4 3l16 18', head: 'M4 15v-2.5a8 8 0 0 1 16 0V15M4 14.5h3.5V20H4zM20 14.5h-3.5V20H20z', wave: 'M3 12h2M7.500 8v8M12 4.500v15M16.500 8.500v7M19.500 12h2', hang: 'M3 14.500c5-5 13-5 18 0l-2.500 3-4-1.500v-2.500c-1.700-.5-3.300-.5-5 0V16l-4 1.500z', headoff: 'M4 15v-2.5a8 8 0 0 1 16 0V15M4 14.5h3.5V20H4zM20 14.5h-3.5V20H20zM4 3l16 18',
@@ -19,6 +20,10 @@ export const ICONS = {
   invite: 'M9 5a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 9 5zM3 19.500c0-3.400 2.500-5.500 6-5.500s6 2.100 6 5.500M18.500 8v6M15.500 11h6',
 };
 export const Icon = ({ n, s = 20 }) => <svg class="ic" width={s} height={s} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[n]} /></svg>;
+/** The head of a full page. Back: the page before this one, inside the menu. X: close the whole menu. */
+export const Head = ({ title, back, close, what }) => <div class="dh"><IB icon="back" label="Back" disabled={!back} onClick={back} /><h1>{title}</h1><IB icon="x" label={`Close ${what}`} onClick={close} /></div>;
+/** The page that is open and the ones before it. */
+export function useTrail(first) { const [l, set] = useState([first]); return [l.at(-1), (p) => set((x) => x.at(-1) === p ? x : [...x.slice(-30), p]), l.length > 1 ? () => set((x) => x.slice(0, -1)) : null]; }
 export const IB = ({ icon, label, size, ...p }) => <button type="button" {...p} class={`ib ${p.class ?? ''}`} title={label} aria-label={label}><Icon n={icon} s={size} /></button>;
 /* ---- pictures of people and servers: the window knows their hash, and asks for each one once ---- */
 const faces = new Map(), pics = new Map();

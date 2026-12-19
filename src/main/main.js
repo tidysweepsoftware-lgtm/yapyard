@@ -181,7 +181,7 @@ const CALLS = {
   badge: (n, pic) => { if (process.platform === 'win32') win.setOverlayIcon(n && typeof pic === 'string' && pic.startsWith('data:image/png') ? nativeImage.createFromDataURL(pic) : null, n ? `${n} unread` : ''); tray?.setToolTip(`Yapyard${profile ? ` (${profile})` : ''}${n ? `, ${n} unread` : ''}`); },
   showLicenses: () => { const f = path.join(app.getPath('temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
   showData: () => { shell.openPath(app.getPath('userData')); },
-  ...(testing ? { testNotes: () => said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
+  ...(testing ? { testNotes: () => said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
   videoState: (s, c) => node.voice.video(s, c),
   sources: async () => {
     const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen'));

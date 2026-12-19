@@ -1,6 +1,6 @@
 // All settings pages. Voice, video, files and the soundboard keep theirs next to their own code.
-import { useEffect, useState } from 'preact/hooks';
-import { Avatar, Dialog, Field, Form, IB, Pick, Seg, call } from './base.jsx';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Avatar, Dialog, Field, Form, Head, Pick, Seg, call, useTrail } from './base.jsx';
 import { PicEdit } from './pic.jsx';
 import { FileSettings, StorageSettings } from './files.jsx';
 import { VoiceSettings } from './call.jsx';
@@ -15,10 +15,11 @@ const Tog = ({ t, d, on, set, off }) => <label class="row tog"><div><strong>{t}<
 const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
 
 export function Settings({ v, close, at }) {
-  const [page, setPage] = useState(at ?? 'Profile');
+  const [page, setPage, back] = useTrail(at ?? 'Profile'), top = useRef();
+  useEffect(() => { top.current.scrollTop = 0; }, [page]);
   useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
-    <div class="pg"><div class="dh"><h1>{PAGES.find((p) => p[0] === page)?.[1] ?? page}</h1><IB icon="x" label="Close settings" onClick={close} /></div>
+    <div class="pg" ref={top}><Head title={PAGES.find((p) => p[0] === page)?.[1] ?? page} back={back} close={close} what="settings" />
       {{ Profile: () => <Profile v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
 }
 

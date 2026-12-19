@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import EMOJI from '../../dist-ui/emoji.json';
 import { Volume } from './call.jsx';
-import { Avatar, Dialog, Field, Form, IB, Icon, Seg, Text, call, dayName, time, tint } from './base.jsx';
+import { Avatar, Dialog, Field, Form, Head, IB, Icon, Seg, Text, call, dayName, time, tint, useTrail } from './base.jsx';
 
 /* ---- a small window next to the button that opened it ---- */
 export function Pop({ at, close, cls = '', label, children }) {
@@ -93,14 +93,14 @@ const PERMS = [['Messages', [['send', 'Send messages', ''], ['files', 'Send file
 const SWATCH = ['', '#f0a868', '#e57373', '#e88fc0', '#b79cf0', '#7fb8f2', '#5fc9c9', '#8fd19e', '#d8c766'];
 const SWNAME = ['No color', 'Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow'];
 export function Roles({ srv, close }) {
-  const [id, setId] = useState(srv.roles.find((r) => r.below)?.id ?? 'all'), r = srv.roles.find((x) => x.id === id) ?? srv.roles.at(-1), [err, setErr] = useState(''), [f, setF] = useState(r), [sure, setSure] = useState(false);
+  const [id, setId, back] = useTrail(srv.roles.find((r) => r.below)?.id ?? 'all'), r = srv.roles.find((x) => x.id === id) ?? srv.roles.at(-1), [err, setErr] = useState(''), [f, setF] = useState(r), [sure, setSure] = useState(false);
   const was = JSON.stringify([r.id, r.name, r.color, r.perms]);
   useEffect(() => { setF(r); setErr(''); setSure(false); }, [was]);
   useEffect(() => { const k = (e) => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const act = async (fn) => { setErr(''); try { return await fn(); } catch (e) { setErr(e.message); } }, edit = r.below && srv.can.roles, dirty = JSON.stringify([f.id, f.name, f.color, [...f.perms].sort()]) !== JSON.stringify([r.id, r.name, r.color, [...r.perms].sort()]), all = r.id === 'all';
   const own = srv.roles.filter((x) => x.id !== 'all'), at = own.indexOf(r);
   return <section class="full" aria-label="Roles"><nav><h2>Roles</h2>{srv.roles.map((x) => <button key={x.id} class={x.id === r.id ? 'on' : ''} onClick={() => setId(x.id)}><Dot c={x.color} /><span>{x.name}</span><small>{x.n}</small></button>)}<button class="newr" onClick={() => act(async () => setId(await call('saveRole', srv.id, { name: 'New role', perms: [] })))}><Icon n="add" s={16} />New role</button></nav>
-    <div class="pg"><div class="dh"><h1>{r.name}</h1><IB icon="x" label="Close roles" onClick={close} /></div>
+    <div class="pg"><Head title={r.name} back={back} close={close} what="roles" />
       {all ? <p class="note">What every member may do. Other roles add to this.</p> : !edit && <p class="note">This role is not below your own, so you cannot change it.</p>}
       {!all && <><div class="narrow"><Field label="Role name" value={f.name} maxlength={40} disabled={!edit} onInput={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div class="row"><strong>Name color</strong><div class="sw" role="radiogroup" aria-label="Name color">{(SWATCH.includes(f.color) ? SWATCH : [...SWATCH, f.color]).map((c, i) => <button type="button" role="radio" disabled={!edit} aria-checked={c === f.color} class={c === f.color ? 'on' : ''} title={SWNAME[i] ?? 'Imported color'} aria-label={SWNAME[i] ?? 'Imported color'} style={{ background: c || 'transparent' }} onClick={() => setF({ ...f, color: c })} />)}</div></div></>}
