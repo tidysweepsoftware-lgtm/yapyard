@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Dialog, Form, Field, IB, Icon, Seg, call, host } from './base.jsx';
 import { Pop } from './panels.jsx';
-import { links } from '../core/format.js';
+import { links, player } from '../core/format.js';
 
 export const size = (n) => n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`;
 const url = (...a) => 'yapfile://f/' + a.map(encodeURIComponent).join('/');
@@ -40,10 +40,21 @@ export function useLinks(text, on) {
   return { l: cards(), drop: (c) => { map.get(c.u).no = true; draw((n) => n + 1); }, ready: async () => { if (!on || !links(text).length) return []; start(); await Promise.race([Promise.all([...map.values()].map((x) => x.wait)), new Promise((r) => setTimeout(r, 4000))]); return cards(); }, sent: (l) => { for (const c of l) map.delete(c.u); } };
 }
 export const LinkTray = ({ t }) => t.l.length > 0 && <div class="tray lt" aria-label="Link previews">{t.l.map((c) => <div key={c.u}>{c.key ? <img src={url('s', c.key)} alt="" /> : <Icon n="file" s={22} />}<span><b title={c.c}>{c.c}</b><small>{c.o || new URL(c.u).hostname}</small></span><IB icon="x" size={16} label="Send without preview" onClick={() => t.drop(c)} /></div>)}</div>;
-function Card({ srv, m, f, act }) {
-  const [bad, setBad] = useState(false), host = new URL(f.u).hostname.replace(/^www\./, ''), video = /^((m|music)\.)?youtube\.com$|^youtu\.be$/.test(host);
-  return <a class="lcard" href={f.u} title={f.u} onClick={(e) => { e.preventDefault(); call('open', f.u); }}><small>{f.o && !f.o.toLowerCase().startsWith(host) ? `${f.o} · ${host}` : host}</small><strong>{f.c}</strong>
-    {f.id && !bad && (f.st === 'here' ? <span class="lpic" style={fit(f, 400, 260)}><img src={url('m', srv.id, m.id, f.i)} alt="" onError={() => setBad(true)} />{video && <i aria-hidden="true" />}</span> : f.st === 'none' ? <button type="button" class="btn" onClick={(e) => { e.preventDefault(); e.stopPropagation(); act('getFile', m.id, f.i, false); }}>Show picture</button> : <span class="lpic" style={fit(f, 400, 260)} />)}</a>;
+/** A video link. The play button plays it here, in YouTube's own player; the title opens the browser. YouTube is asked only after the click. One video at a time. */
+let quit = null;
+function VideoCard({ srv, m, f, act, src, site }) {
+  const [on, setOn] = useState(false), [bad, setBad] = useState(false), off = useRef(() => setOn(false)).current, pic = f.id && !bad && f.st === 'here';
+  useEffect(() => () => { if (quit === off) quit = null; }, []);
+  const play = () => { if (quit !== off) quit?.(); quit = off; setOn(true); };
+  return <div class="lcard vid"><small>{site}{on && <IB icon="x" size={16} label="Close video" onClick={off} />}</small><a href={f.u} title={f.u} onClick={(e) => { e.preventDefault(); off(); call('open', f.u); }}><strong>{f.c}</strong></a>
+    {on ? <iframe class="lpic" src={src} title={f.c} allow="autoplay; fullscreen; encrypted-media" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups" /> : pic ? <button type="button" class="lpic" aria-label={'Play ' + f.c} title="Play here" style={fit(f, 400, 260)} onClick={play}><img src={url('m', srv.id, m.id, f.i)} alt="" onError={() => setBad(true)} /><i aria-hidden="true" /></button>
+      : <div class="vbt"><button type="button" class="btn pri" onClick={play}>Play video</button>{f.id && !bad && f.st === 'none' && <button type="button" class="btn" onClick={() => act('getFile', m.id, f.i, false)}>Show picture</button>}</div>}</div>;
+}
+function Card(p) {
+  const { srv, m, f, act } = p, [bad, setBad] = useState(false), host = new URL(f.u).hostname.replace(/^www\./, ''), src = player(f.u), site = f.o && !f.o.toLowerCase().startsWith(host) ? `${f.o} · ${host}` : host;
+  if (src) return <VideoCard {...p} src={src} site={site} />;
+  return <a class="lcard" href={f.u} title={f.u} onClick={(e) => { e.preventDefault(); call('open', f.u); }}><small>{site}</small><strong>{f.c}</strong>
+    {f.id && !bad && (f.st === 'here' ? <span class="lpic" style={fit(f, 400, 260)}><img src={url('m', srv.id, m.id, f.i)} alt="" onError={() => setBad(true)} /></span> : f.st === 'none' ? <button type="button" class="btn" onClick={(e) => { e.preventDefault(); e.stopPropagation(); act('getFile', m.id, f.i, false); }}>Show picture</button> : <span class="lpic" style={fit(f, 400, 260)} />)}</a>;
 }
 
 /* ---- files inside a message ---- */
@@ -132,7 +143,7 @@ export function FileSettings() {
   return <><div class="row"><div><strong>Save files to</strong><p class="path">{s.dir}</p></div><button class="btn" onClick={async () => setS(await call('chooseFolder'))}>Change</button></div>
     <div class="row"><div><strong>Get files by themselves up to</strong><p>They then stay available when the sender is offline. {s.auto >= ALL ? 'Every file comes by itself, as long as your disk keeps 10 GB free.' : s.auto ? 'Larger ones wait until you download them.' : 'Now every file waits until you download it.'}</p></div><Seg label="Get files by themselves up to" value={s.auto} options={[[0, 'Never'], [25 * MB, '25 MB'], [100 * MB, '100 MB'], [500 * MB, '500 MB'], [ALL, 'No limit']]} set={(auto) => put({ auto })} /></div>
     <label class="row tog"><div><strong>Online GIFs</strong><p>Search GIFs on KLIPY and show the ones friends send from there. KLIPY gets your IP address and the words you search for.</p></div><input type="checkbox" role="switch" checked={s.online} onChange={(e) => put({ online: e.target.checked })} /></label>
-    <label class="row tog"><div><strong>Link previews</strong><p>When you write a link, your PC reads the page and sends its title and picture along. The website gets your IP address. Friends who read your message do not contact it.</p></div><input type="checkbox" role="switch" checked={s.links} onChange={(e) => put({ links: e.target.checked })} /></label>
+    <label class="row tog"><div><strong>Link previews</strong><p>When you write a link, your PC reads the page and sends its title and picture along. The website gets your IP address. Friends who read your message do not contact it. Playing a video in the chat connects you to YouTube.</p></div><input type="checkbox" role="switch" checked={s.links} onChange={(e) => put({ links: e.target.checked })} /></label>
     {s.online && !s.ours && <div class="row"><div><strong>KLIPY key</strong><p>{s.key ? 'A key is saved on this PC.' : <>Searching needs a key from a <a href="https://klipy.com/developers" onClick={(e) => { e.preventDefault(); call('open', 'https://klipy.com/developers'); }}>KLIPY developer account</a>. GIFs from friends show without it.</>}</p></div>{s.key ? <button class="btn" onClick={() => put({ key: '' })}>Remove</button> : <button class="btn" onClick={() => setAsk(true)}>Enter key</button>}</div>}
     {ask && <Dialog title="Enter your KLIPY key" onClose={() => setAsk(false)}><Form button="Save key" go={async () => { await put({ key }); setKey(''); setAsk(false); }}><Field label="Key" type="password" value={key} autofocus onInput={(e) => setKey(e.target.value)} /></Form></Dialog>}</>;
 }

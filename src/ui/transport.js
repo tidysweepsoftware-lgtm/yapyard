@@ -117,6 +117,8 @@ export function sendTo(kind, srv, peers, stream) {
   const room = rooms.get(srv)?.room; if (!room || !stream) return; const there = room.getPeers();
   for (const peer of peers) if (there[peer] && !l.has(srv + peer)) { const s = { srv, peer, stream }; l.set(srv + peer, s); room.addStream(stream, { target: peer, metadata: { t: kind } }).catch((e) => { console.warn(kind, e.message); if (l.get(srv + peer) === s) l.delete(srv + peer); }); }
 }
+/** Another picture inside a running stream. Nothing is agreed on again, so viewers only see the new picture. */
+export const swapTrack = (kind, was, next) => Promise.all([...shows[kind].values()].map((s) => rooms.get(s.srv)?.room.replaceTrack(was, next, { target: s.peer })));
 export const pcOf = (srv, peer) => rooms.get(srv)?.room.getPeers()[peer]?.connection ?? null;
 
 /** How many of the public helpers answer right now. */

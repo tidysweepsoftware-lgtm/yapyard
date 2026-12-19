@@ -1,7 +1,8 @@
 // Screen sharing and cameras. Every viewer gets their own stream, straight from the person who shares.
 // Viewers say what they look at, so nothing is sent that nobody sees.
 import { call, host } from './base.jsx';
-import { onSettled, onStream, onWatch, pcOf, sendTo, watchTo } from './transport.js';
+import { Frozen } from './frozen.js';
+import { onSettled, onStream, onWatch, pcOf, sendTo, swapTrack, watchTo } from './transport.js';
 import * as voice from './voice.js';
 import { CAM, STEPS, camStep, step, steps } from './steps.js';
 
@@ -22,8 +23,11 @@ const ready = Promise.all([able('encodingInfo', 'video/AV1'), able('decodingInfo
 const others = () => room?.people.filter((p) => !p.me) ?? [], mine = () => room?.people.find((p) => p.me);
 /** The people whose streams are on show. */
 export const watched = () => others().filter((p) => p.s && now.picks.has(p.pub));
-/** Who watches the stream of this person. */
-export const viewers = (pub) => room?.people.filter((p) => p.pub !== pub && p.w.includes(pub)) ?? [];
+/** Who watches the stream of this person. For the own stream: who asks for it. For others: what the sender says, and from a sender before 1.0.7 what the viewers say. */
+export const viewers = (pub) => { const o = room?.people.find((p) => p.pub === pub); if (!o) return []; return o.me ? audience() : room.people.filter((p) => p !== o && (p.me || !o.e ? p.w.includes(pub) : o.e.includes(p.pub))); };
+const audience = () => now.screen ? others().filter((p) => p.ids.some((id) => wish(id).s > 0)) : [];
+let heads = '';
+function count() { const l = audience().map((p) => p.pub).sort(), key = l.join(); if (room && key !== heads) { heads = key; call('seenBy', l).catch(() => { heads = '?'; }); tell(); } }
 export const screenOf = (p) => p.ids.map((id) => remote.get('screen' + room?.srv + id)).find((s) => s?.getVideoTracks().length) ?? null;
 export const camOf = (p) => p.me ? now.cam?.stream ?? null : p.ids.map((id) => remote.get('cam' + room?.srv + id)).find((s) => s?.getVideoTracks().length) ?? null;
 /** Watch a stream, alone or beside the others. */
@@ -44,7 +48,7 @@ function ask() {
     if (told.get(id) !== key && pcOf(room.srv, id)) { told.set(id, key); watchTo(room.srv, id, m).catch(() => told.delete(id)); }
   }
 }
-onWatch((srv, peer, m) => { if (m === null) { asks.delete(srv + peer); told.delete(peer); } else asks.set(srv + peer, { s: m?.s === 2 ? 2 : m?.s === 1 ? 1 : 0, c: Number.isFinite(m?.c) ? Math.max(0, Math.min(4320, m.c)) : 0, a: m?.a === true }); if (room?.srv === srv) feed(); });
+onWatch((srv, peer, m) => { if (m === null) { asks.delete(srv + peer); told.delete(peer); } else asks.set(srv + peer, { s: m?.s === 2 ? 2 : m?.s === 1 ? 1 : 0, c: Number.isFinite(m?.c) ? Math.max(0, Math.min(4320, m.c)) : 0, a: m?.a === true }); if (room?.srv === srv) { feed(); count(); } });
 onSettled(() => room && feed());
 // A window in the taskbar shows nothing, so nothing is sent to it.
 host.onFront((on) => { front = on; ask(); });
@@ -93,7 +97,7 @@ async function again(pc, track, id) {
 
 /* ---- the watchful part: lower when a friend's line or this PC cannot keep up, higher again when it can ---- */
 async function watchLines() {
-  if (!room) return; ask(); feed(); const slow = [];
+  if (!room) return; ask(); feed(); count(); const slow = [];
   if (now.screen) for (const p of others()) for (const id of p.ids) {
     const pc = pcOf(room.srv, id), l = line(id); if (!pc || wish(id).s !== 2) { l.last = {}; l.since = performance.now(); continue; }
     const st = [...(await pc.getStats()).values()], own = new Set(now.screen?.stream.getVideoTracks().map((t) => t.id)), src = st.find((x) => x.type === 'media-source' && own.has(x.trackIdentifier)), out = src && st.find((x) => x.type === 'outbound-rtp' && x.mediaSourceId === src.id), pair = st.find((x) => x.type === 'candidate-pair' && x.nominated && x.availableOutgoingBitrate);
@@ -120,14 +124,38 @@ async function watchLines() {
 const tellRoom = () => call('videoState', now.screen ? [now.screen.h, now.screen.fps] : null, !!now.cam);
 export const sources = () => call('sources');
 const size = (h, fps) => ({ width: { max: Math.round(h * 32 / 9) }, height: { max: h }, frameRate: { ideal: fps, max: fps } });
+async function grab(source, h, fps, sound, quiet) {
+  await call('pickSource', source.id, sound);
+  try { return await navigator.mediaDevices.getDisplayMedia({ video: size(h, fps), audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false }); } catch (e) { console.warn('screen', e.name, e.message); if (!quiet) say(/audio/i.test(e.message) ? 'The computer sound could not be captured. Try again without it.' : 'This screen or window could not be shared. Try another one.'); return null; }
+}
 export async function share(source, { h, fps, sound }) {
-  say(''); await ready; await call('pickSource', source.id, sound); const r0 = room; if (!r0) return;
-  let stream; try { stream = await navigator.mediaDevices.getDisplayMedia({ video: size(h, fps), audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false }); } catch (e) { console.warn('screen', e.name, e.message); return say(/audio/i.test(e.message) ? 'The computer sound could not be captured. Try again without it.' : 'This screen or window could not be shared. Try another one.'); }
+  say(''); await ready; const r0 = room; if (!r0) return; const stream = await grab(source, h, fps, sound); if (!stream) return;
   if (room?.srv !== r0.srv || room.ch !== r0.ch) return end(stream);
   stop('screen', true); const v = stream.getVideoTracks()[0]; v.contentHint = 'motion'; if (stream.getAudioTracks()[0]) stream.getAudioTracks()[0].contentHint = 'music';
-  banned = false; lines.clear(); now.screen = { stream, h, fps, sound: !!stream.getAudioTracks().length, name: source.name, to: new Set() }; v.onended = () => now.screen?.stream === stream && stop('screen');
+  banned = false; lines.clear(); now.screen = { stream, h, fps, sound: !!stream.getAudioTracks().length, source, name: source.name, to: new Set() }; v.onended = () => now.screen?.stream === stream && stop('screen');
   try { await tellRoom(); } catch (e) { stop('screen', true); return say(e.message); }
-  if (now.screen?.stream === stream) now.screen.told = true; tick(); feed(); tell();
+  if (now.screen?.stream === stream) now.screen.told = true; tick(); feed(); tell(); guard();
+}
+/** Looks after the own stream as long as it runs, see frozen.js. */
+const pause = (ms) => new Promise((r) => setTimeout(r, ms)), small = new OffscreenCanvas(320, 180).getContext('2d', { willReadFrequently: true });
+async function frame(track) {
+  if (track?.readyState !== 'live') return null; const r = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 }).readable.getReader();
+  try { const x = await Promise.race([r.read(), pause(700)]); if (!x?.value) return null; small.drawImage(x.value, 0, 0, 320, 180); x.value.close(); return small.getImageData(0, 0, 320, 180).data; } finally { r.cancel().catch(() => {}); }
+}
+async function guard() {
+  const s = now.screen; if (!s || s.guarded) return; s.guarded = true;
+  const f = new Frozen({ frame: () => frame(now.screen === s ? s.stream.getVideoTracks()[0] : null), source: () => call('glance', s.source.id), repair: async () => { if (now.screen !== s) return; console.warn('the capture stood still and starts again'); s.repaired = (s.repaired ?? 0) + 1; await change(null, false, true); } });
+  for (let ms = 2000; now.screen === s;) { await pause(ms); if (now.screen === s) ms = await f.step().catch((e) => { console.warn('guard', e.message); return 5000; }); }
+}
+/** Another screen or window while sharing. The stream and its sound go on, so everyone who watches keeps watching. Sound that was not there from the start needs a new stream, which is a short gap. */
+export async function change(source, sound = false, quiet = false) {
+  const s = now.screen; if (!s) return; source ??= s.source; const o = { h: s.h, fps: s.fps, sound: sound || s.sound };
+  if (sound && !s.sound) return share(source, o);
+  if (!quiet) say(''); const fresh = await grab(source, s.h, s.fps, false, quiet); if (!fresh) return; if (now.screen !== s) return end(fresh);
+  const was = s.stream.getVideoTracks()[0], v = fresh.getVideoTracks()[0]; v.contentHint = 'motion'; was.onended = null; v.onended = () => now.screen === s && stop('screen');
+  s.stream.addTrack(v); s.stream.removeTrack(was); Object.assign(s, { source, name: source.name }); banned = false; lines.clear();
+  try { await swapTrack('screen', was, v); } catch (e) { console.warn('switch', e.message); was.stop(); return now.screen === s ? share(source, o) : undefined; }
+  was.stop(); if (now.screen !== s) return; feed(); tell();
 }
 /** The computer sound of the own stream, for everyone who watches. */
 export function hush(off) { const s = now.screen; if (!s) return; s.quiet = off; for (const t of s.stream.getAudioTracks()) t.enabled = !off; tell(); }
@@ -158,12 +186,12 @@ const tick = () => { const on = !!room; if (on && !timer) timer = setInterval(wa
 /** Follows the call. */
 voice.hooks.sync = (v) => {
   const was = room; room = v; const same = was && v && was.srv === v.srv && was.ch === v.ch;
-  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.picks.clear(); posted = ''; now.slow = []; now.problem = ''; }
+  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.picks.clear(); posted = heads = ''; now.slow = []; now.problem = ''; }
   // A stream that ended is not watched any more. The next one of the same person waits for a click again.
-  if (room) { for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); }
+  if (room) { for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); count(); }
   tick(); tell();
 };
 /** The sound of every watched stream joins the mix of voices. */
 voice.hooks.more = () => room ? watched().flatMap((w) => { const s = w.ids.map((id) => remote.get('screen' + room.srv + id)).find((x) => x?.getAudioTracks().length); return s ? [{ key: 'screen' + w.pub, stream: s, vol: voice.set.vol['s:' + w.pub] ?? 1 }] : []; }) : [];
 /** For the tests. */
-window.video = { now, set, remote, lines, share, camera, quality, hush, watch, unwatch, viewers, stop, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };
+window.video = { swapTrack, now, set, remote, lines, share, change, camera, quality, hush, watch, unwatch, viewers, stop, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };

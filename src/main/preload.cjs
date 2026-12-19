@@ -9,5 +9,5 @@ contextBridge.exposeInMainWorld('host', {
   ready: () => ipcRenderer.invoke('ready'),
   sign: (bytes) => ipcRenderer.invoke('sign', bytes),
   net: (m) => ipcRenderer.send('net', m),
-  onNet: on('net'), onChanged: on('changed'), onLink: on('link'), onKey: on('key'), onAudio: on('audio'), onHangup: on('hangup'), onFront: on('front'), onGoto: on('goto'),
+  onNet: on('net'), onChanged: on('changed'), onLink: on('link'), onKey: on('key'), onAudio: on('audio'), onHangup: on('hangup'), onFront: on('front'), onGoto: on('goto'), onChime: on('chime'),
 });

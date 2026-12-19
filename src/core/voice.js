@@ -14,7 +14,7 @@ export class Voice {
   may(s, pub, ch) { const c = s.st.channels.get(ch); return !!c && !c.gone && c.kind === 'voice' && s.st.canSee(pub, ch) && s.st.can(pub, 'join') && s.st.allowed(pub, c.talk); }
   /** Everyone in a channel, first come first. The same on every PC, so all agree on who was too late for a full room. */
   all(s, ch) {
-    const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, w: v.w, at: v.at, ids: o?.ids ?? (id ? [id] : []) }); };
+    const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, w: v.w, e: v.e, at: v.at, ids: o?.ids ?? (id ? [id] : []) }); };
     if (this.me?.srv === s.info.id && this.me.ch === ch) add(this.node.pub, this.me);
     for (const [id, p] of s.peers) if (p.ok && p.voice?.ch === ch && p.pub !== this.node.pub && this.may(s, p.pub, ch)) add(p.pub, p.voice, id);
     return [...best.values()].sort((a, b) => a.at - b.at || (a.pub < b.pub ? -1 : 1));
@@ -28,7 +28,7 @@ export class Voice {
     if (this.people(s, ch).length >= ROOM) throw oops(`This voice channel is full. It has room for ${ROOM} people.`);
     this.leave(); this.why = '';
     // Later than everyone already here, even when this PC's clock is behind.
-    this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, w: [], at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
+    this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, w: [], e: [], at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
     this.tell(s); this.node.onChange(srv);
   }
   leave(why = '') {
@@ -51,18 +51,24 @@ export class Voice {
     this.me.w = w; this.tell(s); this.node.onChange(this.me.srv);
   }
 
+  /** Who gets this person's own stream. The sender knows it for sure, also for versions that do not say what they watch. */
+  seenBy(l) {
+    const s = this.me && this.node.srv.get(this.me.srv), e = names(l); if (!s || e.join() === this.me.e.join()) return;
+    this.me.e = e; this.tell(s); this.node.onChange(this.me.srv);
+  }
+
   /** Tells people where this person is. Someone who cannot see the channel only learns that they are not in one they can see. */
   tell(s, only) {
     const v = this.me?.srv === s.info.id ? this.me : null;
     for (const [id, p] of s.peers) if (p.ok && (!only || only === id)) {
-      const say = v && s.st.canSee(p.pub, v.ch) ? { k: 'v', ch: v.ch, m: v.m, d: v.d, at: v.at, ...(v.s ? { s: v.s } : {}), ...(v.c ? { c: true } : {}), ...(v.w?.length ? { w: v.w } : {}) } : { k: 'v', ch: null }, key = JSON.stringify(say);
+      const say = v && s.st.canSee(p.pub, v.ch) ? { k: 'v', ch: v.ch, m: v.m, d: v.d, at: v.at, ...(v.s ? { s: v.s, e: v.e } : {}), ...(v.c ? { c: true } : {}), ...(v.w?.length ? { w: v.w } : {}) } : { k: 'v', ch: null }, key = JSON.stringify(say);
       if (p.told === key || (!p.told && !say.ch)) continue;
       p.told = key; this.node.send(s, id, say);
     }
   }
   receive(s, peer, v) {
     const ok = typeof v.ch === 'string' && v.ch.length <= 24 && Number.isSafeInteger(v.at) && v.at > 0;
-    peer.voice = ok ? { ch: v.ch, m: v.m === true, d: v.d === true, s: shape(v.s), c: v.c === true, w: names(v.w), at: v.at } : null;
+    peer.voice = ok ? { ch: v.ch, m: v.m === true, d: v.d === true, s: shape(v.s), c: v.c === true, w: names(v.w), e: Array.isArray(v.e) ? names(v.e) : null, at: v.at } : null;
     this.check(s); this.node.onChange(s.info.id);
   }
   /** After any change: still allowed, and still within the room's size? */
@@ -74,7 +80,7 @@ export class Voice {
 
   /* ---- what the window shows ---- */
   show(s, ch) {
-    return this.people(s, ch).map((p) => { const m = s.st.members.get(p.pub), ok = s.st.can(p.pub, 'share'); return { pub: p.pub, name: m?.name ?? '?', color: m?.color ?? 0, ids: p.ids, m: p.m || p.d, d: p.d, s: ok ? p.s ?? null : null, c: ok && !!p.c, w: p.w ?? [], b: s.st.can(p.pub, 'sound'), hush: !!m?.hush, me: p.pub === this.node.pub }; });
+    return this.people(s, ch).map((p) => { const m = s.st.members.get(p.pub), ok = s.st.can(p.pub, 'share'); return { pub: p.pub, name: m?.name ?? '?', color: m?.color ?? 0, ids: p.ids, m: p.m || p.d, d: p.d, s: ok ? p.s ?? null : null, c: ok && !!p.c, w: p.w ?? [], e: p.e ?? null, b: s.st.can(p.pub, 'sound'), hush: !!m?.hush, me: p.pub === this.node.pub }; });
   }
   view() {
     const v = this.me, s = v && this.node.srv.get(v.srv); if (!s) return null;

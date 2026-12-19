@@ -55,3 +55,13 @@ export function mentions(x, names, me) {
 }
 /** Only the words, for notifications. */
 export const words = (x) => { const f = (l) => l.map((p) => typeof p === 'string' ? p : p.t === 'spoiler' ? '(spoiler)' : p.kids ? f(p.kids) + (/^(pre|q|h\d)$/.test(p.t) ? '\n' : '') : p.x).join(''); return f(parse(x)).trim(); };
+/** The video's id, for every kind of YouTube link. */
+export function youtube(url) {
+  const u = new URL(url), h = u.hostname.replace(/^(www|m|music)\./, ''), id = h === 'youtu.be' ? u.pathname.slice(1) : h === 'youtube.com' ? u.searchParams.get('v') ?? /^\/(?:shorts|live|embed)\/([^/]+)/.exec(u.pathname)?.[1] : '';
+  return /^[\w-]{11}$/.test(id ?? '') ? id : '';
+}
+/** The address of YouTube's own player for a link, or nothing. A start time in the link is kept. */
+export function player(url) {
+  let id, at; try { id = youtube(url); at = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(new URL(url).searchParams.get('t') ?? new URL(url).searchParams.get('start') ?? ''); } catch { return ''; } if (!id) return '';
+  const s = at ? (+at[1] || 0) * 3600 + (+at[2] || 0) * 60 + (+at[3] || 0) : 0; return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0${s ? '&start=' + s : ''}`;
+}

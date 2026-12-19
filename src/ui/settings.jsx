@@ -8,6 +8,7 @@ import { Connection } from './doctor.jsx';
 import { VideoSettings } from './share.jsx';
 import { BoardSettings } from './board.jsx';
 import { helpers } from './transport.js';
+import { chime } from './voice.js';
 
 const PAGES = [['Profile'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['About']];
 const useApp = () => { const [s, setS] = useState(null); useEffect(() => { call('appSettings').then(setS); }, []); return [s, async (o) => setS(await call('setAppSettings', o))]; };
@@ -48,7 +49,9 @@ export function Restore({ close }) {
 function Notify({ v }) {
   const [s, put] = useApp(); if (!s) return null;
   return <><Tog t="Show notifications" d="When a message arrives and Yapyard is not in front. Messages that come together become one." on={s.notify} set={(notify) => put({ notify })} />
-    <Tog t="Show the message text" d="Off shows only who wrote and where." on={s.text} off={!s.notify} set={(text) => put({ text })} /><Tog t="Play a sound" d="The normal Windows notification sound." on={s.sound} off={!s.notify} set={(sound) => put({ sound })} />
+    <Tog t="Show the message text" d="Off shows only who wrote and where." on={s.text} off={!s.notify} set={(text) => put({ text })} />
+    <Tog t="Message sounds" d="Off means no message makes a sound, in servers and in private messages. Sounds in calls stay." on={s.sound} set={(sound) => put({ sound })} />
+    <Tog t="Sound for private messages" d="Two soft notes when someone writes to you, also while Yapyard is open. Off means only the normal Windows sound with a notification." on={s.ping && s.sound} off={!s.sound} set={(ping) => { put({ ping }); if (ping) chime(); }} />
     {v.dms.length > 0 && <><h3 class="gh"><span>Private messages</span></h3>{v.dms.map((x) => <Tog key={x.id} t={x.name} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}
     {v.servers.length > 0 && <><h3 class="gh"><span>Servers</span></h3>{v.servers.map((x) => <Tog key={x.id} t={x.name || 'Joining a server'} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}</>;
 }
@@ -67,7 +70,7 @@ function General({ v }) {
     <Row t="Updates" d={UP[s.updates]}><Seg label="Updates" value={s.updates} options={[['auto', 'By itself'], ['ask', 'Ask me'], ['off', 'Off']]} set={(updates) => put({ updates })} /></Row>
     <Row t={`Yapyard ${v.version}`} d={{ look: 'Looking for a new version…', none: 'You have the newest version.', err: v.update.err, idle: 'New versions come from our page on GitHub.' }[v.update.st] ?? `Version ${v.update.version} is available.`}>{['idle', 'none', 'err', 'look'].includes(v.update.st) ? <button class="btn" disabled={v.update.st === 'look'} onClick={() => call('checkUpdate')}>Check now</button> : <UpdateButton u={v.update} />}</Row>
     <Tog t="Hardware acceleration" d={`Uses the graphics card to draw the window and for video. Turn it off only if you see flickering or a black window. Off needs more processor power.${s.gpu && s.gpuNow && !s.gpuWorks ? ' It is on, but the graphics card cannot be used right now.' : ''}`} on={s.gpu} set={(gpu) => put({ gpu })} />
-    {s.gpu !== s.gpuNow && <Row t="Restart needed" d="This change works after Yapyard opens again. A running call ends."><button class="btn pri" onClick={() => call('restart')}>Restart now</button></Row>}</>;
+    {s.gpu !== s.gpuNow && <Row t="Restart needed" d="This change works after Yapyard opens again. If you are in a call, Yapyard puts you back in it."><button class="btn pri" onClick={() => call('restart')}>Restart now</button></Row>}</>;
 }
 function Looks() {
   const [s, put] = useApp(); if (!s) return null;
@@ -84,7 +87,7 @@ function Privacy({ v, files }) {
     <Row t="Your IP address" d="Hidden. Yapyard never shows it, and nobody can look it up in the app. Your PCs still connect directly, so a person with special network tools could find it. Only join servers of people you trust." />
     <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other, together with address servers of Cloudflare and Google. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
     <Row t="Online GIFs" d="On by default. When on, KLIPY gets your IP address when GIFs load, and the words you search for. You can turn it off."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
-    <Row t="Link previews" d="On by default. When you write a link, your PC reads that page, so the website gets your IP address. Friends who read your message do not contact it."><button class="btn" onClick={files}>{f?.links ? 'On' : 'Off'}</button></Row>
+    <Row t="Link previews" d="On by default. When you write a link, your PC reads that page, so the website gets your IP address. Friends who read your message do not contact it. Playing a video in the chat connects you to YouTube."><button class="btn" onClick={files}>{f?.links ? 'On' : 'Off'}</button></Row>
     <Row t="Updates" d="To find new versions, Yapyard asks GitHub when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn it off in General." />
     <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
 }

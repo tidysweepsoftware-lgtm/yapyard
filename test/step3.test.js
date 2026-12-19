@@ -9,7 +9,7 @@ import { World, wait } from './world.js';
 import { cleanPhoto, fileName, pieces, readEntries, readGifs, sniff } from '../src/core/filekit.js';
 
 const MB = 2 ** 20, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p2pfiles-')), worlds = [];
-after(() => { for (const w of worlds) for (const p of w.people) { p.node.stop(); p.store.close(); } fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); });
+after(async () => { for (const w of worlds) for (const p of w.people) { p.on = false; p.node.stop(); } await wait(60); for (const w of worlds) for (const p of w.people) { p.node.stop(); p.store.close(); } fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); });
 let n = 0;
 const until = async (fn, what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(15)) if (await fn()) return; throw new Error('waited for: ' + what); };
 const make = (size, head = '') => { const b = crypto.randomBytes(size); b.write(head, 0, 'latin1'); return b; };

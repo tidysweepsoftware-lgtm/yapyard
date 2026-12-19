@@ -76,14 +76,14 @@ const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encr
 /* ---- how the app behaves on this PC ---- */
 const DAYS = [0, 30, 90, 365], ROOMS = [1, 5, 20, 100]; // how long files stay, and how many GB of them
 const ZOOMS = [0.9, 1, 1.1, 1.25];
-const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, mute: [], zoom: 1, compact: false, updates: 'auto', ...store.get('app', {}) });
+const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, ping: true, mute: [], zoom: 1, compact: false, updates: 'auto', ...store.get('app', {}) });
 const probe = testing && process.env.P2PCHAT_START, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !!probe || (app.isPackaged && !profile && !testing);
 /** On means: Windows really starts it. Somebody may have switched it off in the Task Manager. */
 const boots = () => app.getLoginItemSettings({ path: atStart.path }).launchItems.some((x) => x.name === atStart.name && x.enabled && x.path.toLowerCase() === atStart.path.toLowerCase()); // openAtLogin is always false with arguments
 /** After a move to another folder, Windows has to learn the new place. */
 const keepBoot = () => { if (canStart && store.get('boot', '') && store.get('boot', '') !== process.execPath) { app.setLoginItemSettings({ ...atStart, openAtLogin: true }); store.set('boot', process.execPath); } };
 const showLook = () => ({ ...look(), boot: canStart && boots(), canBoot: canStart, gpu: !fs.existsSync(gpuFile), gpuNow: !noGpu, gpuWorks: /^enabled/.test(app.getGPUFeatureStatus().gpu_compositing) });
-const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'compact'];
+const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'ping', 'compact'];
 function setLook(o) {
   const p = look(), n = {}; for (const k of SWITCH) if (typeof o[k] === 'boolean') n[k] = o[k]; if (ZOOMS.includes(o.zoom)) n.zoom = o.zoom;
   if (typeof o.quiet === 'string') n.mute = p.mute.includes(o.quiet) ? p.mute.filter((x) => x !== o.quiet) : [...p.mute, o.quiet];
@@ -100,12 +100,27 @@ function setTray() {
   try { tray = new Tray(nativeImage.createFromPath(path.join(root, 'dist-ui', 'tray.png'))); } catch (e) { return console.error('tray', e); }
   tray.setToolTip('Yapyard' + (profile ? ` (${profile})` : '')); tray.on('click', showWin); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Yapyard', click: showWin }, { type: 'separator' }, { label: 'Quit Yapyard', click: () => app.quit() }]));
 }
-const said = []; // what a test would have seen
+const opened = [], said = []; // what a test would have seen
 function notify(n) {
   if (testing) { said.push(n); return; } if (!Notification.isSupported()) return;
-  const x = new Notification({ title: n.title, body: n.body, silent: n.silent, icon: iconFile }); x.on('click', () => { showWin(); if (n.srv) tell('goto', n.srv, n.ch); }); held.add(x); x.on('close', () => held.delete(x)); setTimeout(() => held.delete(x), 600_000).unref(); x.show();
+  const x = new Notification({ title: n.title, body: n.body, silent: n.silent, icon: iconFile }); x.on('click', () => { showWin(); if (n.srv) tell('goto', n.srv, n.ch); }); held.add(Object.assign(x, { at: n.srv + n.ch })); x.on('close', () => held.delete(x)); setTimeout(() => held.delete(x), 600_000).unref(); x.show();
 }
 const held = new Set();
+/* ---- the red number on the taskbar ----
+   Windows can lose a change while the taskbar is busy or the window is hidden. So it is said again a little later, and whenever the window comes up. */
+const mark = { n: 0, pic: null, t: [], said: [] };
+function paintMark() {
+  if (process.platform !== 'win32' || !win || win.isDestroyed()) return;
+  win.setOverlayIcon(mark.pic, mark.n ? `${mark.n} unread` : ''); if (testing) mark.said.push(mark.n);
+}
+function setMark(n, pic) {
+  mark.n = n; mark.pic = n && typeof pic === 'string' && pic.startsWith('data:image/png') ? nativeImage.createFromDataURL(pic) : null;
+  for (const t of mark.t) clearTimeout(t); paintMark(); mark.t = [1000, 5000].map((ms) => { const t = setTimeout(paintMark, ms); t.unref?.(); return t; });
+  tray?.setToolTip(`Yapyard${profile ? ` (${profile})` : ''}${n ? `, ${n} unread` : ''}`);
+}
+/** A restart that the person asked for, for example for an update, goes back into the call afterwards. */
+const keepCall = () => { const m = node.voice.me; store.set('rejoin', m ? { srv: m.srv, ch: m.ch, at: Date.now() } : null); };
+function lastCall() { const r = store.get('rejoin', null); if (r) store.set('rejoin', null); const age = Date.now() - r?.at; return age >= 0 && age < 10 * 60_000 ? [r.srv, r.ch] : null; }
 
 /* ---- backup ---- */
 async function saveBackup(password) {
@@ -145,7 +160,7 @@ const shown = (m) => Object.assign(new Error(m), { shown: true });
 const CALLS = {
   view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look(), update: updater.state }),
   checkUpdate: () => updater.check(true), getUpdate: () => { updater.get(); }, installUpdate: () => updater.install(), updatePage: () => shell.openExternal('https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest'),
-  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'markRead', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
+  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
   unstage: (key) => node.files.unstage(key),
   getFile: (srv, m, i, save) => node.files.get(srv, m, i, !!save),
   cancelFile: (srv, m, i) => node.files.cancel(srv, m, i),
@@ -160,7 +175,7 @@ const CALLS = {
     try { const f = await node.files.stage({ bytes, name: 'Link picture.' + (w ? 'jpg' : 'webp') }); return { ...card, key: f.key, w, l }; } catch { return card; }
   },
   fileSettings: showPrefs,
-  restart: () => { if (!testing) app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); setTimeout(() => { quitting = true; app.quit(); }, 200); },
+  restart: () => { keepCall(); if (!testing) app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); setTimeout(() => { quitting = true; app.quit(); }, 200); },
   storage: async () => { const u = node.files.usage(), d = await fs.promises.statfs(app.getPath('userData')), f = (l) => l.map((x) => [x.ts, x.size]), p = prefs(); return { others: f(u.others), mine: f(u.mine), fixed: f(u.fixed), chats: store.bytes(), cache: await session.defaultSession.getCacheSize(), free: d.bavail * d.bsize, days: p.days, room: p.room, all: p.auto >= MAX_FILE }; },
   setStorage: (o) => { setPrefs({ ...(DAYS.includes(o.days) ? { days: o.days } : {}), ...(ROOMS.includes(o.room) ? { room: o.room } : {}) }); node.files.tidy(); },
   freeSpace: async (days, own) => { node.files.clear({ days: DAYS.includes(days) ? days : 0, own: own === true }); await session.defaultSession.clearCache(); store.shrink(); },
@@ -179,15 +194,18 @@ const CALLS = {
   joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), voiceState: (m, d) => node.voice.state(m, d),
   appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, lastBackup: () => store.get('backup', 0),
   sounds: () => sounds.list(), soundData: (id) => sounds.data(id), addSound: (o, bytes) => sounds.add(o ?? {}, bytes), changeSound: (id, o) => sounds.change(id, o ?? {}), dropSound: (id) => sounds.drop(id),
-  badge: (n, pic) => { if (process.platform === 'win32') win.setOverlayIcon(n && typeof pic === 'string' && pic.startsWith('data:image/png') ? nativeImage.createFromDataURL(pic) : null, n ? `${n} unread` : ''); tray?.setToolTip(`Yapyard${profile ? ` (${profile})` : ''}${n ? `, ${n} unread` : ''}`); },
+  badge: (n, pic) => setMark(Number(n) || 0, pic),
+  markRead: (srv, ch) => { node.markRead(srv, ch); for (const x of [...held]) if (x.at === srv + ch) x.close(); },
   showLicenses: () => { const f = path.join(app.getPath('temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
   showData: () => { shell.openPath(app.getPath('userData')); },
-  ...(testing ? { testNotes: () => said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
-  videoState: (s, c) => node.voice.video(s, c), watching: (l) => node.voice.watching(l),
+  ...(testing ? { testNotes: () => said, testOpened: () => opened, testMarks: () => mark.said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
+  videoState: (s, c) => node.voice.video(s, c), watching: (l) => node.voice.watching(l), seenBy: (l) => node.voice.seenBy(l),
   sources: async () => {
     const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen'));
     return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); return { id: x.id, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
   },
+  /** A very small fresh picture of one screen or window. */
+  glance: async (id) => { if (typeof id !== 'string' || !/^(screen|window):/.test(id)) return null; const x = (await desktopCapturer.getSources({ types: [id.split(':')[0]], thumbnailSize: { width: 64, height: 36 } })).find((y) => y.id === id); return !x || x.thumbnail.isEmpty() ? null : x.thumbnail.toBitmap(); },
   pickSource: (id, sound) => { source = typeof id === 'string' && /^(screen|window):/.test(id) ? { id, sound: !!sound } : null; },
   netCheck: () => netLook(router), fixFirewall: () => fixFirewall(),
   openPort: async (port) => { const r = await router.let(port); return r && { ip: r.ip, port: r.port }; }, closePort: (port) => router.shut(port),
@@ -203,13 +221,14 @@ const CALLS = {
   },
   importDiscord: ({ name, channels, roles }) => node.createServer(name, { everyone: roles ? template.everyone : null, roles: roles ? template.roles : [], channels: template.channels.filter((c) => channels.includes(c.key)) }),
   copy: (text) => clipboard.writeText(String(text)),
-  open: (url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); },
+  open: (url) => { if (!/^https?:\/\//i.test(url)) return; if (testing) opened.push(url); else shell.openExternal(url); },
   secondCopy: () => {
     const args = (app.isPackaged ? [] : [root]).concat('--profile=Test-friend');
     spawn(process.execPath, args, { detached: true, stdio: 'ignore' }).unref();
   },
 };
 
+const PLAYER = 'https://www.youtube-nocookie.com/embed/';
 function createWindow() {
   const b = store.get('window', { width: 1280, height: 800 });
   win = new BrowserWindow({
@@ -222,7 +241,9 @@ function createWindow() {
   win.webContents.on('did-finish-load', zoom);
   win.webContents.setWindowOpenHandler(({ url }) => { CALLS.open(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame && !e.url.startsWith(PLAYER)) e.preventDefault(); });
   for (const e of ['query-session-end', 'session-end']) win.on(e, () => { quitting = true; });
+  for (const e of ['show', 'restore', 'focus']) win.on(e, () => setTimeout(paintMark, 300).unref());
   win.on('close', (e) => {
     if (!quitting && look().tray && tray) {
       e.preventDefault(); win.hide(); if (store.get('told', false)) return; store.set('told', true);
@@ -246,9 +267,12 @@ app.on('second-instance', (_e, args) => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   // What the window may use: microphone, camera, speakers, a screen the person picked, and the full screen. Nothing else.
-  const may = (w, p) => w === win?.webContents && ['media', 'speaker-selection', 'display-capture', 'fullscreen'].includes(p);
-  session.defaultSession.setPermissionRequestHandler((w, p, cb) => cb(may(w, p)));
-  session.defaultSession.setPermissionCheckHandler((w, p) => may(w, p));
+  // The YouTube player inside a message may only use the full screen.
+  const may = (w, p, d) => w === win?.webContents && (p === 'fullscreen' || (d?.isMainFrame !== false && ['media', 'speaker-selection', 'display-capture'].includes(p)));
+  session.defaultSession.setPermissionRequestHandler((w, p, cb, d) => cb(may(w, p, d)));
+  session.defaultSession.setPermissionCheckHandler((w, p, _o, d) => may(w, p, d));
+  // YouTube wants to know which app shows its player. A page from the disk has no address, so the app names its maker's website.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [PLAYER + '*'] }, (d, cb) => cb({ requestHeaders: { ...d.requestHeaders, Referer: 'https://tidysweepsoftware.com/' } }));
   // Only what was picked in the app's own list is captured, once. The sound is everything this PC plays, without Yapyard itself, so friends never hear themselves.
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     const pick = source; source = null; if (!pick || req.frame !== win?.webContents.mainFrame) return cb({});
@@ -270,7 +294,7 @@ app.whenReady().then(() => {
   const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchAudio(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
   const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
-  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => notes.add(srv, name, l), identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 } });
+  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 } });
   protocol.handle('yapfile', (req) => serve(node.files, req));
 
   const mine = (e) => e.sender === win?.webContents;
@@ -290,7 +314,7 @@ app.whenReady().then(() => {
     uiReady = true; setTimeout(() => node.start(), 0);
     const link = waitingLink; waitingLink = null;
     const [x, y] = node.pub.split('.');
-    return { uid: userIdOf(node.pub), jwk: { kty: 'EC', crv: 'P-256', x, y }, link };
+    return { uid: userIdOf(node.pub), jwk: { kty: 'EC', crv: 'P-256', x, y }, link, call: lastCall() };
   });
   ipcMain.on('net', (e, m) => {
     if (!mine(e)) return;
@@ -299,7 +323,7 @@ app.whenReady().then(() => {
   // Nobody wants an open microphone on a PC that just woke up.
   powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', fresh);
   // Tests bring their own server and key. The normal app trusts only the built-in key.
-  updater = new Updater({ version: app.getVersion(), dir: path.join(dir, 'update'), exe: process.execPath, mode: () => look().updates, fetch: (...a) => web.fetch(...a), onChange: changed, quit: () => { quitting = true; app.quit(); }, ...(testing && process.env.P2PCHAT_UPDATE ? JSON.parse(process.env.P2PCHAT_UPDATE) : {}) });
+  updater = new Updater({ version: app.getVersion(), dir: path.join(dir, 'update'), exe: process.execPath, mode: () => look().updates, fetch: (...a) => web.fetch(...a), onChange: changed, quit: () => { keepCall(); quitting = true; app.quit(); }, ...(testing && process.env.P2PCHAT_UPDATE ? JSON.parse(process.env.P2PCHAT_UPDATE) : {}) });
   createWindow(); setTray(); keepBoot(); if (!testing && app.isPackaged) updater.start();
 });
 app.on('before-quit', () => { quitting = true; });

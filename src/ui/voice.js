@@ -118,6 +118,17 @@ function ear(stream) {
 }
 onVoice((srv, peer, stream) => { if (stream) streams.set(srv + peer, stream); else streams.delete(srv + peer); if (room?.srv === srv) link(); });
 
+/* ---- a soft sound for a new private message: two quiet notes that fade out ---- */
+export function notes(c, to, t = c.currentTime) {
+  for (const [f, at, loud] of [[659.25, 0, 0.05], [987.77, 0.11, 0.04]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.connect(g); g.connect(to); g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(loud, t + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0004, t + at + 0.45); o.start(t + at); o.stop(t + at + 0.5); }
+}
+let rang = 0, rings = 0;
+/** Plays on the speakers chosen in the settings, also outside a call. Several messages at once make one sound. */
+export async function chime() {
+  if (performance.now() - rang < 1200 && rang) return; rang = performance.now(); rings++;
+  const c = new AudioContext(); try { await useSpeakers(c); notes(c, c.destination, c.currentTime + 0.03); await new Promise((r) => setTimeout(r, 900)); } finally { await c.close(); }
+}
+
 /* ---- two short tones, so people notice others coming and going ---- */
 function tone(up) { if (!ctx || set.d) return; const t = ctx.currentTime; [up ? 440 : 587, up ? 587 : 440].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.connect(g); g.connect(speakers); g.gain.setValueAtTime(0, t + i * 0.09); g.gain.linearRampToValueAtTime(0.05, t + i * 0.09 + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + i * 0.09 + 0.16); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.18); }); }
 
@@ -196,4 +207,4 @@ export const levels = () => chain?.ok ? [loud(chain.raw), loud(chain.clean)] : [
 /** Numbers for tests and for finding faults. */
 export async function facts() { const out = []; for (const p of others()) for (const id of p.ids) { const pc = pcOf(room.srv, id); if (pc) for (const r of (await pc.getStats()).values()) if ((r.type === 'inbound-rtp' || r.type === 'outbound-rtp') && r.kind === 'audio') { const c = (await pc.getStats(null)).get(r.codecId); out.push({ name: p.name, type: r.type, codec: c?.mimeType, fmtp: c?.sdpFmtpLine, bytes: r.bytesSent ?? r.bytesReceived, lost: r.packetsLost, jitter: r.jitterBufferDelay / r.jitterBufferEmittedCount, level: r.audioLevel, target: r.targetBitrate, concealed: r.concealedSamples, samples: r.totalSamplesReceived }); } } return out; }
 /** For the tests in test/two-copies-step4.mjs. */
-window.sound = { windows: (s) => { win = s; return check(); }, win: () => win, lower, codecs: () => others().map((p) => codecs(room.srv, p.ids[0])), facts, now, set, streams, ears, chain: () => chain, ctx: () => ctx, master: () => master, loud, meter };
+window.sound = { notes, rings: () => rings, windows: (s) => { win = s; return check(); }, win: () => win, lower, codecs: () => others().map((p) => codecs(room.srv, p.ids[0])), facts, now, set, streams, ears, chain: () => chain, ctx: () => ctx, master: () => master, loud, meter };

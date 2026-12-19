@@ -1,6 +1,8 @@
 // Link previews. The sender's PC reads the page once and sends title and picture along, so friends who only read a message never contact the website.
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { youtube } from './format.js';
+export { youtube };
 
 const inside = new net.BlockList();
 for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3]]) inside.addSubnet(a, n, 'ipv4');
@@ -29,11 +31,6 @@ export function readPage(html) {
     const k = (at.property ?? at.name)?.toLowerCase(); if (k && at.content && !(k in meta)) meta[k] = plain(at.content);
   }
   return { c: meta['og:title'] || meta['twitter:title'] || plain(/<title[^>]*>([^<]*)/i.exec(html)?.[1]) || '', o: meta['og:site_name'] || '', pic: meta['og:image:secure_url'] || meta['og:image'] || meta['twitter:image'] || '' };
-}
-/** The video's id, for every kind of YouTube link. */
-export function youtube(url) {
-  const u = new URL(url), h = u.hostname.replace(/^(www|m|music)\./, ''), id = h === 'youtu.be' ? u.pathname.slice(1) : h === 'youtube.com' ? u.searchParams.get('v') ?? /^\/(?:shorts|live|embed)\/([^/]+)/.exec(u.pathname)?.[1] : '';
-  return /^[\w-]{11}$/.test(id ?? '') ? id : '';
 }
 /** Gives { u, c: title, o: site, img: picture bytes or null }, or null when there is nothing to show. */
 export async function readLink(url, o = {}) {
