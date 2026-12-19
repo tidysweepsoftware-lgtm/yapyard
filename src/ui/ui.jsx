@@ -16,7 +16,7 @@ function AddServer({ link, join, done, close }) {
   return <Dialog title={{ new: 'Create a server', join: 'Join a server', discord: 'Bring a server from Discord' }[tab]} onClose={close}>
     <Seg label="What to do" value={tab} options={[['new', 'Create'], ['join', 'Join with a link'], ['discord', 'From Discord']]} set={setTab} />
     {tab === 'discord' ? <Import done={done} /> : tab === 'new' ? <Form key="n" button="Create server" go={async () => done(await call('createServer', name))}><Field label="Server name" value={name} maxlength={40} autofocus onInput={(e) => setName(e.target.value)} placeholder="Game Night" /></Form>
-      : <Form key="j" button="Join server" go={async () => done(await call('join', l))}><Field label="Invite link" value={l} autofocus onInput={(e) => setL(e.target.value)} placeholder="yapyard://join/…" /><p class="note">Only use links from people you trust. Members you connect to can see your IP address.</p></Form>}
+      : <Form key="j" button="Join server" go={async () => done(await call('join', l))}><Field label="Invite link" value={l} autofocus onInput={(e) => setL(e.target.value)} placeholder="yapyard://join/…" /><p class="note">Only use links from people you trust. Yapyard hides your IP address, but your PCs connect directly.</p></Form>}
   </Dialog>;
 }
 function Invite({ srv, close }) {

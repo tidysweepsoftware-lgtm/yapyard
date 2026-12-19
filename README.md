@@ -35,7 +35,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
 ## Good to know
 
-- **Members can see each other's IP address,** because their PCs connect directly. Only join servers of people you trust.
+- **IP addresses are hidden.** Yapyard never shows them. PCs still connect directly, so a person with special network tools
+  could find the address of someone they are connected to. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.
 - **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on.
   When a connection fails, it checks the firewall, the router and the network, and fixes what it can: it opens a path in the

@@ -22,6 +22,8 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const profile = (arg('profile') ?? '').replace(/[^\w-]/g, '').slice(0, 20);
 const base = process.env.P2PCHAT_HOME || app.getPath('appData'), tail = profile ? ` - ${profile}` : '';
+// Developer switches could show the addresses of friends. The installed app does not start with them; only the tests may.
+if (app.isPackaged && !process.env.P2PCHAT_HOME && ['remote-debugging-port', 'remote-debugging-pipe', 'log-net-log', 'webrtc-event-logging', 'enable-logging'].some((x) => app.commandLine.hasSwitch(x))) process.exit(3);
 // The first versions were called P2P Chat. Their accounts and chats move over once.
 let data = path.join(base, 'Yapyard' + tail); const old = path.join(base, 'P2P Chat' + tail);
 if (!fs.existsSync(path.join(data, 'account.key')) && fs.existsSync(path.join(old, 'account.key'))) try { fs.rmSync(data, { recursive: true, force: true }); fs.renameSync(old, data); } catch { data = old; }
@@ -191,7 +193,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: b.width, height: b.height, minWidth: 820, minHeight: 520, backgroundColor: '#111214', show: false, title: 'Yapyard',
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#111214', symbolColor: '#a1a4ad', height: 32 },
-    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, devTools: testing || !app.isPackaged, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
   if (b.max) win.maximize();
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !look().tray || !look().quietly) win.show(); });

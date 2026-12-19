@@ -6,7 +6,7 @@ import * as board from './board.js';
 import * as voice from './voice.js';
 
 export const useBoard = () => { const [, n] = useState(0); useEffect(() => board.onBoard(() => n((x) => x + 1)), []); return board.now; };
-const Loud = () => { useBoard(); return <label class="loud" title="How loud sounds are for you"><Icon n="vol" s={18} /><input type="range" min="0" max="100" step="5" value={Math.round(board.set.vol * 100)} aria-label="Sound volume for you" onInput={(e) => board.keep({ vol: e.target.value / 100 })} /></label>; };
+const Loud = () => { useBoard(); return <label class="loud" title="How loud sounds are for you"><Icon n="vol" s={18} /><input type="range" min="0" max="100" step="5" value={Math.round(board.set.vol * 100)} aria-label="Sound volume for you" onInput={(e) => board.keep({ vol: e.target.value / 100 })} /><b>{Math.round(board.set.vol * 100)}%</b></label>; };
 const Key = ({ x, go, ...p }) => <button type="button" class="snd1" title={x.name} aria-label={x.name} onClick={go} {...p}><span>{x.emoji}</span><b>{x.name}</b></button>;
 
 export function BoardButton({ may }) {
