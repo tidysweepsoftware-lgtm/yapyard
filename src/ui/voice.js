@@ -150,8 +150,11 @@ export const join = (srv, ch) => call('joinVoice', srv, ch, { m: set.m, d: set.d
 export const leave = () => call('leaveVoice');
 export function mute() { if (set.d) { set.d = false; set.m = false; } else set.m = !set.m; share(); }
 export function deafen() { set.d = !set.d; share(); }
+const before = new Map();
+/** Silence, and back to the volume from before. Next to nothing counts as full, otherwise it would still seem silent. */
+export const silence = (pub, off) => volume(pub, off ? 0 : (before.get(pub) ?? 1) < 0.2 ? 1 : before.get(pub) ?? 1);
 /** The volume of one person, or of their shared screen ('s:' before the person). */
-export const volume = (pub, v) => { if (v === 1) delete set.vol[pub]; else set.vol[pub] = v; keep(); link(); tell(); };
+export const volume = (pub, v) => { const was = set.vol[pub] ?? 1; if (was > 0) before.set(pub, was); if (v === 1) delete set.vol[pub]; else set.vol[pub] = v; keep(); link(); tell(); };
 /** Changes settings. Some need the microphone opened again. */
 export async function change(o) {
   Object.assign(set, o); keep(); if ('noise' in o) { held = null; now.note = ''; }

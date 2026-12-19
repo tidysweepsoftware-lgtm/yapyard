@@ -1,6 +1,8 @@
 // What people see of screen sharing and cameras: the large picture, the pop-up to start sharing, and the settings page.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Dialog, IB, Icon, Seg, list } from './base.jsx';
+import { Pop } from './panels.jsx';
+import { Volume } from './call.jsx';
 import * as video from './video.js';
 import * as voice from './voice.js';
 import { mbps } from './steps.js';
@@ -12,23 +14,47 @@ export function Vid({ stream, mirror, size, cls = '' }) {
   const say = (e) => size?.(e.target.videoHeight); return <video ref={ref} class={`${mirror ? 'mir ' : ''}${cls}`} muted playsinline autoplay disablepictureinpicture onResize={say} onLoadedMetadata={say} />;
 }
 /** The sound of the shared screen, only for this person. The button silences it and brings it back. */
-const before = new Map();
+const silence = (pub, off) => voice.silence('s:' + pub, off);
 function Sound({ p, s }) {
   const [, n] = useState(0), k = 's:' + p.pub, v = voice.set.vol[k] ?? 1;
   useEffect(() => { const f = () => n((x) => x + 1), off = voice.onSound(f); s.addEventListener('addtrack', f); s.addEventListener('removetrack', f); return () => { off(); s.removeEventListener('addtrack', f); s.removeEventListener('removetrack', f); }; }, [s]);
   if (!s.getAudioTracks().length) return <span class="ssnd no">Shared without sound</span>;
-  const put = (x) => { if (v > 0) before.set(k, v); voice.volume(k, x); };
-  return <span class="ssnd"><IB icon={v ? 'vol' : 'volx'} label={v ? 'Mute this screen' : 'Unmute this screen'} aria-pressed={!v} onClick={() => put(v ? 0 : before.get(k) ?? 1)} /><input type="range" min="0" max="200" step="5" value={Math.round(v * 100)} aria-label="Volume of this screen" onInput={(e) => put(e.target.value / 100)} /><b>{Math.round(v * 100)}%</b></span>;
+  return <span class="ssnd"><IB icon={v ? 'vol' : 'volx'} label={v ? 'Turn stream sound off' : 'Turn stream sound on'} aria-pressed={!v} onClick={() => silence(p.pub, v > 0)} /><input type="range" min="0" max="200" step="5" value={Math.round(v * 100)} aria-label="Volume of this screen" onInput={(e) => voice.volume(k, e.target.value / 100)} /><b>{Math.round(v * 100)}%</b></span>;
 }
-/** The shared screen that is being watched. */
-export function Stage({ p, own, close }) {
+/** How many people watch a stream. Pointing at it says who. */
+export function Eye({ pub }) { const l = video.viewers(pub); return <span class="eye" role="img" aria-label={`${l.length} watching`} title={l.length ? `Watching: ${l.map((p) => p.me ? 'You' : p.name).join(', ')}` : 'Nobody is watching yet'}><Icon n="eye" s={16} />{l.length}</span>; }
+/** The right-click menu of a stream. For the own one, the sound switch is for everyone who watches. */
+export function StreamMenu({ p, x, y, close, change }) {
+  const now = useVideo(), [, again] = useState(0); useEffect(() => voice.onSound(() => again((n) => n + 1)), []);
+  const own = p.me, on = now.picks.has(p.pub), s = own ? now.screen?.stream : video.screenOf(p), none = own ? !now.screen?.sound : on && !!s && !s.getAudioTracks().length, loud = own ? !now.screen?.quiet : voice.set.vol['s:' + p.pub] !== 0, go = (f) => () => { close(); f(); };
+  return <Pop over at={{ top: y, bottom: y - 8, right: x + 280, below: true }} close={close} cls="pvol smenu" label={own ? 'Your stream' : `${p.name}’s stream`}><h2>{own ? 'Your stream' : `${p.name}’s stream`}</h2>
+    <label class="row tog"><div><strong>Stream sound</strong>{(none || own) && <p>{none ? 'Shared without sound.' : 'For everyone who watches.'}</p>}</div><input type="checkbox" role="switch" checked={loud && !none} disabled={none} onChange={(e) => own ? video.hush(!e.target.checked) : silence(p.pub, !e.target.checked)} /></label>
+    {!own && !none && <Volume pub={'s:' + p.pub} name="Stream volume" />}
+    {own ? <><button onClick={go(() => { if (document.fullscreenElement) document.exitFullscreen(); change(); })}>Change quality</button><button class="bad" onClick={go(() => video.stop('screen'))}>Stop sharing</button></> : on ? <button onClick={go(() => video.unwatch(p.pub))}>Stop watching</button> : <Choice p={p} then={close} long />}</Pop>;
+}
+/** Watch a stream. While another one is open: instead of it, or beside it. */
+export function Choice({ p, then, long }) {
+  const more = video.watched().length > 0, go = (add) => () => { then?.(); video.watch(p.pub, add); };
+  if (!more) return <button class={long ? '' : 'btn pri'} onClick={go(false)}>Watch stream</button>;
+  return long ? <><button onClick={go(false)}>Watch this one instead</button><button onClick={go(true)}>Watch beside the others</button></> : <><button class="btn pri" title="Watch beside the others" onClick={go(true)}>Add</button><button class="btn" title="Watch this one instead" onClick={go(false)}>Switch</button></>;
+}
+/** A stream that waits for a click. */
+export const Offer = ({ p, menu, slim }) => slim ? <div class="offer" onContextMenu={(e) => menu(e, p)}><Icon n="screen" s={18} /><strong>{p.name}’s stream</strong><Eye pub={p.pub} /><div class="wbt"><Choice p={p} /></div></div> : <div class="tile ask" onContextMenu={(e) => menu(e, p)}><Eye pub={p.pub} /><Icon n="screen" s={34} /><strong>{p.name}’s stream</strong><div class="wbt"><Choice p={p} /></div></div>;
+/** The streams that are open, as large as the space allows. */
+export function Stages({ n, children }) {
+  const box = useRef(), [cols, setCols] = useState(1);
+  useLayoutEffect(() => { const f = () => { const { clientWidth: w, clientHeight: h } = box.current; let best = 0, c = 1; for (let i = 1; i <= n; i++) { const r = Math.ceil(n / i), x = Math.min((w - 8 * (i - 1)) / i, (h - 8 * (r - 1)) / r * 16 / 9); if (x > best + 1) { best = x; c = i; } } setCols(c); }; f(); const o = new ResizeObserver(f); o.observe(box.current); return () => o.disconnect(); }, [n]);
+  return <div class="stages" ref={box} style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>{children}</div>;
+}
+/** One open stream. */
+export function Stage({ p, own, close, menu, children }) {
   const box = useRef(), [h, setH] = useState(0), [full, setFull] = useState(false), s = own ?? video.screenOf(p), [, again] = useState(0); useVideo(); useEffect(() => voice.onSound(() => again((x) => x + 1)), []);
   useEffect(() => { const f = () => setFull(document.fullscreenElement === box.current); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
   useEffect(() => { if (!s) setH(0); }, [s]);
   const turn = () => full ? document.exitFullscreen() : box.current.requestFullscreen().catch(() => {});
-  return <div class="stage" ref={box} onDblClick={turn}>{s && <Vid key={s.id} stream={s} size={setH} />}{!h && <p class="wait">Waiting for the picture</p>}
-    <div class="cap"><Avatar id={p.pub} color={p.color} s={24} /><strong>{own ? 'Your screen' : `${p.name}’s screen`}</strong>{h > 0 && <b>{h}p {h <= 480 ? 30 : p.s[1]}</b>}{!own && voice.set.vol['s:' + p.pub] === 0 && <span class="quiet" title="You muted this screen"><Icon n="volx" s={18} /></span>}</div>
-    <div class="capr" onDblClick={(e) => e.stopPropagation()}>{s && !own && <Sound p={p} s={s} />}<IB icon="full" label={full ? 'Leave full screen' : 'Full screen'} onClick={turn} />{!full && <IB icon="x" label={own ? 'Make smaller' : 'Stop watching'} onClick={close ?? (() => video.watch(null))} />}</div></div>;
+  return <div class="stage" ref={box} onDblClick={turn} onContextMenu={(e) => menu(e, p)}><Eye pub={p.pub} />{children}{s && <Vid key={s.id} stream={s} size={setH} />}{!h && <p class="wait">Waiting for the picture</p>}
+    <div class="cap"><Avatar id={p.pub} color={p.color} s={24} /><strong>{own ? 'Your stream' : `${p.name}’s stream`}</strong>{h > 0 && <b>{h}p {h <= 480 ? 30 : p.s[1]}</b>}{!own && voice.set.vol['s:' + p.pub] === 0 && <span class="quiet" title="You turned this sound off"><Icon n="volx" s={18} /></span>}</div>
+    <div class="capr" onDblClick={(e) => e.stopPropagation()}>{s && !own && <Sound p={p} s={s} />}<IB icon="full" label={full ? 'Leave full screen' : 'Full screen'} onClick={turn} />{!full && <IB icon="x" label={own ? 'Make smaller' : 'Stop watching'} onClick={close ?? (() => video.unwatch(p.pub))} />}</div></div>;
 }
 const Quality = ({ h, fps, set }) => <><div class="qrow"><span>Resolution</span><Seg label="Resolution" value={h} options={[[720, '720p'], [1080, '1080p'], [1440, '1440p']]} set={(x) => set({ h: x })} /></div>
   <div class="qrow"><span>Frame rate</span><Seg label="Frame rate" value={fps} options={[[30, '30 fps'], [60, '60 fps']]} set={(x) => set({ fps: x })} /></div>
@@ -38,7 +64,8 @@ export function ShareDialog({ onClose }) {
   const now = useVideo(), on = now.screen, [tab, setTab] = useState(true), [l, setL] = useState(null), [pick, setPick] = useState(null), [o, setO] = useState({ h: video.set.h, fps: video.set.fps, sound: video.set.sound }), [busy, setBusy] = useState(false);
   const load = () => video.sources().then((x) => { setL(x); setPick((p) => x.find((y) => y.id === p?.id) ?? x.find((y) => y.screen) ?? null); }, () => setL([]));
   useEffect(() => { if (on) return; load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [!on]);
-  if (on) return <Dialog title="You are sharing" onClose={onClose}><div class="shd"><p>{on.name}{on.sound ? ', with computer sound' : ''}</p>
+  if (on) return <Dialog title="You are sharing" onClose={onClose}><div class="shd"><p>{on.name}</p>
+    <label class="row tog"><div><strong>Computer sound</strong>{!on.sound && <p>Shared without sound.</p>}</div><input type="checkbox" role="switch" checked={on.sound && !on.quiet} disabled={!on.sound} onChange={(e) => video.hush(!e.target.checked)} /></label>
     <Quality h={on.h} fps={on.fps} set={(x) => { video.keep(x); video.quality(x); }} />{now.slow.length > 0 && <p class="note">{list(now.slow)} {now.slow.length > 1 ? 'get' : 'gets'} a smaller picture right now, because the connection or this PC cannot keep up.</p>}
     <div class="acts"><button class="btn bad" onClick={() => { video.stop('screen'); onClose(); }}>Stop sharing</button></div></div></Dialog>;
   const shown = l?.filter((x) => x.screen === tab) ?? [], go = async () => { setBusy(true); video.keep(o); await video.share(pick, o); setBusy(false); onClose(); };

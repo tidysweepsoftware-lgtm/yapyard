@@ -8,6 +8,8 @@ export const NAMES = ['Orange', 'Blue', 'Green', 'Pink', 'Yellow', 'Purple', 'Re
 export const SRV = ['#b4552d', '#3f6f8f', '#6a4a9c', '#3f7d58', '#9c3f5d', '#7a6a2c'];
 export const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export const ICONS = {
+  chat: 'M5.500 5h13A1.500 1.500 0 0 1 20 6.500v8a1.500 1.500 0 0 1-1.500 1.500H11l-4.500 3.500V16h-1A1.500 1.500 0 0 1 4 14.500v-8A1.500 1.500 0 0 1 5.500 5zM8 9h8M8 12h5',
+  eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   back: 'M11 5.500 4.500 12l6.500 6.500M5 12h15',
   board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.500 19.500V14l4-1v5',
   screen: 'M3 5h18v11.5H3zM9 20h6M12 16.5V20M12 13.500V8.500M9.500 10.500 12 8l2.500 2.500', cam: 'M3.500 7h11v10h-11zM14.500 11l6-3v8l-6-3', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
@@ -27,7 +29,8 @@ export function useTrail(first) { const [l, set] = useState([first]); return [l.
 export const IB = ({ icon, label, size, ...p }) => <button type="button" {...p} class={`ib ${p.class ?? ''}`} title={label} aria-label={label}><Icon n={icon} s={size} /></button>;
 /* ---- pictures of people and servers: the window knows their hash, and asks for each one once ---- */
 const faces = new Map(), pics = new Map();
-export const setFaces = (v) => { for (const [pub, w] of Object.entries(v.server?.who ?? {})) faces.set(pub, w.pic); faces.set(v.me.pub, v.me.pic); };
+export const setFace = (pub, pic) => faces.set(pub, pic);
+export const setFaces = (v) => { for (const d of v.dms) faces.set(d.pub, d.pic); for (const [pub, w] of Object.entries(v.server?.who ?? {})) faces.set(pub, w.pic); faces.set(v.me.pub, v.me.pic); };
 export const picUrl = (raw) => 'data:image/webp;base64,' + raw;
 export function usePic(h) {
   const [, again] = useState(0);

@@ -22,13 +22,19 @@ export const personKey = (pub) => { let k = persons.get(pub); if (!k) persons.se
 const idList = (v) => v === null ? null : Array.isArray(v) && v.length <= LIMIT.roles && v.every((x) => str(x, 24)) ? [...new Set(v)] : undefined;
 
 export class ServerState {
-  constructor(id) { this.id = id; this.binds = new Map(); this.last = null; this.reset(); }
+  /** `dm` makes it a private chat: { people, names }. Two members, one channel, and nobody can change that. */
+  constructor(id, dm = null) { this.id = id; this.dm = dm; this.binds = new Map(); this.last = null; this.reset(); }
   reset() {
     this.name = ''; this.pic = null; this.owner = null; this.topic = null; this.again = false;
     this.channels = new Map(); this.members = new Map(); this.invites = new Map();
     this.roles = new Map([['all', { id: 'all', name: 'Everyone', color: '', perms: new Set(EVERYONE), pos: 0 }]]);
     this.messages = new Map(); this.byId = new Map(); this.keys = new Map();
     this.top = new Map(); this.erased = [];
+    if (this.dm) {
+      this.roles.get('all').perms = new Set(['send', 'files', 'pin']);
+      for (const p of this.dm.people) this.members.set(p, { name: this.dm.names[p] || '?', color: 0, active: true, since: 0, roles: new Set() });
+      this.channels.set('dm', { id: 'dm', name: '', kind: 'text', cat: '', topic: '', pos: 0, see: null, talk: null, gone: false });
+    }
   }
 
   /* ---- who may do what ---- */
@@ -114,13 +120,13 @@ export class ServerState {
     const mem = this.members.get(b.who), any = this.byId.get(b.m), msg = any?.ch ? any : undefined; // pictures and edits are in there too, without a channel
     switch (e.t) {
       case 'profile': {
-        const m = this.members.get(by), name = cleanName(b.name);
+        const m = this.members.get(by), name = cleanName(b.name); m.said = true;
         if (name) m.name = name;
         if (Number.isInteger(b.color) && b.color >= 0 && b.color < COLORS) m.color = b.color;
         if (typeof b.status === 'string') m.status = cleanName(b.status, LIMIT.status);
         return;
       }
-      case 'leave': if (by !== this.owner) { const m = this.members.get(by); m.active = false; m.roles = new Set(); this.strike(by); } return;
+      case 'leave': if (by !== this.owner && !this.dm) { const m = this.members.get(by); m.active = false; m.roles = new Set(); this.strike(by); } return;
       case 'pic': if ((b.h === '' || str(b.h, 24)) && (b.of === 'me' || (b.of === 'server' && by === this.owner))) this.setPic(b.of === 'me' ? this.members.get(by) : this, e); return;
       case 'rename': if (by === this.owner && cleanName(b.name)) this.name = cleanName(b.name); return;
 

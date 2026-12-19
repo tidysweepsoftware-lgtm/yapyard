@@ -23,8 +23,9 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 ## What it does
 
 - **Text channels** with emoji, reactions, pins, search, pictures, files and GIFs. Edit your messages, and use bold, code blocks, spoilers and ANSI colors.
+- **Private messages** between two people who share a server. Only they can read them, and they arrive when both are online.
 - **Voice channels** for up to ten people, with DPDFNet or FastEnhancer noise canceling on your own PC, push to talk, and a volume for yourself, each person and each shared screen.
-- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Cameras too.
+- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too.
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
 - **Soundboard** with eight sounds, and room for your own.

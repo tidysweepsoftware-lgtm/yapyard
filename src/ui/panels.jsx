@@ -5,9 +5,10 @@ import { Volume } from './call.jsx';
 import { Avatar, Dialog, Field, Form, Head, IB, Icon, Seg, Text, call, dayName, time, tint, useTrail } from './base.jsx';
 
 /* ---- a small window next to the button that opened it ---- */
-export function Pop({ at, close, cls = '', label, children }) {
+export function Pop({ at, close, cls = '', label, children, over }) {
   const ref = useRef(), [pos, setPos] = useState({ left: -9999, top: 0 });
   useLayoutEffect(() => {
+    if (over) ref.current.showPopover(); // also above a stream in full screen
     const { width: w, height: h } = ref.current.getBoundingClientRect(), up = at.top - h - 8;
     setPos({ left: Math.max(8, Math.min(at.right - w, innerWidth - w - 8)), top: at.below ? Math.max(40, Math.min(at.bottom + 8, innerHeight - h - 8)) : up > 40 ? up : Math.max(40, Math.min(at.bottom + 8, innerHeight - h - 8)) });
   }, []);
@@ -15,7 +16,8 @@ export function Pop({ at, close, cls = '', label, children }) {
     const f = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target) && !e.target.closest('[data-keep]')) close(); };
     addEventListener('mousedown', f); addEventListener('keydown', f); return () => { removeEventListener('mousedown', f); removeEventListener('keydown', f); };
   }, []);
-  return <section ref={ref} class={`pop ${cls}`} role="dialog" aria-label={label} style={{ left: pos.left + 'px', top: pos.top + 'px' }}>{children}</section>;
+  const still = over ? (e) => e.stopPropagation() : undefined; // a stream below it also listens
+  return <section ref={ref} onDblClick={still} onContextMenu={over ? (e) => { e.preventDefault(); e.stopPropagation(); } : undefined} class={`pop ${cls}`} popover={over ? 'manual' : undefined} role="dialog" aria-label={label} style={{ left: pos.left + 'px', top: pos.top + 'px' }}>{children}</section>;
 }
 /** The menu of a right click. `list` holds [text, what it does, red?]; empty places are left out. */
 export function Menu({ x, y, list, close, label }) {
@@ -77,13 +79,13 @@ export function Erase({ srv, m, close }) {
 }
 
 /* ---- people ---- */
-export function Person({ srv, pub, close }) {
+export function Person({ srv, pub, close, write, off, block }) {
   const m = srv.members.find((x) => x.pub === pub), [err, setErr] = useState(''), [sure, setSure] = useState(false);
   useEffect(() => { if (!m) close(); }, [!m]);
   if (!m) return null;
   if (sure) return <Dialog title={`Remove ${m.name}?`} onClose={close}><Form danger button={`Remove ${m.name}`} go={async () => { await call('removePerson', srv.id, pub); close(); }}><p>{m.name} gets nothing new from this server, but keeps what is already on their PC.</p><p>All invite links stop working, so they cannot come back with an old one.</p></Form></Dialog>;
   const own = srv.roles.filter((r) => r.id !== 'all'), edit = srv.can.roles && (m.below || m.me), flip = async (id, on) => { setErr(''); try { await call('setRoles', srv.id, pub, on ? [...m.roles, id] : m.roles.filter((r) => r !== id)); } catch (e) { setErr(e.message); } };
-  return <Dialog title={m.name} onClose={close}><div class="pers"><Avatar id={pub} color={m.color} s={64} /><div><strong>{m.owner ? 'Host' : m.me ? 'You' : 'Member'}</strong><small>{m.online ? 'Online' : 'Offline'}</small>{m.status && <p>{m.status}</p>}</div></div>
+  return <Dialog title={m.name} onClose={close}><div class="pers"><Avatar id={pub} color={m.color} s={64} /><div><strong>{srv.dm && !m.me ? m.name : m.owner ? 'Host' : m.me ? 'You' : 'Member'}</strong><small>{m.online ? 'Online' : 'Offline'}</small>{m.status && <p>{m.status}</p>}</div></div>{!m.me && <div class="pbtn">{!srv.dm && !off && <button class="btn pri" onClick={() => write(pub)}><Icon n="chat" s={18} />Send message</button>}<button class="btn" onClick={() => block(!off, m)}>{off ? 'Unblock private messages' : 'Block private messages'}</button></div>}
     {own.length > 0 && <fieldset class="who"><legend>Roles</legend><div class="checks">{(edit ? own : own.filter((r) => m.roles.includes(r.id))).map((r) => <Check key={r.id} on={m.roles.includes(r.id)} disabled={!edit || !r.below} set={(on) => flip(r.id, on)}><Dot c={r.color} />{r.name}</Check>)}{!edit && !m.roles.length && <p class="note">No roles.</p>}</div></fieldset>}
     {!m.me && <Volume pub={pub} />}{srv.can.mute && m.below && !m.me && <label class="row tog"><div><strong>Mute for everyone</strong><p>In all voice channels of this server.</p></div><input type="checkbox" role="switch" checked={m.hush} onChange={async (e) => { setErr(''); try { await call('hush', srv.id, pub, e.target.checked); } catch (x) { setErr(x.message); } }} /></label>}
     {err && <p class="err" role="alert">{err}</p>}{srv.can.remove && m.below && !m.me && <button class="lnk bad" onClick={() => setSure(true)}>Remove from server</button>}</Dialog>;

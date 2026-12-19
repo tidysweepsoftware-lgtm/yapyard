@@ -20,7 +20,7 @@ export function Settings({ v, close, at }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
     <div class="pg" ref={top}><Head title={PAGES.find((p) => p[0] === page)?.[1] ?? page} back={back} close={close} what="settings" />
-      {{ Profile: () => <Profile v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
+      {{ Profile: () => <Profile v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
 }
 
 function Profile({ v }) {
@@ -49,6 +49,7 @@ function Notify({ v }) {
   const [s, put] = useApp(); if (!s) return null;
   return <><Tog t="Show notifications" d="When a message arrives and Yapyard is not in front. Messages that come together become one." on={s.notify} set={(notify) => put({ notify })} />
     <Tog t="Show the message text" d="Off shows only who wrote and where." on={s.text} off={!s.notify} set={(text) => put({ text })} /><Tog t="Play a sound" d="The normal Windows notification sound." on={s.sound} off={!s.notify} set={(sound) => put({ sound })} />
+    {v.dms.length > 0 && <><h3 class="gh"><span>Private messages</span></h3>{v.dms.map((x) => <Tog key={x.id} t={x.name} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}
     {v.servers.length > 0 && <><h3 class="gh"><span>Servers</span></h3>{v.servers.map((x) => <Tog key={x.id} t={x.name || 'Joining a server'} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}</>;
 }
 const UP = { auto: 'Yapyard looks when it starts and then every 24 hours, and downloads new versions by itself. You choose when to restart.', ask: 'Yapyard looks when it starts and then every 24 hours. You choose when to download.', off: 'Yapyard does not look for new versions. You can still check here.' };
@@ -73,11 +74,13 @@ function Looks() {
   return <><Row t="Size of everything" d="Text, buttons and pictures."><Seg label="Size of everything" value={s.zoom} options={[[0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']]} set={(zoom) => put({ zoom })} /></Row>
     <Row t="Messages" d="Compact fits more on the screen and leaves out the avatars."><Seg label="Messages" value={s.compact} options={[[false, 'Comfortable'], [true, 'Compact']]} set={(compact) => put({ compact })} /></Row></>;
 }
-function Privacy({ files }) {
+function Privacy({ v, files }) {
   const [h, setH] = useState(helpers()), [f, setF] = useState(null);
   useEffect(() => { call('fileSettings').then(setF); const t = setInterval(() => setH(helpers()), 1500); return () => clearInterval(t); }, []);
   return <><Row t="Usage tracking" d="There is none. This app never reports what you do."><b>None</b></Row>
-    <Row t="Your messages" d="They go straight from PC to PC, encrypted on the way. Everyone in a server keeps a copy of what they may read. No company stores them." />
+    <Row t="Your messages" d="They go straight from PC to PC, encrypted on the way. Everyone in a server keeps a copy of what they may read. No company stores them. Private messages are only on your PC and on the PC of the person you write with." />
+    <Tog t="Private messages from everyone" d="Anyone you share a server with can write to you. When off, only people you already have a private chat with can." on={v.dm.allow} set={(on) => call('allowDm', on)} />
+    {v.dm.blocked.map((p) => <Row key={p.pub} t={`${p.name} is blocked`} d="Their private messages do not reach you."><button class="btn" onClick={() => call('blockPerson', p.pub, false)}>Unblock</button></Row>)}
     <Row t="Your IP address" d="Hidden. Yapyard never shows it, and nobody can look it up in the app. Your PCs still connect directly, so a person with special network tools could find it. Only join servers of people you trust." />
     <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other, together with address servers of Cloudflare and Google. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
     <Row t="Online GIFs" d="On by default. When on, KLIPY gets your IP address when GIFs load, and the words you search for. You can turn it off."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>

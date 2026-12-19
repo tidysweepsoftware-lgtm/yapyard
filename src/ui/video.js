@@ -11,8 +11,8 @@ export const keep = (o) => { Object.assign(set, o); localStorage.video = JSON.st
 const subs = new Set(), tell = () => { for (const f of subs) f(); };
 export const onVideo = (f) => { subs.add(f); return () => subs.delete(f); };
 
-/** What the screens show. `screen` and `cam` are this PC's own, `pick` is whose screen is watched (null: nobody, undefined: whoever shares first). */
-export const now = { screen: null, cam: null, pick: undefined, problem: '', slow: [] };
+/** What the screens show. `screen` and `cam` are this PC's own, `picks` is whose streams this person chose to watch. Nothing starts by itself. */
+export const now = { screen: null, cam: null, picks: new Set(), problem: '', slow: [] };
 let room = null, seen = false, front = true, height = 0, timer = null, av1 = { make: false, show: false };
 const remote = new Map(), asks = new Map(), told = new Map(), lines = new Map();
 const say = (what) => { now.problem = what; tell(); };
@@ -20,21 +20,27 @@ const able = async (f, type) => { try { const r = await navigator.mediaCapabilit
 const ready = Promise.all([able('encodingInfo', 'video/AV1'), able('decodingInfo', 'video/AV1')]).then(([make, show]) => { av1 = { make, show }; });
 
 const others = () => room?.people.filter((p) => !p.me) ?? [], mine = () => room?.people.find((p) => p.me);
-/** Whose screen is on show. */
-export function watched() { const l = others().filter((p) => p.s); return now.pick === null ? null : l.find((p) => p.pub === now.pick) ?? (now.pick === undefined || !l.some((p) => p.pub === now.pick) ? l[0] : null) ?? null; }
+/** The people whose streams are on show. */
+export const watched = () => others().filter((p) => p.s && now.picks.has(p.pub));
+/** Who watches the stream of this person. */
+export const viewers = (pub) => room?.people.filter((p) => p.pub !== pub && p.w.includes(pub)) ?? [];
 export const screenOf = (p) => p.ids.map((id) => remote.get('screen' + room?.srv + id)).find((s) => s?.getVideoTracks().length) ?? null;
 export const camOf = (p) => p.me ? now.cam?.stream ?? null : p.ids.map((id) => remote.get('cam' + room?.srv + id)).find((s) => s?.getVideoTracks().length) ?? null;
-/** Choose whose screen to watch. Null closes it. */
-export const watch = (pub) => { now.pick = pub; ask(); tell(); };
+/** Watch a stream, alone or beside the others. */
+export const watch = (pub, add) => { if (!add) now.picks.clear(); now.picks.add(pub); picked(); };
+export const unwatch = (pub) => { now.picks.delete(pub); picked(); };
+const picked = () => { ask(); post(); voice.relink(); tell(); };
+let posted = '';
+function post() { const l = watched().map((p) => p.pub).sort(), key = l.join(); if (room && key !== posted) { posted = key; call('watching', l).catch(() => { posted = '?'; }); } }
 /** The call is on screen or not. The height of the small pictures decides how large cameras are sent. */
 export const looking = (on, h = 0) => { seen = on; height = Math.round(h * devicePixelRatio); ask(); };
 
 /* ---- telling others what is looked at here ---- */
 function ask() {
-  if (!room) return; const w = watched();
+  if (!room) return; const w = new Set(watched());
   for (const p of others()) for (const id of p.ids) {
     // 2: picture and sound, 1: sound only, because the chat is open
-    const m = { s: w?.pub === p.pub ? (seen && front ? 2 : 1) : 0, c: seen && front && p.c ? Math.max(1, height) : 0, a: av1.show }, key = JSON.stringify(m);
+    const m = { s: w.has(p) ? (seen && front ? 2 : 1) : 0, c: seen && front && p.c ? Math.max(1, height) : 0, a: av1.show }, key = JSON.stringify(m);
     if (told.get(id) !== key && pcOf(room.srv, id)) { told.set(id, key); watchTo(room.srv, id, m).catch(() => told.delete(id)); }
   }
 }
@@ -123,6 +129,8 @@ export async function share(source, { h, fps, sound }) {
   try { await tellRoom(); } catch (e) { stop('screen', true); return say(e.message); }
   if (now.screen?.stream === stream) now.screen.told = true; tick(); feed(); tell();
 }
+/** The computer sound of the own stream, for everyone who watches. */
+export function hush(off) { const s = now.screen; if (!s) return; s.quiet = off; for (const t of s.stream.getAudioTracks()) t.enabled = !off; tell(); }
 /** Another size or frame rate, without stopping. */
 export async function quality(o) {
   const s = now.screen; if (!s) return; Object.assign(s, o); lines.clear(); await s.stream.getVideoTracks()[0].applyConstraints(size(s.h, s.fps)).catch((e) => console.warn('size', e.message)); feed(); tell(); await tellRoom().catch(() => {});
@@ -150,11 +158,12 @@ const tick = () => { const on = !!room; if (on && !timer) timer = setInterval(wa
 /** Follows the call. */
 voice.hooks.sync = (v) => {
   const was = room; room = v; const same = was && v && was.srv === v.srv && was.ch === v.ch;
-  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.pick = undefined; now.slow = []; now.problem = ''; }
-  if (room) { const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); }
+  if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (was) sendTo(k, was.srv, [], null); end(x.stream); } told.clear(); lines.clear(); asks.clear(); now.picks.clear(); posted = ''; now.slow = []; now.problem = ''; }
+  // A stream that ended is not watched any more. The next one of the same person waits for a click again.
+  if (room) { for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); }
   tick(); tell();
 };
-/** The sound of the watched screen joins the mix of voices. */
-voice.hooks.more = () => { const w = room && watched(), s = w && w.ids.map((id) => remote.get('screen' + room.srv + id)).find((x) => x?.getAudioTracks().length); return s ? [{ key: 'screen' + w.pub, stream: s, vol: voice.set.vol['s:' + w.pub] ?? 1 }] : []; };
+/** The sound of every watched stream joins the mix of voices. */
+voice.hooks.more = () => room ? watched().flatMap((w) => { const s = w.ids.map((id) => remote.get('screen' + room.srv + id)).find((x) => x?.getAudioTracks().length); return s ? [{ key: 'screen' + w.pub, stream: s, vol: voice.set.vol['s:' + w.pub] ?? 1 }] : []; }) : [];
 /** For the tests. */
-window.video = { now, set, remote, lines, share, camera, quality, stop, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };
+window.video = { now, set, remote, lines, share, camera, quality, hush, watch, unwatch, viewers, stop, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };

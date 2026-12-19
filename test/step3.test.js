@@ -129,3 +129,7 @@ test('editing the text of a message with files keeps the files', async () => {
   a.node.edit(id, m, 'new text'); await until(() => last(b, id, ch).x === 'new text', 'the edit'); assert.equal(last(b, id, ch).f.length, 1); assert.equal(last(b, id, ch).f[0].st, 'here'); b.node.files.sweep(); assert.equal(last(b, id, ch).f[0].st, 'here');
   a.node.edit(id, m, ''); await until(() => last(b, id, ch).x === '', 'no text'); assert.equal(last(b, id, ch).f[0].st, 'here'); assert.ok(fs.readFileSync(b.node.files.source('m', id, m, 0)?.path ?? b.store.files()[0].path).equals(data));
 });
+test('a file in a private chat', async () => {
+  const { ps: [a, b, c] } = await party(['a', 'b', 'c']), id = a.node.dm.open(b.node.pub), bytes = make(2 * MB + 5); const m = await send(a, id, 'dm', { bytes, name: 'private.bin' }, 'for you');
+  await until(() => b.node.srv.has(id) && last(b, id, 'dm')?.x === 'for you', 'message'); b.node.files.get(id, m, 0, true); await until(() => last(b, id, 'dm').f[0].st === 'here', 'file'); assert.ok(fs.readFileSync(path.join(b.own, 'private.bin')).equals(Buffer.from(bytes))); assert.equal(c.node.srv.has(id), false);
+});

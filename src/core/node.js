@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { b64, checkInvite, idOf, invitePub, inviteProof, isPub, makeLink, newIdentity, newKey, open, pairKeys, pubOf, readLink, rid, seal, signer, unb64, userIdOf, verify } from './crypto.js';
 import { Files } from './files.js';
 import { readEntries } from './filekit.js';
+import { DM, Private } from './private.js';
 import { Voice } from './voice.js';
 import { isPicture } from './picture.js';
 import { COLORS, LIMIT, MODERATOR, PERMS, ServerState, cleanName, feedKey, isEmoji, order, personKey } from './server-state.js';
@@ -24,14 +25,14 @@ export class Node {
     this.jwk = identity ?? newIdentity();
     this.pub = pubOf(this.jwk); this.uid = userIdOf(this.pub); this.sign = signer(this.jwk); this.pair = pairKeys(this.jwk);
     this.profile = store.get('profile', null);
-    this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this);
+    this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this); this.dm = new Private(this);
     for (const s of store.servers()) this.load(s);
     this.files = new Files({ node: this, ...files }); this.files.start();
   }
 
   /* ---- starting and stopping ---- */
   load(info) {
-    const st = new ServerState(info.id), heads = new Map();
+    const st = new ServerState(info.id, info.dm ? { people: info.dm, names: { [info.dm.find((p) => p !== this.pub)]: info.peer?.name } } : null), heads = new Map();
     const evs = this.store.events(info.id).map((r) => this.parse(r));
     for (const e of evs) if (e.seq > (heads.get(e.feed)?.seq ?? 0)) heads.set(e.feed, { seq: e.seq, id: e.id, lam: e.lam });
     st.rebuild(evs);
@@ -40,7 +41,7 @@ export class Node {
     this.srv.set(info.id, s);
     return s;
   }
-  start() { for (const s of this.srv.values()) if (!s.info.left) this.net.join({ srv: s.info.id, topic: s.info.topic }); }
+  start() { for (const s of this.srv.values()) if (!s.info.left && !s.info.off) this.net.join({ srv: s.info.id, topic: s.info.topic }); }
   stop() { this.files.stop(); for (const s of this.srv.values()) for (const t of Object.values(s.timers)) clearTimeout(t); }
   parse(r) { const p = JSON.parse(r.p); return { ...p, id: r.id, feed: `${p.by}/${p.dev}`, rts: r.rts, rx: r.rx, x: r.x }; }
   need(id) { const s = this.srv.get(id); if (!s) throw oops('This server is not on this PC.'); return s; }
@@ -237,6 +238,7 @@ export class Node {
     if (fs.length) this.must(s, 'files');
     this.writeText(s, 'msg', ch, { ch, ...(fs.length ? { f: fs.length } : {}) }, fs.length ? x + '\0' + JSON.stringify(fs) : x);
     this.files.sent(files);
+    if (s.info.dm) this.dm.announce(s);
     this.markRead(id, ch);
   }
   message(s, m) { const r = s.st.byId.get(m); if (!r || r.del || !s.st.canSee(this.pub, r.ch)) throw oops('This message was deleted.'); return r; }
@@ -301,6 +303,7 @@ export class Node {
     const b = this.body(s, m);
     return { id: m.id, ch: m.ch, by: m.by, x: b ? b.x : null, ping: m.by !== this.pub && this.pings(s, b?.x), f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...m.re].map(([e, set]) => ({ e, n: set.size, mine: set.has(this.pub), who: [...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?') })) };
   }
+  people() { return this.dm.people(picOf); }
   markRead(id, ch) {
     const s = this.srv.get(id), l = s?.st.messages.get(ch); if (!l?.length) return;
     const top = l.reduce((m, x) => Math.max(m, x.rx), 0);
@@ -357,6 +360,7 @@ export class Node {
       return;
     }
     if (typeof m.k === 'string' && m.k[0] === 'f') return void (peer.ok && this.files.receive(s, peerId, peer, m));
+    if (m.k === 'dm') return void (peer.ok && !s.info.dm && this.dm.asked(peer.pub));
     if (m.k === 'v') return void (peer.ok && this.voice.receive(s, peer, m));
     if (m.k === 'want' && peer.ok && Array.isArray(m.l)) {
       const l = m.l.slice(0, CHUNK).map((i) => s.st.byId.get(i)).filter((x) => x?.raw).map((x) => [x.id, x.raw]);
@@ -380,7 +384,7 @@ export class Node {
   /** Says what just arrived, for notifications. Only what this person can read and has not read yet. */
   tellNews(s, ids) {
     const l = ids.map((i) => s.st.byId.get(i)).filter((m) => m && !m.del && this.visible(s, m.ch) && m.rx > (s.read[m.ch] ?? 0)).sort(order);
-    if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, ping: this.pings(s, b?.x), channel: s.st.channels.get(m.ch).name, name: s.st.members.get(m.by)?.name ?? '?', text: b ? words(b.x) || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
+    if (l.length) this.onNews(s.info.id, s.st.name || s.info.name, l.map((m) => { const b = this.body(s, m); return { ch: m.ch, ...(s.info.dm ? { dm: true } : {}), ping: this.pings(s, b?.x), channel: s.st.channels.get(m.ch).name, name: s.info.dm ? this.dm.who(s).name : s.st.members.get(m.by)?.name ?? '?', text: b ? words(b.x) || b.f.map((f) => f?.n).filter(Boolean).join(', ') || 'A file' : 'New message' }; }));
   }
 
   /** Decides whether the other side may read this server. */
@@ -396,7 +400,7 @@ export class Node {
     peer.ok = true;
     this.send(s, peerId, { k: 'have', v: this.vec(s) });
     this.fill(s, peerId, peer);
-    this.files.peerReady(s, peerId); this.voice.tell(s, peerId);
+    this.files.peerReady(s, peerId); this.voice.tell(s, peerId); if (!s.info.dm) this.dm.met(peer.pub);
     this.onChange(s.info.id);
   }
   vec(s) { const v = {}; for (const [f, h] of s.heads) v[f] = h.seq; return v; }
@@ -446,9 +450,9 @@ export class Node {
 
   /* ---- what the window shows ---- */
   view(id, ch, limit = 100) {
-    const servers = [...this.srv.values()].map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
-    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
-    const s = this.srv.get(id); if (!s) return out;
+    const servers = [...this.srv.values()].filter((s) => !s.info.dm).map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
+    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
+    const s = this.srv.get(id); if (!s || s.info.off) return out; const dm = s.info.dm ? this.dm.who(s) : null;
     const online = new Set([this.pub, ...[...s.peers.values()].filter((p) => p.ok).map((p) => p.pub)]);
     const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id) } : {}) }));
     const cur = channels.find((c) => c.id === ch && c.kind === 'text') ?? channels.find((c) => c.kind === 'text');
@@ -458,9 +462,10 @@ export class Node {
     const members = [...s.st.members].filter(([, m]) => m.active).map(([pub, m]) => ({ pub, key: personKey(pub), status: m.status ?? '', pic: picOf(m.pic), name: m.name, color: m.color, tint: tint(pub), roles: s.st.rolesOf(pub).map((r) => r.id), below: pub !== s.st.owner && s.st.rank(pub) < rank, owner: pub === s.st.owner, online: online.has(pub), hush: !!m.hush, me: pub === this.pub }))
       .sort((a, b) => b.owner - a.owner || a.name.localeCompare(b.name));
     const who = {}; for (const [pub, m] of s.st.members) who[pub] = { name: m.name, color: m.color, pic: picOf(m.pic), tint: tint(pub), gone: !m.active };
+    if (dm) { const w = who[dm.pub], m = members.find((x) => x.pub === dm.pub), o = { name: dm.name, color: dm.color, pic: picOf(dm.pic) }; Object.assign(w, o); Object.assign(m, o, { online: dm.online }); }
     const readers = cur ? members.filter((m) => !m.me && s.st.canSee(m.pub, cur.id)) : [];
     const mine = list.findLast((m) => m.by === this.pub && m.feed === s.feed);
-    out.server = { id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, problem: s.problem, out: this.isOut(s),
+    out.server = { id: s.info.id, name: dm?.name ?? (s.st.name || s.info.name), dm: dm && { pub: dm.pub, name: dm.name, color: dm.color, status: dm.status, online: dm.online }, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, problem: s.problem, out: this.isOut(s),
       can: Object.fromEntries(PERMS.map((p) => [p, s.st.can(this.pub, p)])),
       roles: [...s.st.roles.values()].sort((a, b) => b.pos - a.pos).map((r) => ({ id: r.id, name: r.name, color: r.color, perms: [...r.perms], below: r.pos < rank, n: members.filter((m) => r.id === 'all' || m.roles.includes(r.id)).length })), peers: [...s.peers].map(([pid, p]) => ({ id: pid, pub: p.pub, ok: p.ok })),
       channels, channel: cur ?? null, members, who, total: list.length, messages: list.slice(-limit).map((m) => this.show(s, m)),
@@ -475,4 +480,4 @@ export class Node {
   unreadPings(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del && this.pings(s, this.body(s, m)?.x)), 0); }
   unread(s, ch) { const r = s.read[ch] ?? 0; return (s.st.messages.get(ch) ?? []).reduce((n, m) => n + (m.rx > r && m.by !== this.pub && !m.del), 0); }
 }
-export { TAG };
+export { DM, TAG };

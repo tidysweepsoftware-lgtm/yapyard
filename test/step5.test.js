@@ -31,3 +31,11 @@ test('steps go from the chosen quality down', () => {
   for (const s of STEPS.slice(0, 6)) { const l = steps(s.h, s.fps); assert.equal(l[0], s); assert.ok(l.every((x, i) => !i || (x.h <= l[i - 1].h && x.max < l[i - 1].max && x.fps <= s.fps))); assert.equal(step(l, 0), l.length - 1); assert.equal(step(l, 1e9), 0); }
   assert.deepEqual([mbps(1440, 60), mbps(1080, 60), mbps(720, 30)], [14, 8, 3]); assert.deepEqual([camStep(1).h, camStep(200).h, camStep(400).h, camStep(5000).h], [180, 180, 360, 1440]);
 });
+test('everyone learns who watches which stream', async () => {
+  const { a, b, id, v } = await two(), w = (p, n) => man(p, id, v, n).w; b.node.voice.video([1080, 60], false); await wait(30); assert.deepEqual([w(a, 'P0'), w(b, 'P0')], [[], []], 'nobody watches by themselves');
+  a.node.voice.watching([b.node.pub, b.node.pub]); await wait(30); assert.deepEqual([w(a, 'P0'), w(b, 'P0')], [[b.node.pub], [b.node.pub]]);
+  a.node.voice.state(true, false); await wait(30); assert.deepEqual(w(b, 'P0'), [b.node.pub], 'muting keeps it');
+  a.node.voice.watching([]); await wait(30); assert.deepEqual(w(b, 'P0'), []);
+  a.node.voice.watching([b.node.pub]); a.node.voice.leave(); await wait(5); a.node.voice.join(id, v); await wait(30); assert.deepEqual(w(b, 'P0'), [], 'a new call starts without it');
+  for (const bad of ['x', null, [1, {}, 'y'.repeat(500)], { length: 3 }]) { a.node.voice.me.w = bad; assert.doesNotThrow(() => a.node.voice.tell(a.node.srv.get(id))); await wait(10); assert.deepEqual(w(b, 'P0'), []); }
+});

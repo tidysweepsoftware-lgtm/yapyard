@@ -174,6 +174,7 @@ const CALLS = {
     if (r.status >= 400 && r.status < 500) throw shown(ourKey ? 'KLIPY did not accept the search. Try again later.' : 'KLIPY did not accept the search. Check the key in Settings, Files.');
     if (!r.ok) throw shown('KLIPY has a problem. Try again later.'); return readGifs(await r.json().catch(() => null)).list;
   },
+  openDm: (pub) => node.dm.open(pub), closeDm: (id) => node.dm.close(id), blockPerson: (pub, on) => node.dm.block(pub, on === true), allowDm: (on) => node.dm.put({ allow: on === true }), people: () => node.people(),
   createServer: (name) => node.createServer(name),
   joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), voiceState: (m, d) => node.voice.state(m, d),
   appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, lastBackup: () => store.get('backup', 0),
@@ -182,7 +183,7 @@ const CALLS = {
   showLicenses: () => { const f = path.join(app.getPath('temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
   showData: () => { shell.openPath(app.getPath('userData')); },
   ...(testing ? { testNotes: () => said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
-  videoState: (s, c) => node.voice.video(s, c),
+  videoState: (s, c) => node.voice.video(s, c), watching: (l) => node.voice.watching(l),
   sources: async () => {
     const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen'));
     return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); return { id: x.id, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
