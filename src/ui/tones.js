@@ -1,4 +1,5 @@
-// The eight sounds everyone has. The app makes them itself, so nothing has to be sent and nobody's recording is used.
+// The sounds everyone has. They lie in the folder "sounds" and were chosen by the owner, see HANDOVER.md.
+// Below them are the eight that versions before 1.0.13 have. They are only played when a friend with such a version presses one.
 const RATE = 48000;
 async function draw(seconds, fn) { const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE); fn(c); return level(await c.startRendering()); }
 /** Brings every sound to about the same loudness, also ones that friends send. */
@@ -18,7 +19,14 @@ function brass(c, f, t, len, v, bend = 0, wob = 0) {
   const g = env(c, t, 0.03, len, 0.12, v), lp = filter(c, 'lowpass', 500, 1.5); lp.frequency.setValueAtTime(400, t); lp.frequency.linearRampToValueAtTime(f * 7, t + 0.07); lp.frequency.linearRampToValueAtTime(f * 4, t + 0.07 + len); lp.connect(g); g.connect(c.destination);
   for (const d of [-5, 5]) { const o = osc(c, 'sawtooth', f, t, t + len + 0.3, lp); o.detune.value = d; if (bend) o.frequency.linearRampToValueAtTime(f * bend, t + len); if (wob) { const l = c.createOscillator(), a = c.createGain(); l.frequency.value = 5.5; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(wob, t + 0.35); l.connect(a).connect(o.detune); l.start(t); l.stop(t + len + 0.3); } }
 }
+const load = async (id) => level(await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await (await fetch(new URL(`sounds/${id}.mp3`, location.href))).arrayBuffer()));
 export const BASIC = [
+  ['running', 'Why you running?', '🏃'], ['nani', 'Nani', '😲'], ['mission-failed', 'Mission failed', '❌'], ['explosion', 'Explosion', '💥'],
+  ['fireball', 'Fireball', '🔥'], ['digging', 'Digging a hole', '⛏️'], ['run-away', 'Run away, little girl', '🐺'],
+  ['im-dead', 'That’s it, I’m dead', '💀'], ['me-lord', 'Yes, me lord', '👑'], ['more-work', 'More work', '🔨'], ['guess-i-can', 'I guess I can', '🤷'],
+  ['uwu', 'UwU', '🥺'], ['yee', 'Yee', '🤠'], ['music', 'Music', '🎵'],
+].map(([id, name, emoji]) => ({ id, name, emoji, make: () => load(id) }));
+export const OLD = [
   ['airhorn', 'Airhorn', '📯', 1.9, (c) => { for (const [t, l] of [[0, 0.13], [0.22, 0.13], [0.44, 1.15]]) { const g = env(c, t, 0.012, l, 0.1, 0.3), bp = filter(c, 'peaking', 1500, 0.8); bp.gain.value = 9; bp.connect(g); g.connect(c.destination); for (const f of [440, 523, 659, 880]) { const o = osc(c, 'sawtooth', f * 0.96, t, t + l + 0.2, bp); o.frequency.linearRampToValueAtTime(f, t + 0.04); o.frequency.setValueAtTime(f, t + l); o.frequency.linearRampToValueAtTime(f * 0.93, t + l + 0.1); } } }],
   ['drumroll', 'Drum roll', '🥁', 3.1, (c) => { const b = noise(c, 1); for (let t = 0, i = 0; t < 1.75; t += 0.042, i++) { const v = 0.12 + t * 0.26 + (i % 2 ? 0 : 0.05); hit(c, b, t, 2200, 0.6, 0.07, v); const g = env(c, t, 0.001, 0, 0.06, v * 0.7); osc(c, 'triangle', 190, t, t + 0.1, g); g.connect(c.destination); } const s = c.createBufferSource(), h = filter(c, 'highpass', 4200), g = env(c, 1.8, 0.002, 0, 1.2, 0.5); s.buffer = b; s.loop = true; s.connect(h).connect(g).connect(c.destination); s.start(1.8); s.stop(3.05); const k = env(c, 1.8, 0.002, 0, 0.28, 0.9), o = osc(c, 'sine', 130, 1.8, 2.2, k); o.frequency.exponentialRampToValueAtTime(48, 1.95); k.connect(c.destination); }],
   ['trombone', 'Sad trombone', '🎺', 3.2, (c) => { [[233.1, 0.36], [220, 0.36], [207.7, 0.36], [196, 1.35]].reduce((t, [f, l], i) => { brass(c, f, t, l, 0.35, i === 3 ? 0.94 : 0.985, i === 3 ? 45 : 0); return t + l + 0.1; }, 0); }],

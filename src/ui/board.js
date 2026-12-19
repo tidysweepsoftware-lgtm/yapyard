@@ -2,9 +2,10 @@
 // The eight basic ones are made on the spot. Someone's own sound is fetched from them the first time it is played.
 import { call } from './base.jsx';
 import { onSound, soundTo, bytesTo } from './transport.js';
-import { BASIC, level } from './tones.js';
+import { BASIC, OLD, level } from './tones.js';
 import * as voice from './voice.js';
 export { BASIC };
+const STOCK = [...BASIC, ...OLD];
 
 export const LIMIT = { s: 10, bytes: 400_000, name: 24, own: 48 };
 export const set = { vol: 0.6, others: true, ...(() => { try { return JSON.parse(localStorage.board ?? '{}'); } catch { return {}; } })() };
@@ -31,7 +32,7 @@ export async function unpack(all) {
   await dec.flush().catch((e) => { bad ??= e; }); if (dec.state !== 'closed') dec.close(); if (bad || !n) throw bad ?? new Error('empty'); const b = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: 48000 }); let at = 0; for (const f of parts) { b.copyToChannel(f[0], 0, at); b.copyToChannel(f[1] ?? f[0], 1, at); at += f[0].length; } return level(b);
 }
 async function sound(id) {
-  if (ready.has(id)) return ready.get(id); const b = BASIC.find((x) => x.id === id), own = now.own.some((x) => x.id === id); if (!b && !own) return null;
+  if (ready.has(id)) return ready.get(id); const b = STOCK.find((x) => x.id === id), own = now.own.some((x) => x.id === id); if (!b && !own) return null;
   const p = b ? b.make() : call('soundData', id).then((d) => unpack(new Uint8Array(d))); ready.set(id, p); p.catch(() => ready.delete(id)); return p;
 }
 
@@ -56,12 +57,13 @@ const text = (s, n) => typeof s === 'string' ? [...s.replace(/[\p{C}]/gu, '')].s
 onSound(async (srv, peer, m, bytes) => {
   const p = person(srv, peer); if (!p) return;
   if (bytes) { // asked for below
-    const w = waiting.get(peer + m); waiting.delete(peer + m); if (!w) return; try { const b = await unpack(bytes); ready.set(m, b); for (const k of ready.keys()) { if (ready.size <= 80) break; if (!BASIC.some((x) => x.id === k)) ready.delete(k); } const q = person(srv, peer); if (q?.b && !q.hush && set.others && performance.now() - w.at < (q.far ? 15000 : 6000)) start(q.pub, b, w); } catch (e) { console.warn('sound', e.message); } return;
+    const w = waiting.get(peer + m); waiting.delete(peer + m); if (!w) return; try { const b = await unpack(bytes); ready.set(m, b); for (const k of ready.keys()) { if (ready.size <= 80) break; if (!STOCK.some((x) => x.id === k)) ready.delete(k); } const q = person(srv, peer); if (q?.b && !q.hush && set.others && performance.now() - w.at < (q.far ? 15000 : 6000)) start(q.pub, b, w); } catch (e) { console.warn('sound', e.message); } return;
   }
-  if (m?.k === 'need' && now.own.some((x) => x.id === m.id)) { if (performance.now() - (last.get(peer + m.id) ?? -1e9) < 5000) return; last.set(peer + m.id, performance.now()); return bytesTo(srv, peer, new Uint8Array(await call('soundData', m.id)), m.id).catch(() => {}); }
+  const stock = BASIC.some((x) => x.id === m?.id); // a friend with an older version does not have these yet
+  if (m?.k === 'need' && (stock || now.own.some((x) => x.id === m.id))) { if (performance.now() - (last.get(peer + m.id) ?? -1e9) < 5000) return; last.set(peer + m.id, performance.now()); return bytesTo(srv, peer, stock ? await pack(await sound(m.id)) : new Uint8Array(await call('soundData', m.id)), m.id).catch(() => {}); }
   // The sender's app already checked, but an altered one might not.
   if (m?.k !== 'play' || !p.b || p.hush || !set.others || typeof m.id !== 'string' || !/^[\w-]{3,24}$/.test(m.id)) return; const t = performance.now(); if (t - (last.get(peer) ?? -1e9) < 250) return; last.set(peer, t);
-  const x = { name: text(m.name, LIMIT.name) || 'Sound', emoji: text(m.emoji, 8) }, b = ready.get(m.id) ?? (BASIC.some((y) => y.id === m.id) ? sound(m.id) : null);
+  const x = { name: text(m.name, LIMIT.name) || 'Sound', emoji: text(m.emoji, 8) }, b = ready.get(m.id) ?? (STOCK.some((y) => y.id === m.id) ? sound(m.id) : null);
   if (b) return start(p.pub, await b, x); waiting.set(peer + m.id, { ...x, at: t }); soundTo(srv, peer, { k: 'need', id: m.id }).catch(() => {});
 }, (peer, id) => waiting.has(peer + id));
 voice.hooks.gone = () => { for (const k of [...live.keys()]) if (k !== 'preview') stop(k); waiting.clear(); };
@@ -81,4 +83,4 @@ export async function add(buf, name, emoji) { const bytes = await pack(buf); awa
 export const change = async (id, o) => { await call('changeSound', id, o); await load(); };
 export const drop = async (id) => { await call('dropSound', id); ready.delete(id); await load(); };
 /** For the tests. */
-window.board = { now, set, live, ready, BASIC, play, preview, pack, unpack, sound };
+window.board = { OLD, read, now, set, live, ready, BASIC, play, preview, pack, unpack, sound };

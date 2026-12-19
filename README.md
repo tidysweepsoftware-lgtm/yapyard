@@ -28,7 +28,7 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too. Paid streaming services like Netflix are black for viewers.
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
-- **Soundboard** with eight sounds, and room for your own.
+- **Soundboard** with 14 sounds, and room for your own.
 - **Import from Discord:** channels, categories, roles and permissions from a server template link, and up to three months of messages with your own bot.
 
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.
@@ -75,6 +75,7 @@ npm run installer   # makes dist\Yapyard-Setup-<version>.exe
 | `src/main` | The Electron side: window, storage, tray, notifications and backup |
 | `src/ui` | The window, connections, voice and video |
 | `noise` | The two noise canceling models and their licenses |
+| `sounds` | The standard sounds of the soundboard |
 | `test` | `*.test.js` run with `npm test`. The `*.mjs` files start real copies of the app and let them talk to each other. |
 
 ## Help
@@ -86,6 +87,8 @@ More apps: [tidysweepsoftware.com](https://tidysweepsoftware.com).
 ## License
 
 Yapyard is free and open source under the [Apache License 2.0](LICENSE).
+
+The license does not cover the recordings in `sounds`. They belong to their owners.
 
 The noise canceling models are unchanged and keep their own licenses: DPDFNet-2 by Ceva (Apache-2.0) and FastEnhancer-S by
 AHN Sung Hwan (MIT). It is made with Electron, [Trystero](https://github.com/dmotz/trystero), Preact, ONNX Runtime and Koffi.
