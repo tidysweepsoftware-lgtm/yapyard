@@ -8,6 +8,8 @@ import { Connection } from './doctor.jsx';
 import { VideoSettings } from './share.jsx';
 import { BoardSettings } from './board.jsx';
 import { helpers } from './transport.js';
+import { now as relay, open } from './relay.js';
+import { useRelay } from './relay.jsx';
 import { chime } from './voice.js';
 
 const PAGES = [['Profile'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['About']];
@@ -78,15 +80,16 @@ function Looks() {
     <Row t="Messages" d="Compact fits more on the screen and leaves out the avatars."><Seg label="Messages" value={s.compact} options={[[false, 'Comfortable'], [true, 'Compact']]} set={(compact) => put({ compact })} /></Row></>;
 }
 function Privacy({ v, files }) {
+  useRelay();
   const [h, setH] = useState(helpers()), [f, setF] = useState(null);
   useEffect(() => { call('fileSettings').then(setF); const t = setInterval(() => setH(helpers()), 1500); return () => clearInterval(t); }, []);
   return <><Row t="Usage tracking" d="There is none. This app never reports what you do."><b>None</b></Row>
-    <Row t="Your messages" d="They go straight from PC to PC, encrypted on the way. Everyone in a server keeps a copy of what they may read. No company stores them. Private messages are only on your PC and on the PC of the person you write with." />
+    <Row t="Your messages" d="They go from PC to PC, encrypted all the way. Everyone in a server keeps a copy of what they may read. No company stores them. Private messages are only on your PC and on the PC of the person you write with." />
     <Tog t="Private messages from everyone" d="Anyone you share a server with can write to you. When off, only people you already have a private chat with can." on={v.dm.allow} set={(on) => call('allowDm', on)} />
     {v.dm.blocked.map((p) => <Row key={p.pub} t={`${p.name} is blocked`} d="Their private messages do not reach you."><button class="btn" onClick={() => call('blockPerson', p.pub, false)}>Unblock</button></Row>)}
-    <Row t="Your IP address" d="Hidden. Yapyard never shows it, and nobody can look it up in the app. Your PCs still connect directly, so a person with special network tools could find it. Only join servers of people you trust." />
+    {relay.off ? <Row t="Your IP address" d="Yapyard never shows it, and nobody can look it up in the app. Your PCs connect directly, so a person with special network tools could find it, also with an old invite link. Only join servers of people you trust, and share invites only with them." /> : <Row t="Your IP address" d={open() ? 'Visible right now, because you connect directly while the relay is not available. People in your servers can find it out.' : 'Hidden from everyone you chat with. Everything goes through a relay of Cloudflare. It sees your IP address, but it cannot read or hear anything: all of it is encrypted between you and your friends.'}><b>{open() ? 'Visible' : 'Hidden'}</b></Row>}
     <Row t="Public helpers" d="They only help your PC and your friends’ PCs find each other, together with address servers of Cloudflare and Google. They see your IP address, but never your chats."><b>{h.all ? `${h.open} of ${h.all} answering` : 'Not needed yet'}</b></Row>
-    <Row t="Online GIFs" d="On by default. When on, KLIPY gets your IP address when GIFs load, and the words you search for. You can turn it off."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
+    <Row t="Online GIFs" d="On by default. Searches go through our own small server, so KLIPY gets only the words. KLIPY gets your IP address when GIFs load. You can turn it off."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
     <Row t="Link previews" d="On by default. When you write a link, your PC reads that page, so the website gets your IP address. Friends who read your message do not contact it. Playing a video in the chat connects you to YouTube."><button class="btn" onClick={files}>{f?.links ? 'On' : 'Off'}</button></Row>
     <Row t="Updates" d="To find new versions, Yapyard asks GitHub when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn it off in General." />
     <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;

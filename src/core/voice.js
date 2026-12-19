@@ -1,6 +1,8 @@
 // Who is in which voice channel. This is live news between copies that are online, never part of a server's history.
 // The sound itself goes from window to window. This part decides who may be heard and who may hear.
 export const ROOM = 10;
+/** A short break, like a lost connection or a restart, does not start the timer of a call again. */
+const BREAK = 60_000, LONGEST = 30 * 86400_000;
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 
 const shape = (s) => Array.isArray(s) && [720, 1080, 1440].includes(s[0]) && [30, 60].includes(s[1]) ? [s[0], s[1]] : null;
@@ -14,13 +16,23 @@ export class Voice {
   may(s, pub, ch) { const c = s.st.channels.get(ch); return !!c && !c.gone && c.kind === 'voice' && s.st.canSee(pub, ch) && s.st.can(pub, 'join') && s.st.allowed(pub, c.talk); }
   /** Everyone in a channel, first come first. The same on every PC, so all agree on who was too late for a full room. */
   all(s, ch) {
-    const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, w: v.w, e: v.e, at: v.at, ids: o?.ids ?? (id ? [id] : []) }); };
+    const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, w: v.w, e: v.e, at: v.at, from: v.from ?? null, ids: o?.ids ?? (id ? [id] : []) }); };
     if (this.me?.srv === s.info.id && this.me.ch === ch) add(this.node.pub, this.me);
     for (const [id, p] of s.peers) if (p.ok && p.voice?.ch === ch && p.pub !== this.node.pub && this.may(s, p.pub, ch)) add(p.pub, p.voice, id);
     return [...best.values()].sort((a, b) => a.at - b.at || (a.pub < b.pub ? -1 : 1));
   }
   people(s, ch) { return this.all(s, ch).slice(0, ROOM); }
 
+  /** Since when at least two people are in a channel, in the time of this PC. People tell each other how long it has been, because clocks differ. */
+  since(s, ch) { const l = this.people(s, ch), t = l.map((p) => p.from).filter(Boolean); return l.length > 1 && t.length ? Math.min(...t) : null; }
+  clock(s) {
+    const v = this.me; if (v?.srv !== s.info.id) return; const now = this.node.now(), two = this.people(s, v.ch).length > 1, was = v.from;
+    if (!two) { if (v.from && !v.alone) { v.alone = now; this.tell(s); } return; }
+    if (v.alone && now - v.alone > BREAK) v.from = null; const back = v.alone; v.alone = 0;
+    // The longest time counts. Small differences are only the way through the network.
+    const first = this.since(s, v.ch); if (!v.from) v.from = first ?? now; else if (first < v.from - 2000) v.from = first;
+    if (back || v.from !== was) this.tell(s);
+  }
   join(srv, ch, { m = false, d = false } = {}) {
     const s = this.node.need(srv);
     if (!this.may(s, this.node.pub, ch)) throw oops('Your roles do not allow joining this voice channel.');
@@ -28,8 +40,8 @@ export class Voice {
     if (this.people(s, ch).length >= ROOM) throw oops(`This voice channel is full. It has room for ${ROOM} people.`);
     this.leave(); this.why = '';
     // Later than everyone already here, even when this PC's clock is behind.
-    this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, w: [], e: [], at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
-    this.tell(s); this.node.onChange(srv);
+    this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, w: [], e: [], from: null, alone: 0, at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
+    this.tell(s); this.clock(s); this.node.onChange(srv);
   }
   leave(why = '') {
     const was = this.me; if (!was) return; this.me = null; this.why = why;
@@ -61,15 +73,15 @@ export class Voice {
   tell(s, only) {
     const v = this.me?.srv === s.info.id ? this.me : null;
     for (const [id, p] of s.peers) if (p.ok && (!only || only === id)) {
-      const say = v && s.st.canSee(p.pub, v.ch) ? { k: 'v', ch: v.ch, m: v.m, d: v.d, at: v.at, ...(v.s ? { s: v.s, e: v.e } : {}), ...(v.c ? { c: true } : {}), ...(v.w?.length ? { w: v.w } : {}) } : { k: 'v', ch: null }, key = JSON.stringify(say);
+      const say = v && s.st.canSee(p.pub, v.ch) ? { k: 'v', ch: v.ch, m: v.m, d: v.d, at: v.at, ...(v.s ? { s: v.s, e: v.e } : {}), ...(v.c ? { c: true } : {}), ...(v.w?.length ? { w: v.w } : {}) } : { k: 'v', ch: null }, key = JSON.stringify([say, say.ch && !v.alone && v.from]);
       if (p.told === key || (!p.told && !say.ch)) continue;
-      p.told = key; this.node.send(s, id, say);
+      p.told = key; this.node.send(s, id, say.ch && v.from && !v.alone ? { ...say, t: Math.max(0, this.node.now() - v.from) } : say);
     }
   }
   receive(s, peer, v) {
     const ok = typeof v.ch === 'string' && v.ch.length <= 24 && Number.isSafeInteger(v.at) && v.at > 0;
-    peer.voice = ok ? { ch: v.ch, m: v.m === true, d: v.d === true, s: shape(v.s), c: v.c === true, w: names(v.w), e: Array.isArray(v.e) ? names(v.e) : null, at: v.at } : null;
-    this.check(s); this.node.onChange(s.info.id);
+    peer.voice = ok ? { ch: v.ch, m: v.m === true, d: v.d === true, s: shape(v.s), c: v.c === true, w: names(v.w), e: Array.isArray(v.e) ? names(v.e) : null, at: v.at, from: Number.isFinite(v.t) && v.t >= 0 && v.t <= LONGEST ? this.node.now() - v.t : null } : null;
+    this.check(s); this.clock(s); this.node.onChange(s.info.id);
   }
   /** After any change: still allowed, and still within the room's size? */
   check(s) {
@@ -84,6 +96,6 @@ export class Voice {
   }
   view() {
     const v = this.me, s = v && this.node.srv.get(v.srv); if (!s) return null;
-    return { srv: v.srv, ch: v.ch, at: v.at, name: s.st.channels.get(v.ch)?.name ?? '', server: s.st.name || s.info.name, people: this.show(s, v.ch) };
+    return { srv: v.srv, ch: v.ch, at: v.at, from: this.since(s, v.ch), name: s.st.channels.get(v.ch)?.name ?? '', server: s.st.name || s.info.name, people: this.show(s, v.ch) };
   }
 }

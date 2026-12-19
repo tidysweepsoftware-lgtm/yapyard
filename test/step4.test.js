@@ -77,3 +77,18 @@ test('a private voice channel for one person', async () => {
   assert.deepEqual(inside(a, id, ch), ['P1']); assert.equal(V(c, id).channels.some((x) => x.id === ch), false); assert.throws(() => c.node.voice.join(id, ch), /do not allow/);
   a.node.saveChannel(id, { ch, name: 'Just us', kind: 'voice', see: [key(c)] }); await wait(250); assert.deepEqual(inside(a, id, ch), []); assert.equal(V(b, id).channels.some((x) => x.id === ch), false); assert.equal(V(c, id).channels.some((x) => x.id === ch), true);
 });
+
+test('the timer of a call starts with the second person and is the same for everyone', async () => {
+  const { all: [a, b, c], id, v } = await crowd(3), from = (p) => V(p, id).channels.find((x) => x.id === v).from, near = (x, y, what) => assert.ok(Math.abs(x - y) < 1500, what);
+  let t = 1_000_000; const at = (p, d) => { const real = p.node.now; p.node.now = () => real() + t + d; }; at(a, 0); at(b, 7_200_000); at(c, -3_600_000); // three PCs whose clocks are wrong
+  a.node.voice.join(id, v); await wait(30); assert.equal(from(a), null); assert.equal(from(b), null);
+  t += 500_000; const start = a.node.now(); b.node.voice.join(id, v); await wait(60); near(from(a), start, 'starts when the second person comes'); near(b.node.now() - from(b), 0, 'b'); near(c.node.now() - from(c), 0, 'someone outside sees it too');
+  t += 600_000; c.node.voice.join(id, v); await wait(60); for (const p of [a, b, c]) near(p.node.now() - from(p), 600_000, 'the third person sees the whole time');
+  a.node.voice.leave(); await wait(40); near(c.node.now() - from(c), 600_000, 'goes on when the first person leaves'); b.node.voice.leave(); await wait(40); assert.equal(from(c), null);
+  t += 20_000; b.node.voice.join(id, v); await wait(60); near(c.node.now() - from(c), 620_000, 'a short break does not count'); b.node.voice.leave(); await wait(40);
+  t += 90_000; a.node.voice.join(id, v); await wait(60); near(c.node.now() - from(c), 0, 'a new call starts at zero'); near(a.node.now() - from(a), 0, 'on both sides');
+});
+test('a wrong time from someone else is not taken over', async () => {
+  const { all: [a, b], id, v } = await crowd(2); a.node.voice.join(id, v); await wait(20); const s = raw(a, id), peer = [...s.peers.values()][0];
+  for (const t of [-5, NaN, 'x', 1e15]) { a.node.voice.receive(s, peer, { k: 'v', ch: v, at: 5, t }); assert.equal(peer.voice.from, null); }
+});

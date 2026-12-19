@@ -334,7 +334,7 @@ export class Node {
     s.peers.set(peerId, { uid: userId, pub: null, ok: false, vec: {} });
     this.hello(s, peerId); this.onChange(id);
   }
-  peerLeave(id, peerId) { const s = this.srv.get(id); if (s?.peers.delete(peerId)) { this.files.peerLeave(id, peerId); this.onChange(id); } }
+  peerLeave(id, peerId) { const s = this.srv.get(id); if (s?.peers.delete(peerId)) { this.files.peerLeave(id, peerId); this.voice.clock(s); this.onChange(id); } }
   data(id, peerId, r, bytes) { return this.files.data(id, peerId, r, bytes); }
 
   receive(id, peerId, m) {
@@ -454,7 +454,7 @@ export class Node {
     const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
     const s = this.srv.get(id); if (!s || s.info.off) return out; const dm = s.info.dm ? this.dm.who(s) : null;
     const online = new Set([this.pub, ...[...s.peers.values()].filter((p) => p.ok).map((p) => p.pub)]);
-    const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id) } : {}) }));
+    const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id), from: this.voice.since(s, c.id) } : {}) }));
     const cur = channels.find((c) => c.id === ch && c.kind === 'text') ?? channels.find((c) => c.kind === 'text');
     const list = cur ? (s.st.messages.get(cur.id) ?? []).filter((m) => !m.del) : [];
     for (const m of list.slice(-Math.min(limit, 100))) if (m.f) this.files.want(s, m);

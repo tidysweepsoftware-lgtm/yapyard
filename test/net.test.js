@@ -31,3 +31,7 @@ test('a strict router shows by different answers', async () => {
   const server = (port) => new Promise((ok) => { const s = dgram.createSocket('udp4'); s.on('message', (q, r) => { const a = Buffer.alloc(32); a.writeUInt16BE(0x0101, 0); a.writeUInt16BE(12, 2); q.copy(a, 4, 4, 20); a.writeUInt16BE(0x20, 20); a.writeUInt16BE(8, 22); a[25] = 1; a.writeUInt16BE(port ^ 0x2112, 26); [203, 0, 113, 7].forEach((x, i) => { a[28 + i] = x ^ [0x21, 0x12, 0xa4, 0x42][i]; }); s.send(a, r.port, r.address); }); s.bind(0, '127.0.0.1', () => ok(s)); });
   const l = [await server(4000), await server(4000), await server(4001)], at = (s) => ['127.0.0.1', s.address().port]; let r = await outside(4, [at(l[0]), at(l[1])]); assert.deepEqual([r.answers, r.strict, r.ports[0]], [2, false, '203.0.113.7:4000']); r = await outside(4, [at(l[0]), at(l[2])]); assert.equal(r.strict, true); r = await outside(4, [['127.0.0.1', 9]], 300); assert.equal(r.answers, 0); l.forEach((s) => s.close());
 });
+test('through the relay, the check talks about the relay and not about the router', () => {
+  const v = (o) => verdict({ ...base, strict: true, walled: false, relay: 'ok', ...o });
+  assert.match(v({}).head, /looks fine/); assert.equal(v({}).fix, null); assert.ok(!v({}).list.some((x) => ['rt', 'fw', 'udp'].includes(x.k))); for (const relay of ['nopass', 'down']) assert.match(v({ relay }).head, /relay is not available/); assert.match(v({ helpers: 0 }).head, /helpers/); assert.match(v({ walled: true }).text, /newest version/); assert.match(v({ relay: null, walled: true }).head, /router/);
+});

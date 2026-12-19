@@ -1,11 +1,10 @@
 import esbuild from 'esbuild';
 import fs from 'node:fs';
-import { pack } from './src/main/pack.js';
 fs.mkdirSync('dist-ui', { recursive: true });
 for (const f of ['index.html', 'style.css']) fs.copyFileSync('src/ui/' + f, 'dist-ui/' + f);
 for (const f of ['icon.png', 'tray.png']) fs.copyFileSync('build/' + f, 'dist-ui/' + f);
-// The key for the online GIF search. It is not in the public source; without it the app asks for one.
-for (const f of ['klipy.key', 'gifs.bin']) fs.rmSync('dist-ui/' + f, { force: true }); if (fs.existsSync('build/klipy.key')) fs.writeFileSync('dist-ui/gifs.bin', pack(fs.readFileSync('build/klipy.key', 'utf8').trim())); else console.warn('No build/klipy.key: online GIFs will ask for a key.');
+// Earlier versions had the GIF key in here. Nothing like that may be in the app again.
+for (const f of ['klipy.key', 'gifs.bin']) fs.rmSync('dist-ui/' + f, { force: true });
 // Windows has no country flags, and the newest emoji may not show on every PC yet.
 const groups = JSON.parse(fs.readFileSync('node_modules/unicode-emoji-json/data-by-group.json', 'utf8'));
 fs.writeFileSync('dist-ui/emoji.json', JSON.stringify(groups.map((g) => [g.name, g.emojis.filter((e) => +e.emoji_version <= 15.1 && !e.name.startsWith('flag ')).map((e) => [e.emoji, e.name.toLowerCase()])])));

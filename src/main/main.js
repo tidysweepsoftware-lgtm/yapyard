@@ -16,7 +16,7 @@ import { Notes } from './notes.js';
 import { Sounds } from './sounds.js';
 import { isBackup, lock as lockFile, unlock as unlockFile } from './backup.js';
 import { readLink as readWeb } from '../core/links.js';
-import { unpack } from './pack.js';
+import { Help, RELAY } from './help.js';
 import { Updater } from './update.js';
 import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
 
@@ -43,8 +43,9 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 protocol.registerSchemesAsPrivileged([{ scheme: 'yapfile', privileges: { standard: true, secure: true, stream: true } }]);
 
 const testing = !!process.env.P2PCHAT_HOME; // a throw-away folder: no tray icon, no real notifications
-let updater, win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
+let updater, help, win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
 function findLink(args) { const a = args.find((x) => /^(yapyard|p2pchat):\/\//i.test(x)); return a && readLink(a) ? a : null; }
+const relayOn = testing ? !!process.env.P2PCHAT_HELP : RELAY; // tests can bring a relay of their own
 const tell = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
 
 function identity(dir) {
@@ -66,10 +67,9 @@ function changed(id) {
   timer ??= setTimeout(() => { timer = null; tell('changed', [...pending]); pending = new Set(); }, 30);
 }
 
-// Our KLIPY key is put into the built app only (build/klipy.key). Without it, a person can enter their own.
-let ourKey = ''; try { ourKey = unpack(fs.readFileSync(path.join(root, 'dist-ui', 'gifs.bin'))); } catch { /* built from the public source */ }
+// The app holds no KLIPY key. Our helper server asks for it. Somebody who entered a key of their own can still search when that server is away.
 const prefs = () => ({ dir: process.env.P2PCHAT_HOME ? path.join(base, 'Downloads') : app.getPath('downloads'), auto: 25 * 2 ** 20, online: true, links: true, days: 0, room: 5, key: '', ...store.get('files', {}) });
-const showPrefs = () => { const p = prefs(); return { dir: p.dir, auto: p.auto, online: p.online, links: p.links, key: !!(ourKey || p.key), ours: !!ourKey, used: node.files.used() }; };
+const showPrefs = () => { const p = prefs(); return { dir: p.dir, auto: p.auto, online: p.online, links: p.links, key: !!p.key, used: node.files.used() }; };
 const setPrefs = (o) => { store.set('files', { ...store.get('files', {}), ...o }); changed(); return showPrefs(); };
 const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encryptString(t).toString('base64') : 'p' + t, unlock = (t) => t[0] === 'e' ? safeStorage.decryptString(Buffer.from(t.slice(1), 'base64')) : t.slice(1);
 
@@ -182,11 +182,13 @@ const CALLS = {
   setFileSettings: (o) => setPrefs({ ...(typeof o.auto === 'number' ? { auto: o.auto } : {}), ...(typeof o.online === 'boolean' ? { online: o.online } : {}), ...(typeof o.links === 'boolean' ? { links: o.links } : {}), ...(typeof o.key === 'string' ? { key: o.key.trim() ? lock(o.key.trim()) : '' } : {}) }),
   chooseFolder: async () => { const r = await dialog.showOpenDialog(win, { title: 'Save files to', defaultPath: prefs().dir, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? showPrefs() : setPrefs({ dir: r.filePaths[0] }); },
   searchGifs: async (q) => {
-    const p = prefs(); const key = ourKey || (p.key && unlock(p.key)), words = String(q ?? '').trim().slice(0, 100); if (!p.online || !key) throw shown('Online search is off.');
+    const p = prefs(), key = p.key && unlock(p.key), words = String(q ?? '').trim().slice(0, 100); if (!p.online) throw shown('Online search is off.');
+    const j = await help.gifs(words); if (j.result === true) return readGifs(j).list;
+    if (!key) throw shown(j.error === 'busy' ? 'Too many GIF searches right now. Try again in a minute.' : 'The GIF search is not available right now. Your own GIFs still work.');
     const ask = new URLSearchParams({ ...(words && { q: words }), page: '1', per_page: '24', content_filter: 'medium', format_filter: 'webp,gif' });
     let r; try { r = await web.fetch(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/gifs/${words ? 'search' : 'trending'}?${ask}`, { credentials: 'omit', signal: AbortSignal.timeout(15000) }); } catch { throw shown('KLIPY could not be reached. Check your internet connection.'); }
     if (r.status === 429) throw shown('Too many GIF searches right now. Try again in a few minutes.');
-    if (r.status >= 400 && r.status < 500) throw shown(ourKey ? 'KLIPY did not accept the search. Try again later.' : 'KLIPY did not accept the search. Check the key in Settings, Files.');
+    if (r.status >= 400 && r.status < 500) throw shown('KLIPY did not accept the search. Check the key in Settings, Files.');
     if (!r.ok) throw shown('KLIPY has a problem. Try again later.'); return readGifs(await r.json().catch(() => null)).list;
   },
   openDm: (pub) => node.dm.open(pub), closeDm: (id) => node.dm.close(id), blockPerson: (pub, on) => node.dm.block(pub, on === true), allowDm: (on) => node.dm.put({ allow: on === true }), people: () => node.people(),
@@ -207,6 +209,8 @@ const CALLS = {
   /** A very small fresh picture of one screen or window. */
   glance: async (id) => { if (typeof id !== 'string' || !/^(screen|window):/.test(id)) return null; const x = (await desktopCapturer.getSources({ types: [id.split(':')[0]], thumbnailSize: { width: 64, height: 36 } })).find((y) => y.id === id); return !x || x.thumbnail.isEmpty() ? null : x.thumbnail.toBitmap(); },
   pickSource: (id, sound) => { source = typeof id === 'string' && /^(screen|window):/.test(id) ? { id, sound: !!sound } : null; },
+  relay: () => ({ off: !relayOn, ice: help.pass?.ice ?? [], why: help.why, call: !!node.voice.me }),
+  relayNow: () => help.renew(true),
   netCheck: () => netLook(router), fixFirewall: () => fixFirewall(),
   openPort: async (port) => { const r = await router.let(port); return r && { ip: r.ip, port: r.port }; }, closePort: (port) => router.shut(port),
   watchAudio: (on) => watchAudio(on === true, (s) => tell('audio', s)),
@@ -324,6 +328,9 @@ app.whenReady().then(() => {
   powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', fresh);
   // Tests bring their own server and key. The normal app trusts only the built-in key.
   updater = new Updater({ version: app.getVersion(), dir: path.join(dir, 'update'), exe: process.execPath, mode: () => look().updates, fetch: (...a) => web.fetch(...a), onChange: changed, quit: () => { keepCall(); quitting = true; app.quit(); }, ...(testing && process.env.P2PCHAT_UPDATE ? JSON.parse(process.env.P2PCHAT_UPDATE) : {}) });
+  // The pass is worth nothing after two days, and is locked for the Windows user like every other secret.
+  help = new Help({ fetch: (...a) => web.fetch(...a), load: () => { try { return JSON.parse(unlock(store.get('pass', ''))); } catch { return null; } }, save: (p) => store.set('pass', lock(JSON.stringify(p))), ...(testing && process.env.P2PCHAT_HELP ? JSON.parse(process.env.P2PCHAT_HELP) : {}) });
+  if (relayOn) help.start();
   createWindow(); setTray(); keepBoot(); if (!testing && app.isPackaged) updater.start();
 });
 app.on('before-quit', () => { quitting = true; });

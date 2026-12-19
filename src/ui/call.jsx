@@ -1,4 +1,5 @@
 // The call on screen: the big view, the list under a voice channel, the buttons, and the voice settings.
+import { open as shown } from './relay.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, IB, Icon, Seg, tint } from './base.jsx';
 import { Pop, rectOf } from './panels.jsx';
@@ -12,6 +13,13 @@ export const useSound = () => { const [, n] = useState(0); useEffect(() => voice
 const state = (p) => p.hush ? 'Muted by a moderator' : p.d ? 'Deafened' : p.m ? 'Muted' : '';
 const Marks = ({ p, s }) => <>{(p.m || p.hush) && <Icon n="micoff" s={s} />}{p.d && <Icon n="headoff" s={s} />}</>;
 
+const two = (n) => String(n).padStart(2, '0');
+export const span = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${two(m)}:${two(s % 60)}` : `${two(m)}:${two(s % 60)}`; };
+/** How long at least two people have been in the call. */
+export function Timer({ from }) {
+  const [, n] = useState(0); useEffect(() => { if (!from) return; const t = setInterval(() => n((x) => x + 1), 1000); return () => clearInterval(t); }, [!from]);
+  return from ? <time class="timer" role="timer" title="How long this call has been going">{span(Date.now() - from)}</time> : null;
+}
 export function InChannel({ people, live, open }) {
   const now = useSound();
   return <div class="inv">{people.map((p) => <button key={p.pub} title={state(p) || undefined} onClick={() => open(p.pub)} onContextMenu={(e) => { e.preventDefault(); open(p.pub); }}><span class={live && now.talking.has(p.pub) ? 'ring' : ''}><Avatar id={p.pub} color={p.color} s={22} /></span><span class="nm">{p.name}</span>{p.c && <Icon n="cam" s={14} />}<Marks p={p} s={14} />{p.s && <span class="shr">Sharing</span>}</button>)}</div>;
@@ -24,7 +32,7 @@ const Noise = () => { const now = useSound(), on = voice.set.noise !== 'off'; re
 export function Status({ v, show }) {
   const now = useSound(), [ms, setMs] = useState(null), ids = v.people.filter((p) => !p.me).flatMap((p) => p.ids), key = ids.join();
   useEffect(() => { let live = true; const f = async () => { const l = (await Promise.all(ids.map((id) => ping(v.srv, id)))).filter((x) => x != null); if (live) setMs(l.length ? Math.round(l.reduce((a, b) => a + b) / l.length) : null); }; f(); const t = setInterval(f, 4000); return () => { live = false; clearInterval(t); }; }, [v.srv, key]);
-  return <div class={`vcard call ${now.problem ? '' : 'ok'}`} role="status"><button onClick={show} title="Show the call"><strong>In {v.name}</strong><small>{now.problem ? 'Listening only' : !ids.length ? v.server : ms == null ? 'Connecting' : `Direct, ${ms} ms`}</small></button><Noise /><IB icon="hang" label="Leave voice" class="bad" onClick={voice.leave} /></div>;
+  return <div class={`vcard call ${now.problem ? '' : 'ok'}`} role="status"><button onClick={show} title="Show the call"><strong>In {v.name} <Timer from={v.from} /></strong><small>{now.problem ? 'Listening only' : !ids.length ? v.server : ms == null ? 'Connecting' : `${shown() ? 'Direct' : 'IP addresses hidden'}, ${ms} ms`}</small></button><Noise /><IB icon="hang" label="Leave voice" class="bad" onClick={voice.leave} /></div>;
 }
 const Volume = ({ pub, name = 'Volume for you' }) => { useSound(); const v = voice.set.vol[pub] ?? 1; return <label class="vol"><span>{name}</span><input type="range" min="0" max="200" step="5" value={Math.round(v * 100)} aria-label={name} onInput={(e) => voice.volume(pub, e.target.value / 100)} /><b>{Math.round(v * 100)}%</b></label>; };
 
@@ -51,7 +59,7 @@ export function Call({ v, srv, hush }) {
   const inside = (pub) => w.some((x) => x.pub === pub) || (big && pub === self.pub), sheet = of && <StreamMenu key={ctx.n} p={of} x={ctx.x} y={ctx.y} close={() => setCtx(null)} change={() => setDlg(true)} />;
   const info = (x) => state(x) || (!x.me && !now.linked.has(x.pub) ? 'Connecting' : x.me ? 'You' : '');
   const tile = (x) => { const ask = (e) => setPop({ pub: x.pub, at: rectOf(e.currentTarget.querySelector('.av') ?? e.currentTarget) }), cam = x.c && video.camOf(x); return <div key={x.pub} class={`tile ${now.talking.has(x.pub) ? 'talk' : ''} ${cam ? 'cam' : ''}`} onContextMenu={(e) => { if (!x.me) { e.preventDefault(); ask(e); } }}>{cam && <Vid key={cam.id} stream={cam} mirror={x.me} />}<button class="face" disabled={x.me} aria-label={x.name} onClick={ask} data-keep>{!cam && <Avatar id={x.pub} color={x.color} s={88} />}<span class="nm" style={{ color: tint(srv.who[x.pub]) }}><span>{x.name}</span><Marks p={x} s={16} /></span>{!cam && <small>{info(x)}</small>}</button>{snd.on.has(x.pub) && <span class="plays" role="status"><b>{snd.on.get(x.pub).emoji}</b>{snd.on.get(x.pub).name}</span>}{x.s && <span class="tag">Sharing</span>}</div>; };
-  return <main class="main"><div class="chead"><Icon n="vol" s={22} /><strong>{v.name}</strong><span class="topic">{n === 1 ? 'Only you so far' : `${n} people, connected directly`}</span></div>
+  return <main class="main"><div class="chead"><Icon n="vol" s={22} /><strong>{v.name}</strong><Timer from={v.from} /><span class="topic">{n === 1 ? 'Only you so far' : `${n} people${shown() ? ', connected directly' : ''}`}</span></div>
     <div class="voice">{note && <p class="vnote" role="alert">{note}</p>}
       {open > 0 && <Stages n={open}>{w.map((x) => <Stage key={x.pub} p={x} menu={menu}>{of?.pub === x.pub && sheet}</Stage>)}{big && <Stage key="own" p={{ ...self, s: [own.h, own.fps] }} own={own.stream} menu={menu} close={() => setLarge(false)}>{of?.me && sheet}</Stage>}</Stages>}{open > 0 && offers.length > 0 && <div class="offers">{offers.map((x) => <Offer key={x.pub} p={x} menu={menu} slim />)}</div>}<Tiles n={n + (open ? 0 : offers.length) + (own && !big ? 1 : 0)} low={open > 0} size={(h) => video.looking(true, h)}>{!open && offers.map((x) => <Offer key={'o' + x.pub} p={x} menu={menu} />)}{v.people.map(tile)}{own && !big && <div key="own" class="tile cam scr" onContextMenu={(e) => menu(e, self)}><Eye pub={self.pub} /><Vid key={own.stream.id} stream={own.stream} /><button class="face" aria-label="Make your stream larger" title="Make larger" onClick={() => setLarge(true)}><span class="nm"><span>Your stream</span></span></button></div>}</Tiles>
       {voice.set.ptt && <p class="vnote soft">{voice.set.key ? `Hold ${voice.set.key.name} to talk` : 'Push to talk is on, but no key is chosen. Choose one in Settings, Voice.'}</p>}{err && <p class="err" role="alert">{err}</p>}

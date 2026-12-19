@@ -1,13 +1,14 @@
 // Runs the connection check by itself when a friend is online but cannot be reached, and does what can be done without asking.
 import { call } from './base.jsx';
 import { helpers, walls } from './transport.js';
+import { now as relay, open } from './relay.js';
 import { verdict } from '../core/verdict.js';
 
 export const now = { busy: false, fixing: false, v: null, note: '', at: 0, until: 0 };
 const subs = new Set(), tell = () => { for (const f of subs) f(); };
 export const onDoctor = (f) => { subs.add(f); return () => subs.delete(f); };
 let facts = null, lost = 0;
-const judge = () => { if (facts && Date.now() > now.until) now.v = verdict({ ...facts, online: navigator.onLine, helpers: helpers().open, walled: walls().length > 0 }); };
+const judge = () => { if (facts && Date.now() > now.until) now.v = verdict({ ...facts, online: navigator.onLine, helpers: helpers().open, walled: walls().length > 0, relay: open() ? null : relay.st }); };
 export async function check() {
   if (now.busy) return; now.busy = true; tell();
   try { facts = await call('netCheck'); judge(); now.at = Date.now(); } catch (e) { console.warn('check', e.message); now.note = 'The check did not work. Try again.'; }

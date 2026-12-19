@@ -1,18 +1,25 @@
 // The pipe to other people. Public Nostr relays only help two copies find each other: what passes through them
-// is encrypted with a password made from the server's secret meeting place. Everything after that goes directly, over WebRTC.
+// is encrypted with a password made from the server's secret meeting place. Everything after that goes over WebRTC, through a relay
+// that cannot read it, so nobody sees the IP address of anyone else. See relay.js.
 import { joinRoom, getRelaySockets } from 'trystero';
+import { config, open, ready } from './relay.js';
 
 /** The router is asked to open a path when a connection is not there after a few seconds. Once that was needed, it is asked at once. */
 export const wide = (on) => { if (on) localStorage.router = '1'; return localStorage.router === '1'; };
 /** Voice is sent with a spare copy of each piece (RED), so one lost packet is not heard. */
+const LITERAL = /^(\d+\.\d+\.\d+\.\d+|[0-9a-f:.]*:[0-9a-f:.]*)$/i, hostOf = (line) => String(line).split(' ')[4] ?? '';
 class Pc extends RTCPeerConnection {
-  constructor(...a) {
-    super(...a); this.ports = new Map(); this.addEventListener('signalingstatechange', () => { if (this.signalingState === 'stable') settled?.(); this.widen(); });
+  /** The rule is set here, below everything else, so no other part can open a direct path by mistake. */
+  constructor(o) {
+    super({ ...o, ...config() }); this.shut = !open(); this.ports = new Map(); this.addEventListener('signalingstatechange', () => { if (this.signalingState === 'stable') settled?.(); this.widen(); });
     this.addEventListener('icecandidate', ({ candidate: c }) => { if (c?.protocol === 'udp' && c.type === 'host' && c.port > 1023 && this.ports.size < 6 && !this.ports.has(c.port)) { this.ports.set(c.port, { mid: c.sdpMid, line: c.sdpMLineIndex, ufrag: c.usernameFragment, asked: false }); this.widen(); } });
   }
+  /** A name instead of an address would make this PC look it up, and whoever owns the name could see that. */
+  addIceCandidate(c, ...r) { return this.shut && c?.candidate && !LITERAL.test(hostOf(c.candidate)) ? Promise.resolve() : super.addIceCandidate(c, ...r); }
+  setRemoteDescription(d, ...r) { return super.setRemoteDescription(this.shut && d?.sdp ? { type: d.type, sdp: d.sdp.split('\r\n').filter((l) => !l.startsWith('a=candidate:') || LITERAL.test(hostOf(l))).join('\r\n') } : d, ...r); }
   /** Offers the friend one more address: the port the router has opened. Only once a real person is at the other end. */
   widen() {
-    if (!this.remoteDescription || this.connectionState === 'connected' || this.connectionState === 'closed') return;
+    if (this.shut || !this.remoteDescription || this.connectionState === 'connected' || this.connectionState === 'closed') return;
     if (!wide() && !this.late) { this.later ??= setTimeout(() => { this.late = true; this.widen(); }, 4000); return; }
     for (const [port, p] of this.ports) if (!p.asked) { p.asked = true; host.call('openPort', port).then((r) => {
       if (!r) return; if (this.connectionState === 'closed') return host.call('closePort', port); p.open = true; wide(true);
@@ -50,9 +57,9 @@ const hex = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-2
 const queue = (srv, fn) => { const p = (jobs.get(srv) ?? Promise.resolve()).then(fn).catch((e) => console.error('room', e)); jobs.set(srv, p); return p; };
 
 async function join({ srv, topic }) {
-  if (rooms.has(srv)) return;
+  await ready; if (rooms.has(srv)) return;
   const identity = { userId: me.uid, signPubJwk: me.jwk, sign: async (payload) => new Uint8Array(await host.sign(payload)) };
-  const room = joinRoom({ appId: APP, password: await hex('password|' + topic), identity, rtcPolyfill: Pc, relayConfig: { warnOnRelayFailure: false } }, await hex('room|' + topic));
+  const room = joinRoom({ appId: APP, password: await hex('password|' + topic), identity, rtcPolyfill: Pc, rtcConfig: { get iceServers() { return config().iceServers; } }, relayConfig: { warnOnRelayFailure: false } }, await hex('room|' + topic));
   const look = room.makeAction('w'), word = room.makeAction('s'), tune = room.makeAction('sd'), action = room.makeAction('m'), file = room.makeAction('f'), asked = new Set();
   rooms.set(srv, { room, look, word, tune, action, file, asked, topic });
   action.onMessage((m, { peerId }) => { if (m?.k === 'fx') asked.delete(peerId + m.r); host.net({ k: 'msg', srv, peer: peerId, m }); });
@@ -76,6 +83,8 @@ async function leave(srv) {
   await r.room.leave();
 }
 
+/** Meets everyone again, with the rules of now. Without `all`, only where nobody is connected yet. */
+export const rejoin = (all) => { for (const [srv, r] of [...rooms]) if (all || !Object.keys(r.room.getPeers()).length) queue(srv, async () => { if (!rooms.has(srv)) return; await leave(srv); await join({ srv, topic: r.topic }); }); };
 export function startNet(info) {
   me = info;
   host.onNet((o) => {
