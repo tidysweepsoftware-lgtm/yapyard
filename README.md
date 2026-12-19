@@ -4,15 +4,21 @@
 
 # Yapyard
 
+<a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Setup.exe"><img src="docs/download.svg" alt="Download for Windows" width="290"></a>
+
 **A free, open-source chat app for you and your friends. Your PCs connect directly, without a company in the middle.**
-
-### The download is coming soon
-
-We are testing Yapyard with friends first. The source code is here already.
 
 For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
+[Website](https://tidysweepsoftware.com/apps/yapyard.html) &nbsp;·&nbsp; [All versions](https://github.com/tidysweepsoftware-lgtm/yapyard/releases)
+
 </div>
+
+## Install
+
+1. Press **Download for Windows** above and open the file.
+2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. Yapyard is not code-signed yet.
+3. At the end, the setup asks for Windows Firewall. Choose **Yes**, so your friends can reach your PC.
 
 ## What it does
 
@@ -25,7 +31,7 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Import from Discord:** channels, categories, roles and permissions from a server template link.
 
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.
-> Details can still change before the first release.
+> Please report what does not work.
 
 ## Good to know
 
