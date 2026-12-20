@@ -44,7 +44,7 @@ app.setPath('userData', data); if (LINUX) { fs.mkdirSync(data, { recursive: true
 // The graphics card can only be left out before the app starts, so this choice is a small file and not in the database.
 const gpuFile = path.join(data, 'no-gpu'), noGpu = fs.existsSync(gpuFile); if (noGpu) app.disableHardwareAcceleration();
 // Windows shows notifications under the name of the program with this id. A package from the Store has its own.
-if (!family) app.setAppUserModelId('com.tidysweepsoftware.p2pchat');
+if (!family) app.setAppUserModelId('com.tidysweepsoftware.p2pchat' + (process.env.P2PCHAT_HOME ? '.test' : '')); // A test copy must not share the taskbar button of the installed app.
 // A call that comes back after the window reloads must be heard without a click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Chromium can make AV1 on the graphics card, but leaves it off on Windows for calls.
@@ -119,12 +119,12 @@ function notify(n) {
 }
 const held = new Set();
 /* ---- the red number on the taskbar ----
-   Windows can lose a change while the taskbar is busy or the window is hidden. So it is said again a little later, and whenever the window comes up. */
+   Windows can lose a change while the taskbar is busy or the window is hidden. So it is said again a little later, and whenever the window comes up or goes away. */
 const mark = { n: 0, pic: null, t: [], said: [] };
 function paintMark() {
   if (LINUX) app.setBadgeCount(mark.n); // only some desktops show it
-  if (process.platform !== 'win32' || !win || win.isDestroyed()) { if (testing) mark.said.push(mark.n); return; }
-  win.setOverlayIcon(mark.pic, mark.n ? `${mark.n} unread` : ''); if (testing) mark.said.push(mark.n);
+  if (testing) return void mark.said.push(mark.n); if (process.platform !== 'win32' || !win || win.isDestroyed()) return;
+  win.setOverlayIcon(mark.pic, mark.n ? `${mark.n} unread` : '');
 }
 function setMark(n, pic) {
   mark.n = n; mark.pic = n && typeof pic === 'string' && pic.startsWith('data:image/png') ? nativeImage.createFromDataURL(pic) : null;
@@ -251,6 +251,7 @@ const CALLS = {
   ...(testing ? { testLoad: () => app.getAppMetrics().map((p) => [p.serviceName ?? p.type, Math.round(p.cpu.percentCPUUsage * 10) / 10]), testNotes: () => said, testOpened: () => opened, testMarks: () => mark.said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
   videoState: (s, c, x) => node.voice.video(s, c, x), watching: (l) => node.voice.watching(l), seenBy: (l) => node.voice.seenBy(l), farSay: (srv, peer, m) => node.bridge.hand(srv, peer, m),
   sources: async () => {
+    if (testing && process.env.P2PCHAT_SOURCES) return JSON.parse(process.env.P2PCHAT_SOURCES); // made-up screens, so a test never captures the real ones
     if (WAYLAND) return [{ id: 'portal', portal: true, black: '', screen: true, name: 'What you chose', pic: '', icon: '' }];
     const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen')), films = new Map((await windows()).map((w) => [w.id, service(w.title, w.kind)]));
     return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); const black = n < 0 ? films.get(Number(x.id.split(':')[1])) ?? '' : ''; return { id: x.id, black, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: black || x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
@@ -321,7 +322,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame && !e.url.startsWith(PLAYER)) e.preventDefault(); });
   for (const e of ['query-session-end', 'session-end']) win.on(e, () => { quitting = true; });
-  for (const e of ['show', 'restore', 'focus']) win.on(e, () => setTimeout(paintMark, 300).unref());
+  for (const e of ['show', 'restore', 'focus', 'minimize', 'hide', 'blur']) win.on(e, () => setTimeout(paintMark, 300).unref());
   win.on('close', (e) => {
     if (!quitting && look().tray && tray) {
       e.preventDefault(); if (LINUX) return void hasTray().then((x) => { if (x) win.hide(); else win.minimize(); }); win.hide(); if (store.get('told', false)) return; store.set('told', true);

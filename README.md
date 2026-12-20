@@ -50,6 +50,7 @@ The Linux version is new. It was used for real calls and screen sharing on Bazzi
 - **Several PCs, one account:** your PC shows a code that works once and for 24 hours. Type it on the other PC, and your servers,
   private chats, messages and what you have read stay the same on both. They sync directly, whenever both are on.
 - **Reports and community rules:** report a message, a person, a server or a problem. You read the whole report first and send it as your own email. Yapyard keeps no logs. Everybody agrees to the [community rules](https://tidysweepsoftware.com/rules/yapyard) and the [terms of use](https://tidysweepsoftware.com/terms/yapyard) before the first start.
+- **What’s new:** a page in the app that lists what every version brought.
 - **Import from Discord:** channels, categories, roles and permissions from a server template link, and up to three months of messages with your own bot.
 
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.

@@ -9,6 +9,7 @@ export const NAMES = ['Orange', 'Blue', 'Green', 'Pink', 'Yellow', 'Purple', 'Re
 export const SRV = ['#b4552d', '#3f6f8f', '#6a4a9c', '#3f7d58', '#9c3f5d', '#7a6a2c'];
 export const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export const ICONS = {
+  horn: 'M4 10v4.500h3.500L17 19V5.500L7.500 10zM8 14.500l1.300 5h2.700l-1.200-3.700M19.500 10.200a3 3 0 0 1 0 4',
   pc: 'M3 5h18v11.5H3zM9 20h6M12 16.5V20',
   help: 'M12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM9.600 9.600a2.450 2.450 0 1 1 3.600 2.150c-.8.45-1.200.95-1.200 1.750M12 16.400h.01',
   chat: 'M5.500 5h13A1.500 1.500 0 0 1 20 6.500v8a1.500 1.500 0 0 1-1.500 1.500H11l-4.500 3.500V16h-1A1.500 1.500 0 0 1 4 14.500v-8A1.500 1.500 0 0 1 5.500 5zM8 9h8M8 12h5',

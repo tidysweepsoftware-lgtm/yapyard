@@ -12,21 +12,22 @@ import { now as relay, open } from './relay.js';
 import { useRelay } from './relay.jsx';
 import { chime } from './voice.js';
 import { HowTo } from './howto.jsx';
+import { News } from './news.jsx';
 import { MyDevices } from './devices.jsx';
 import { Reports } from './report.jsx';
 
-const PAGES = [['Profile'], ['My devices'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['How to'], ['Reports', 'Reports and rules'], ['About']];
+const PAGES = [['Profile'], ['My devices'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['What’s new'], ['How to'], ['Reports', 'Reports and rules'], ['About']];
 const useApp = () => { const [s, setS] = useState(null); useEffect(() => { call('appSettings').then(setS); }, []); return [s, async (o) => setS(await call('setAppSettings', o))]; };
 const Tog = ({ t, d, on, set, off }) => <label class="row tog"><div><strong>{t}</strong><p>{d}</p></div><input type="checkbox" role="switch" checked={on} disabled={off} onChange={(e) => set(e.target.checked)} /></label>;
 const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
 
 export function Settings({ v, close, at }) {
-  const [page, setPage, back] = useTrail(at ?? 'Profile'), top = useRef();
-  useEffect(() => { top.current.scrollTop = 0; }, [page]);
+  const [page, setPage, back] = useTrail(at ?? 'Profile'), top = useRef(), nav = useRef();
+  useEffect(() => { top.current.scrollTop = 0; nav.current.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [page]);
   useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
-  return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
+  return <section class="full" aria-label="Settings"><nav ref={nav}><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
     <div class="pg" ref={top}><Head title={PAGES.find((p) => p[0] === page)?.[1] ?? page} back={back} close={close} what="settings" />
-      {{ Profile: () => <Profile v={v} />, 'My devices': () => <MyDevices v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, 'How to': () => <HowTo close={close} second={!!v.profile} />, Reports: () => <Reports />, About: () => <About v={v} reports={() => setPage('Reports')} /> }[page]()}</div></section>;
+      {{ Profile: () => <Profile v={v} />, 'My devices': () => <MyDevices v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, 'What’s new': () => <News version={v.version} />, 'How to': () => <HowTo close={close} second={!!v.profile} />, Reports: () => <Reports />, About: () => <About v={v} reports={() => setPage('Reports')} /> }[page]()}</div></section>;
 }
 
 function Profile({ v }) {

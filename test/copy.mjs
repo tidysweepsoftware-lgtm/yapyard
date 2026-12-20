@@ -8,7 +8,7 @@ import electron from 'electron';
 export let exe = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null; export const setExe = (p) => { exe = p; };
 export const shots = process.argv[3];
 export const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p2pchat-')), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-if (shots) fs.mkdirSync(shots, { recursive: true });
+if (shots && shots !== '-') fs.mkdirSync(shots, { recursive: true });
 export class Copy {
   constructor(name, port, args = []) { this.args = args; this.name = name; this.port = port; this.log = []; }
   async open() {
@@ -40,7 +40,7 @@ export class Copy {
   size(w, h) { this.wh = [w, h]; return this.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); }
   /** A hidden window draws only when something changes, so it gets a nudge of one pixel while the picture is asked for. */
   async picture() { const p = this.cmd('Page.captureScreenshot', { format: 'png' }); if (process.env.P2PCHAT_UNSEEN) { const [w, h] = this.wh; let done = false; p.then(() => { done = true; }); for (let i = 0; i < 20 && !done; i++) { await this.size(w, h + 1); await wait(60); await this.size(w, h); await wait(150); } } return p; }
-  async shot(n) { if (!shots) return; await wait(250); const r = await this.picture(); fs.writeFileSync(path.join(shots, n + '.png'), Buffer.from(r.result.data, 'base64')); }
+  async shot(n) { if (!shots || shots === '-') return; await wait(250); const r = await this.picture(); fs.writeFileSync(path.join(shots, n + '.png'), Buffer.from(r.result.data, 'base64')); }
   async close() { const gone = new Promise((r) => this.p.once('exit', r)); await this.js('host.call("quit").catch(()=>window.close())').catch(() => {}); const ok = await Promise.race([gone.then(() => 1), wait(6000)]); if (!ok) { this.p.kill(); throw new Error(this.name + ' did not close by itself'); } this.ws.close(); }
   kill() { try { this.p.kill(); } catch {} }
 }
