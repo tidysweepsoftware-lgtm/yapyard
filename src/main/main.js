@@ -22,6 +22,7 @@ import { readLink as readWeb } from '../core/links.js';
 import { Help, RELAY } from './help.js';
 import { Updater } from './update.js';
 import { Safety } from './safety.js';
+import { MAIL, mailLink, reportText } from '../core/report.js';
 import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..');
@@ -191,6 +192,7 @@ const linkPic = async (img) => {
 const past = new History({ fetch: (...a) => web.fetch(...a), ...(testing && process.env.P2PCHAT_DISCORD ? JSON.parse(process.env.P2PCHAT_DISCORD) : {}) });
 const router = new Router(testing && process.env.P2PCHAT_ROUTER ? JSON.parse(process.env.P2PCHAT_ROUTER) : null, async () => /^(\d+\.\d+\.\d+\.\d+):/.exec((await outside(4)).ports.find((x) => !x.startsWith('v6')) ?? '')?.[1] ?? null);
 const shown = (m) => Object.assign(new Error(m), { shown: true });
+const report = (o) => reportText(o && typeof o === 'object' ? { ...o, files: Array.isArray(o.files) ? o.files : [] } : {}, { version: app.getVersion(), windows: `${os.version()} (${os.release()})` });
 const CALLS = {
   view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look(), update: updater.state }),
   checkUpdate: () => updater.check(true), getUpdate: () => { updater.get(); }, installUpdate: () => updater.install(), updatePage: () => shell.openExternal('https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest'),
@@ -279,6 +281,9 @@ const CALLS = {
     }); past.srv = srv;
   },
   copy: (text) => clipboard.writeText(String(text)),
+  reportText: (o) => report(o),
+  /** Opens the person's own email program with the report, or copies it. The app itself sends nothing. */
+  sendReport: (o, how) => { const t = report(o), put = (x) => { if (testing) opened.push(x); else clipboard.writeText(x); }; if (how === 'copy') { put(`To: ${MAIL}\n\n${t}`); return { whole: true }; } const m = mailLink(t); if (!m.whole) put(t); if (testing) opened.push(m.url); else shell.openExternal(m.url).catch(() => {}); return { whole: m.whole }; },
   open: (url) => { if (!/^https?:\/\//i.test(url)) return; if (testing) opened.push(url); else shell.openExternal(url); },
   secondCopy: () => {
     const args = (app.isPackaged ? [] : [root]).concat('--profile=Test-friend');

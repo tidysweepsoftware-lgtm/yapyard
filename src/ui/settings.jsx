@@ -13,8 +13,9 @@ import { useRelay } from './relay.jsx';
 import { chime } from './voice.js';
 import { HowTo } from './howto.jsx';
 import { MyDevices } from './devices.jsx';
+import { Reports } from './report.jsx';
 
-const PAGES = [['Profile'], ['My devices'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['How to'], ['About']];
+const PAGES = [['Profile'], ['My devices'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['How to'], ['Reports', 'Reports and rules'], ['About']];
 const useApp = () => { const [s, setS] = useState(null); useEffect(() => { call('appSettings').then(setS); }, []); return [s, async (o) => setS(await call('setAppSettings', o))]; };
 const Tog = ({ t, d, on, set, off }) => <label class="row tog"><div><strong>{t}</strong><p>{d}</p></div><input type="checkbox" role="switch" checked={on} disabled={off} onChange={(e) => set(e.target.checked)} /></label>;
 const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
@@ -25,7 +26,7 @@ export function Settings({ v, close, at }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
     <div class="pg" ref={top}><Head title={PAGES.find((p) => p[0] === page)?.[1] ?? page} back={back} close={close} what="settings" />
-      {{ Profile: () => <Profile v={v} />, 'My devices': () => <MyDevices v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, 'How to': () => <HowTo close={close} second={!!v.profile} />, About: () => <About v={v} /> }[page]()}</div></section>;
+      {{ Profile: () => <Profile v={v} />, 'My devices': () => <MyDevices v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, 'How to': () => <HowTo close={close} second={!!v.profile} />, Reports: () => <Reports />, About: () => <About v={v} reports={() => setPage('Reports')} /> }[page]()}</div></section>;
 }
 
 function Profile({ v }) {
@@ -97,8 +98,9 @@ function Privacy({ v, files }) {
     <Row t="Updates" d="To find new versions, Yapyard asks GitHub when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn it off in General." />
     <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
 }
-function About({ v }) {
+function About({ v, reports }) {
   return <><Row t={`Yapyard ${v.version}`} d="Free and open source, by TidySweep Software."><button class="btn" onClick={() => call('open', 'https://github.com/tidysweepsoftware-lgtm/yapyard')}>Source code</button></Row>
+    <Row t="Something wrong?" d="Tell TidySweep Software about a problem, or about something that breaks the community rules."><button class="btn" onClick={reports}>Reports and rules</button></Row>
     {!v.profile && <Row t="Try it alone" d="Opens a second copy with its own account, so you can chat with yourself. Invite it like a friend."><button class="btn" onClick={() => call('secondCopy')}>Open second copy</button></Row>}
     <Row t="Made with" d="DPDFNet and FastEnhancer for noise canceling, Electron, Trystero, Preact, ONNX Runtime and Koffi."><button class="btn" onClick={() => call('showLicenses')}>Show licenses</button></Row></>;
 }

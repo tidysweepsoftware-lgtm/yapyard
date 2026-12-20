@@ -26,7 +26,7 @@ function AddPc({ v, had, close }) {
   return <Dialog title="Add a PC" onClose={close}>
     {fresh ? <><p><b>{fresh.name}</b> has your account now. From here on, both stay the same by themselves whenever they are on together.</p><div class="acts"><button class="btn pri" onClick={close}>Done</button></div></>
       : code?.st === 'copy' ? <><p>Copying your account to <b>{code.name}</b>. Keep Yapyard open on both PCs.</p><Bar part={code.part} what="Copied" /></>
-      : <><ol class="steps"><li>Open Yapyard on the other PC. <small>Get it at tidysweepsoftware.com/apps/yapyard.html</small></li><li>Press “I use Yapyard on another PC”.</li><li>Type this code:</li></ol>
+      : <><ol class="steps"><li>Open Yapyard on the other PC. <small>Get it at tidysweepsoftware.com/apps/yapyard</small></li><li>Press “I use Yapyard on another PC”.</li><li>Type this code:</li></ol>
         <div class="code"><code>{code?.x ?? '····-····-····-····'}</code><button class="btn" disabled={!code} onClick={copy}>{ok ? 'Copied' : 'Copy'}</button></div>
         <p class="note">{code ? `Works once, until ${clock(code.until)}. Keep this PC on until the other one is done.` : 'The code has ended.'}</p><p class="warn"><Icon n="lock" s={16} /><span>Give this code to nobody. Whoever types it in has your account.</span></p>
         <div class="acts"><button class="btn" onClick={() => call('addPc')}>New code</button>{code && <button class="btn" onClick={() => { call('stopAddPc'); close(); }}>Stop this code</button>}</div></>}</Dialog>;

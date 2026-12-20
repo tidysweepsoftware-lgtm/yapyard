@@ -10,7 +10,7 @@
 
 For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
-[Website](https://tidysweepsoftware.com/apps/yapyard.html) &nbsp;·&nbsp; [All versions](https://github.com/tidysweepsoftware-lgtm/yapyard/releases)
+[Website](https://tidysweepsoftware.com/apps/yapyard) &nbsp;·&nbsp; [All versions](https://github.com/tidysweepsoftware-lgtm/yapyard/releases)
 
 <img src="docs/in-use.jpg" alt="Yapyard in use: a voice call with four people and two shared screens side by side" width="900">
 
@@ -33,6 +33,7 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Soundboard** with 14 sounds, and room for your own.
 - **Several PCs, one account:** your PC shows a code that works once and for 24 hours. Type it on the other PC, and your servers,
   private chats, messages and what you have read stay the same on both. They sync directly, whenever both are on.
+- **Reports and community rules:** report a message, a person, a server or a problem. You read the whole report first and send it as your own email. Yapyard keeps no logs.
 - **Import from Discord:** channels, categories, roles and permissions from a server template link, and up to three months of messages with your own bot.
 
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.
