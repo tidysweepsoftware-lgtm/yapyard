@@ -45,7 +45,7 @@ export class Store {
     this.tx(() => {
       this.db.prepare('DELETE FROM events WHERE srv=?').run(id);
       this.db.prepare('DELETE FROM servers WHERE id=?').run(id);
-      this.db.prepare('DELETE FROM kv WHERE k IN (?,?)').run(`read:${id}`, `known:${id}`);
+      this.db.prepare('DELETE FROM kv WHERE k IN (?,?,?)').run(`read:${id}`, `known:${id}`, `readv:${id}`);
     });
   }
   tx(fn) { this.db.exec('BEGIN'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; } }

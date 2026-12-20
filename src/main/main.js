@@ -16,7 +16,8 @@ import { fixFirewall, look as netLook, outside } from './netcheck.js';
 import { Router } from './router.js';
 import { Notes } from './notes.js';
 import { Sounds } from './sounds.js';
-import { isBackup, lock as lockFile, unlock as unlockFile } from './backup.js';
+import os from 'node:os';
+import { isBackup, lock as lockFile, pack, unlock as unlockFile, unpack } from './backup.js';
 import { readLink as readWeb } from '../core/links.js';
 import { Help, RELAY } from './help.js';
 import { Updater } from './update.js';
@@ -45,6 +46,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 protocol.registerSchemesAsPrivileged([{ scheme: 'yapfile', privileges: { standard: true, secure: true, stream: true } }]);
 
 const testing = !!process.env.P2PCHAT_HOME; // a throw-away folder: no tray icon, no real notifications
+const again = !testing || !!process.env.P2PCHAT_AGAIN; // opens again by itself after an account came or went
 let updater, help, win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
 function findLink(args) { const a = args.find((x) => /^(yapyard|p2pchat):\/\//i.test(x)); return a && readLink(a) ? a : null; }
 const relayOn = testing ? !!process.env.P2PCHAT_HELP : RELAY; // tests can bring a relay of their own
@@ -128,12 +130,13 @@ function lastCall() { const r = store.get('rejoin', null); if (r) store.set('rej
 async function saveBackup(password) {
   if (String(password).length < 8) throw shown('Use a password with at least 8 characters.');
   const day = new Date().toLocaleDateString('sv'), r = testing ? { filePath: path.join(base, 'test.yapyard-backup') } : await dialog.showSaveDialog(win, { title: 'Save your backup', defaultPath: path.join(app.getPath('documents'), `Yapyard ${day}.yapyard-backup`), filters: [{ name: 'Yapyard backup', extensions: ['yapyard-backup'] }] });
-  if (r.canceled || !r.filePath) return null; const tmp = path.join(app.getPath('userData'), 'copy.tmp'); fs.rmSync(tmp, { force: true });
-  try {
-    store.db.prepare('VACUUM INTO ?').run(tmp);
-    const parts = [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', fs.readFileSync(tmp)], ...sounds.list().map((x) => ['sound/' + x.id, Buffer.from(sounds.data(x.id))])];
-    fs.writeFileSync(r.filePath + '.tmp', await lockFile(parts, String(password))); fs.renameSync(r.filePath + '.tmp', r.filePath); store.set('backup', Date.now()); return path.basename(r.filePath);
-  } finally { fs.rmSync(tmp, { force: true }); }
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath + '.tmp', await lockFile(everything(), String(password))); fs.renameSync(r.filePath + '.tmp', r.filePath); store.set('backup', Date.now()); return path.basename(r.filePath);
+}
+/** The account, the chats and the own sounds, as named pieces. */
+function everything() {
+  const tmp = path.join(app.getPath('userData'), 'copy.tmp'); fs.rmSync(tmp, { force: true });
+  try { store.db.prepare('VACUUM INTO ?').run(tmp); return [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', fs.readFileSync(tmp)], ...sounds.list().map((x) => ['sound/' + x.id, Buffer.from(sounds.data(x.id))])]; } finally { fs.rmSync(tmp, { force: true }); }
 }
 async function openBackup() {
   const r = testing ? { filePaths: [path.join(base, 'test.yapyard-backup')] } : await dialog.showOpenDialog(win, { title: 'Choose your backup', properties: ['openFile'], filters: [{ name: 'Yapyard backup', extensions: ['yapyard-backup'] }] });
@@ -142,17 +145,24 @@ async function openBackup() {
 /** Only on a fresh start, so an account on this PC can never be replaced by accident. The swap happens when the app opens again. */
 async function restore(password) {
   if (node.profile) throw shown('This PC already has an account.'); if (!backup) throw shown('Choose the backup file again.');
-  const parts = await unlockFile(backup, String(password)), jwk = JSON.parse(parts.get('account').toString()), dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'sounds'), { recursive: true });
+  moveIn(await unlockFile(backup, String(password)));
+}
+/** Gets an account ready to take the place of the one here. `pc` is this PC's entry in the list of the person's PCs, when it comes from another one that stays in use. */
+function moveIn(parts, pc) {
+  const jwk = JSON.parse(parts.get('account').toString()), dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'sounds'), { recursive: true });
   const text = JSON.stringify(jwk); fs.writeFileSync(path.join(dir, 'account.key'), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : text); fs.writeFileSync(path.join(dir, 'chat.db'), parts.get('chats'));
   for (const [n, b] of parts) if (/^sound\/[\w-]{20}$/.test(n)) fs.writeFileSync(path.join(dir, 'sounds', n.slice(6)), b);
   const s = new Store(path.join(dir, 'chat.db'));
   // This PC starts its own list of events, so it never clashes with what the old PC wrote after the backup. Files are fetched again.
-  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup')"); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
-  fs.writeFileSync(path.join(dir, 'ready'), ''); if (!testing) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, 300);
+  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup','boot','pass','addpc')"); const d = s.get('devices', {}); if (pc) Object.assign(d, { on: true, id: pc.id, list: { ...d.list, [pc.id]: { name: pc.name, at: pc.at } } }); else delete d.id; s.set('devices', d); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
+  fs.writeFileSync(path.join(dir, 'ready'), ''); if (again) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, pc ? 1500 : 300);
 }
+/** Removes the account from this PC. What was saved to a folder of the person's choice stays. */
+function moveOut() { const dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'ready'), ''); fs.writeFileSync(path.join(dir, 'empty'), ''); if (canStart && store.get('boot', '')) app.setLoginItemSettings({ ...atStart, openAtLogin: false }); if (again) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, 300); }
 function finishRestore(dir) {
   const from = path.join(dir, 'restore'); if (!fs.existsSync(from)) return;
   if (fs.existsSync(path.join(from, 'ready'))) { for (const f of ['account.key', 'chat.db', 'chat.db-wal', 'chat.db-shm', 'sounds']) { fs.rmSync(path.join(dir, f), { recursive: true, force: true }); if (fs.existsSync(path.join(from, f))) fs.renameSync(path.join(from, f), path.join(dir, f)); } }
+  if (fs.existsSync(path.join(from, 'empty'))) fs.rmSync(path.join(dir, 'files'), { recursive: true, force: true });
   fs.rmSync(from, { recursive: true, force: true });
 }
 
@@ -202,6 +212,7 @@ const CALLS = {
   createServer: (name) => node.createServer(name),
   joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), voiceState: (m, d) => node.voice.state(m, d),
   appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, lastBackup: () => store.get('backup', 0),
+  addPc: () => node.devices.newCode(), stopAddPc: () => node.devices.stopCode(), usePc: (code, sure) => { if (node.srv.size && !sure) throw shown('This PC already has an account with servers.'); node.devices.use(code); }, dropPc: () => { node.devices.drop(); node.devices.take = null; changed(); }, removePc: (id) => node.devices.remove(id), namePc: (name) => node.devices.rename(name), leavePc: () => node.devices.leave(),
   sounds: () => sounds.list(), soundData: (id) => sounds.data(id), addSound: (o, bytes) => sounds.add(o ?? {}, bytes), changeSound: (id, o) => sounds.change(id, o ?? {}), dropSound: (id) => sounds.drop(id),
   badge: (n, pic) => setMark(Number(n) || 0, pic),
   markRead: (srv, ch) => { node.markRead(srv, ch); for (const x of [...held]) if (x.at === srv + ch) x.close(); },
@@ -325,7 +336,8 @@ app.whenReady().then(() => {
   const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchShare(null); watchAudio(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
   const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, far: (srv, peer, m) => tell('net', { k: 'far', srv, peer, m }), send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
-  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 } });
+  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 },
+    devices: { name: testing ? profile || 'Test PC' : os.hostname(), copy: () => pack(everything()), adopt: async (b, pc) => moveIn(await unpack(b), pc), wipe: moveOut, added: (name) => notify({ title: 'A new PC uses your account', body: `${name} now has your servers and chats. Not yours? Remove it in Settings, My devices.` }) } });
   protocol.handle('yapfile', (req) => serve(node.files, req));
 
   const mine = (e) => e.sender === win?.webContents;

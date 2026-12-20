@@ -31,6 +31,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
 - **Soundboard** with 14 sounds, and room for your own.
+- **Several PCs, one account:** your PC shows a code that works once and for 24 hours. Type it on the other PC, and your servers,
+  private chats, messages and what you have read stay the same on both. They sync directly, whenever both are on.
 - **Import from Discord:** channels, categories, roles and permissions from a server template link, and up to three months of messages with your own bot.
 
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.

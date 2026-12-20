@@ -15,6 +15,7 @@ export class Private {
 
   idWith(pub) { return idOf('yapyard-private-1|' + [this.node.pub, pub].sort().join('|')); }
   placeWith(pub) { return b64(crypto.createHmac('sha256', this.node.pair(pub)).update('yapyard-private-place-1').digest().subarray(0, 16)); }
+  fits(id, pub) { return isPub(pub) && pub !== this.node.pub && this.idWith(pub) === id; }
   other(s) { return s.info.dm.find((p) => p !== this.node.pub) ?? this.node.pub; }
   servers() { return [...this.node.srv.values()].filter((s) => !s.info.dm && !s.info.pending); }
   /** What is known about a person from the servers shared with them. */

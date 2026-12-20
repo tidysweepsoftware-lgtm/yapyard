@@ -1,6 +1,7 @@
 // Small parts every screen uses.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { atNames, parse } from '../core/format.js';
+import { tipOf } from './tips.js';
 
 export const host = window.host, call = host.call;
 export const COLORS = ['#d98a5b', '#5b9bd9', '#6bb58a', '#c97fb5', '#c9b45b', '#8d86d6', '#d97070', '#5bb8bd'];
@@ -8,6 +9,8 @@ export const NAMES = ['Orange', 'Blue', 'Green', 'Pink', 'Yellow', 'Purple', 'Re
 export const SRV = ['#b4552d', '#3f6f8f', '#6a4a9c', '#3f7d58', '#9c3f5d', '#7a6a2c'];
 export const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export const ICONS = {
+  pc: 'M3 5h18v11.5H3zM9 20h6M12 16.5V20',
+  help: 'M12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM9.600 9.600a2.450 2.450 0 1 1 3.600 2.150c-.8.45-1.200.95-1.200 1.750M12 16.400h.01',
   chat: 'M5.500 5h13A1.500 1.500 0 0 1 20 6.500v8a1.500 1.500 0 0 1-1.500 1.500H11l-4.500 3.500V16h-1A1.500 1.500 0 0 1 4 14.500v-8A1.500 1.500 0 0 1 5.500 5zM8 9h8M8 12h5',
   eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   back: 'M11 5.500 4.500 12l6.500 6.500M5 12h15',
@@ -26,7 +29,7 @@ export const Icon = ({ n, s = 20 }) => <svg class="ic" width={s} height={s} view
 export const Head = ({ title, back, close, what }) => <div class="dh"><IB icon="back" label="Back" disabled={!back} onClick={back} /><h1>{title}</h1><IB icon="x" label={`Close ${what}`} onClick={close} /></div>;
 /** The page that is open and the ones before it. */
 export function useTrail(first) { const [l, set] = useState([first]); return [l.at(-1), (p) => set((x) => x.at(-1) === p ? x : [...x.slice(-30), p]), l.length > 1 ? () => set((x) => x.slice(0, -1)) : null]; }
-export const IB = ({ icon, label, size, ...p }) => <button type="button" {...p} class={`ib ${p.class ?? ''}`} title={label} aria-label={label}><Icon n={icon} s={size} /></button>;
+export const IB = ({ icon, label, size, ...p }) => { const tip = p.disabled ? undefined : tipOf(label); return <button type="button" {...p} class={`ib ${p.class ?? ''}`} title={tip ? undefined : label} aria-label={label} aria-description={tip} data-tip={tip}><Icon n={icon} s={size} /></button>; };
 /* ---- pictures of people and servers: the window knows their hash, and asks for each one once ---- */
 const faces = new Map(), pics = new Map();
 export const setFace = (pub, pic) => faces.set(pub, pic);
@@ -72,7 +75,7 @@ export function Text({ x, at }) { return useMemo(() => parse(x).map(part(at)), [
 /* ---- windows on top ---- */
 export function Dialog({ title, onClose, children }) {
   const ref = useRef();
-  useEffect(() => { ref.current.showModal(); }, []);
+  useLayoutEffect(() => { ref.current.showModal(); }, []);
   return <dialog ref={ref} class="dlg" aria-label={title} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current.close(); }}>
     <div class="dlgin"><div class="dh"><h1>{title}</h1><IB icon="x" label="Close" onClick={() => ref.current.close()} /></div>{children}</div></dialog>;
 }

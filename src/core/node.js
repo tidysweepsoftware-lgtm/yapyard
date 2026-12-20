@@ -10,6 +10,7 @@ import { readEntries } from './filekit.js';
 import { DM, Private } from './private.js';
 import { Bridge } from './bridge.js';
 import { Voice } from './voice.js';
+import { Devices } from './devices.js';
 import { isPicture } from './picture.js';
 import { COLORS, LIMIT, MODERATOR, PERMS, ServerState, cleanName, feedKey, isEmoji, order, personKey } from './server-state.js';
 
@@ -23,14 +24,14 @@ const safeInt = (n) => Number.isSafeInteger(n) && n > 0;
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 
 export class Node {
-  constructor({ store, net, onChange = () => {}, onNews = () => {}, now = Date.now, identity, files = {} }) {
-    Object.assign(this, { store, net, onChange, onNews, now });
+  constructor({ store, net, onChange = () => {}, onNews = () => {}, now = Date.now, identity, files = {}, devices }) {
+    Object.assign(this, { store, net, onNews, now }); this.onChange = (id) => { onChange(id); this.devices?.soon(); };
     this.jwk = identity ?? newIdentity();
     this.pub = pubOf(this.jwk); this.uid = userIdOf(this.pub); this.sign = signer(this.jwk); this.pair = pairKeys(this.jwk);
     this.profile = store.get('profile', null);
     this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this); this.bridge = new Bridge(this); this.dm = new Private(this);
     for (const s of store.servers()) this.load(s);
-    this.files = new Files({ node: this, ...files }); this.files.start();
+    this.files = new Files({ node: this, ...files }); this.files.start(); this.devices = new Devices(this, devices);
   }
 
   /* ---- starting and stopping ---- */
@@ -40,12 +41,12 @@ export class Node {
     for (const e of evs) if (e.seq > (heads.get(e.feed)?.seq ?? 0)) heads.set(e.feed, { seq: e.seq, id: e.id, lam: e.lam });
     st.rebuild(evs);
     // `dev` names this PC's own numbered list of events, made new on every join, so lists never clash.
-    const s = { info, st, heads, feed: `${this.pub}/${info.dev}`, lam: evs.reduce((m, e) => Math.max(m, e.lam), 0), peers: new Map(), far: new Map(), known: this.store.get(`known:${info.id}`, {}), read: this.store.get(`read:${info.id}`, {}), timers: {}, problem: '' };
+    const s = { info, st, heads, feed: `${this.pub}/${info.dev}`, lam: evs.reduce((m, e) => Math.max(m, e.lam), 0), peers: new Map(), far: new Map(), known: this.store.get(`known:${info.id}`, {}), read: this.store.get(`read:${info.id}`, {}), timers: {}, problem: '', readv: this.store.get(`readv:${info.id}`, undefined) };
     this.srv.set(info.id, s);
     return s;
   }
-  start() { for (const s of this.srv.values()) if (!s.info.left && !s.info.off) this.net.join({ srv: s.info.id, topic: s.info.topic }); }
-  stop() { this.files.stop(); for (const s of this.srv.values()) for (const t of Object.values(s.timers)) clearTimeout(t); }
+  start() { for (const s of this.srv.values()) if (!s.info.left && !s.info.off) this.net.join({ srv: s.info.id, topic: s.info.topic }); this.devices.start(); }
+  stop() { this.files.stop(); this.devices.stop(); for (const s of this.srv.values()) for (const t of Object.values(s.timers)) clearTimeout(t); }
   parse(r) { const p = JSON.parse(r.p); return { ...p, id: r.id, feed: `${p.by}/${p.dev}`, rts: r.rts, rx: r.rx, x: r.x }; }
   need(id) { const s = this.srv.get(id); if (!s) throw oops('This server is not on this PC.'); return s; }
 
@@ -348,12 +349,20 @@ export class Node {
     const s = this.srv.get(id), l = s?.st.messages.get(ch); if (!l?.length) return;
     const top = l.reduce((m, x) => Math.max(m, x.rx), 0);
     if ((s.read[ch] ?? 0) >= top) return;
-    s.read[ch] = top; this.store.set(`read:${id}`, s.read); this.onChange(id);
+    s.read[ch] = top; this.store.set(`read:${id}`, s.read); this.devices.read(s, ch); this.onChange(id);
+  }
+  /** Takes over what this person read on another PC: up to the first message that is not covered there. */
+  readNow(s) {
+    let news = false; for (const [ch, v] of Object.entries(s.readv ?? {})) {
+      let top = s.read[ch] ?? 0; const was = top; for (const m of (s.st.messages.get(ch) ?? []).filter((x) => x.rx > was).sort((a, b) => a.rx - b.rx)) if (m.by === this.pub || m.del || m.o || (v[m.feed] ?? 0) >= m.seq) top = m.rx; else break;
+      if (top > was) { s.read[ch] = top; news = true; }
+    }
+    if (news) this.store.set(`read:${s.info.id}`, s.read);
   }
   /** Leaves and removes the server from this PC. The goodbye reaches whoever is online now. */
-  leave(id) {
+  leave(id, quiet) {
     const s = this.need(id); if (this.voice.me?.srv === id) this.voice.leave();
-    if (!s.info.pending && s.st.isMember(this.pub) && s.st.owner !== this.pub) this.write(s, 'leave', {});
+    if (!quiet && !s.info.pending && s.st.isMember(this.pub) && s.st.owner !== this.pub) this.write(s, 'leave', {});
     for (const t of Object.values(s.timers)) clearTimeout(t);
     this.srv.delete(id);
     // Give the goodbye a moment to travel before hanging up.
@@ -370,14 +379,16 @@ export class Node {
     this.send(s, peerId, m);
   }
   peerJoin(id, peerId, userId) {
+    if (this.devices.owns(id)) return this.devices.peerJoin(id, peerId, userId);
     const s = this.srv.get(id); if (!s) return;
     s.peers.set(peerId, { uid: userId, pub: null, ok: false, vec: {} });
     this.hello(s, peerId); this.onChange(id);
   }
-  peerLeave(id, peerId) { const s = this.srv.get(id); if (s?.peers.delete(peerId)) { this.files.peerLeave(id, peerId); this.bridge.look(s); this.voice.clock(s); this.onChange(id); } }
-  data(id, peerId, r, bytes) { return this.files.data(id, peerId, r, bytes); }
+  peerLeave(id, peerId) { if (this.devices.owns(id)) return this.devices.peerLeave(id, peerId); const s = this.srv.get(id); if (s?.peers.delete(peerId)) { this.files.peerLeave(id, peerId); this.bridge.look(s); this.voice.clock(s); this.onChange(id); } }
+  data(id, peerId, r, bytes) { if (this.devices.owns(id)) return this.devices.data(peerId, r, bytes); return this.files.data(id, peerId, r, bytes); }
 
   receive(id, peerId, m) {
+    if (this.devices.owns(id)) return this.devices.receive(id, peerId, m);
     const s = this.srv.get(id), peer = s?.peers.get(peerId);
     if (!peer || !m || typeof m !== 'object') return;
     if (m.k === 'hi') {
@@ -463,6 +474,7 @@ export class Node {
   soon(s, key, ms, fn) { clearTimeout(s.timers[key]); s.timers[key] = setTimeout(() => { if (this.srv.has(s.info.id)) fn(); }, ms); s.timers[key].unref?.(); }
 
   afterNew(s) {
+    if (s.readv && !s.info.pending) this.readNow(s);
     // Wait for the whole history: an old part of it can show someone as a member who was removed later.
     if (s.info.pending && s.st.isMember(this.pub) && [...s.peers.values()].some((p) => p.pub && Object.keys(p.vec).length && Object.entries(p.vec).every(([f, n]) => (s.heads.get(f)?.seq ?? 0) >= n))) {
       s.info = { id: s.info.id, topic: s.info.topic, name: s.st.name, dev: s.info.dev }; s.problem = '';
@@ -492,7 +504,7 @@ export class Node {
   /* ---- what the window shows ---- */
   view(id, ch, limit = 100) {
     const servers = [...this.srv.values()].filter((s) => !s.info.dm).map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
-    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
+    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), devices: this.devices.view(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
     const s = this.srv.get(id); if (!s || s.info.off) return out; const dm = s.info.dm ? this.dm.who(s) : null;
     const online = new Set([this.pub, ...[...s.peers.values(), ...s.far.values()].filter((p) => p.ok).map((p) => p.pub)]);
     const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id), from: this.voice.since(s, c.id) } : {}) }));

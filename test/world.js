@@ -14,7 +14,7 @@ export class World {
     };
     net.data = (srv, to, r, b) => { const o = w.people.find((p) => p.id === to), copy = w.spoil ? w.spoil(me, Uint8Array.from(b)) : Uint8Array.from(b); w.pieces = (w.pieces ?? 0) + 1; return new Promise((done) => setTimeout(() => { if (me.on && o?.on && o.rooms.has(srv) && w.ok(me, o)) o.node.data(srv, me.id, r, copy); done(); }, w.slow ?? 1)); };
     me.store = opt.store ?? new Store(':memory:');
-    me.node = new Node({ store: me.store, net, identity: opt.identity, now: opt.now, files: opt.files });
+    me.node = new Node({ store: me.store, net, identity: opt.identity, now: opt.now, files: opt.files, devices: opt.devices });
     me.id = 'peer-' + name; this.people.push(me);
     if (!me.node.profile) me.node.setProfile({ name, color: 1 });
     return me;

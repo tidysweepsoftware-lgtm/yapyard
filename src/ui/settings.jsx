@@ -11,8 +11,10 @@ import { helpers } from './transport.js';
 import { now as relay, open } from './relay.js';
 import { useRelay } from './relay.jsx';
 import { chime } from './voice.js';
+import { HowTo } from './howto.jsx';
+import { MyDevices } from './devices.jsx';
 
-const PAGES = [['Profile'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['About']];
+const PAGES = [['Profile'], ['My devices'], ['General'], ['Voice', 'Voice and noise'], ['Video', 'Screen share and camera'], ['Soundboard'], ['Notifications'], ['Appearance'], ['Files'], ['Storage'], ['Connection'], ['Privacy'], ['How to'], ['About']];
 const useApp = () => { const [s, setS] = useState(null); useEffect(() => { call('appSettings').then(setS); }, []); return [s, async (o) => setS(await call('setAppSettings', o))]; };
 const Tog = ({ t, d, on, set, off }) => <label class="row tog"><div><strong>{t}</strong><p>{d}</p></div><input type="checkbox" role="switch" checked={on} disabled={off} onChange={(e) => set(e.target.checked)} /></label>;
 const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
@@ -23,14 +25,14 @@ export function Settings({ v, close, at }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <section class="full" aria-label="Settings"><nav><h2>Settings</h2>{PAGES.map(([p]) => <button class={p === page ? 'on' : ''} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}</nav>
     <div class="pg" ref={top}><Head title={PAGES.find((p) => p[0] === page)?.[1] ?? page} back={back} close={close} what="settings" />
-      {{ Profile: () => <Profile v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, About: () => <About v={v} /> }[page]()}</div></section>;
+      {{ Profile: () => <Profile v={v} />, 'My devices': () => <MyDevices v={v} />, General: () => <General v={v} />, Voice: () => <VoiceSettings />, Video: () => <VideoSettings />, Soundboard: () => <BoardSettings />, Notifications: () => <Notify v={v} />, Appearance: () => <Looks />, Files: () => <FileSettings />, Storage: () => <StorageSettings />, Connection: () => <Connection />, Privacy: () => <Privacy v={v} files={() => setPage('Files')} />, 'How to': () => <HowTo close={close} second={!!v.profile} />, About: () => <About v={v} /> }[page]()}</div></section>;
 }
 
 function Profile({ v }) {
   const [name, setName] = useState(v.me.name), [color, setColor] = useState(v.me.color), [status, setStatus] = useState(v.me.status), [saved, setSaved] = useState(false), [ask, setAsk] = useState(false), [last, setLast] = useState(0), dirty = name.trim() !== v.me.name || color !== v.me.color || status.trim() !== v.me.status;
   useEffect(() => { call('lastBackup').then(setLast); }, []);
   return <><div class="narrow"><PicEdit has={!!v.me.pic} round set={(pic) => call('setProfile', { name: v.me.name, color: v.me.color, pic })}><Avatar id={v.me.pub} color={v.me.color} s={88} /></PicEdit><Form button={dirty || !saved ? 'Save' : 'Saved'} go={async () => { await call('setProfile', { name, color, status }); setSaved(true); throw new Error(''); }}><Field label="Display name" value={name} maxlength={40} onInput={(e) => setName(e.target.value)} /><Field label="Status (optional)" value={status} maxlength={60} placeholder="Back at 8" onInput={(e) => setStatus(e.target.value)} /><div class="field"><span>{v.me.pic ? 'Color of your name' : 'Color and face'}</span><Pick value={color} set={setColor} pub={v.me.pub} /></div></Form></div>
-    <Row t="Account backup" d={<>Your account exists only on this PC. A backup file keeps it, your servers, messages and own sounds for a new PC. Shared files and GIFs are not in it. {last ? `Last saved ${new Date(last).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'You have none yet.'}</>}><button class="btn" onClick={() => setAsk(true)}>Save backup</button></Row>
+    <Row t="Account backup" d={<>Nobody can reset your account. A backup file brings it back when your PC breaks, with your servers, messages and own sounds. Shared files and GIFs are not in it. To use Yapyard on a second PC, add it in My devices. {last ? `Last saved ${new Date(last).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'You have none yet.'}</>}><button class="btn" onClick={() => setAsk(true)}>Save backup</button></Row>
     {ask && <SaveBackup close={() => setAsk(false)} done={() => setLast(Date.now())} />}</>;
 }
 function SaveBackup({ close, done }) {
@@ -45,7 +47,7 @@ export function Restore({ close }) {
   const choose = async () => { try { const n = await call('openBackup'); if (n) setFile(n); setErr(''); } catch (e) { setErr(e.message); } };
   return <Dialog title="Use a backup" onClose={close}><p>Brings back your account, servers and messages. Yapyard then opens again by itself.</p><Row t={file || 'Backup file'} d={file ? '' : 'It ends in .yapyard-backup.'}><button class="btn" onClick={choose}>{file ? 'Other file' : 'Choose file'}</button></Row>{err && <p class="err" role="alert">{err}</p>}
     {file && <Form button="Bring it back" go={async () => { await call('restoreBackup', pw); await new Promise(() => {}); }}><Field label="Password of the backup" type="password" value={pw} autofocus onInput={(e) => setPw(e.target.value)} /></Form>}
-    <p class="note">Stop using Yapyard on the old PC, so friends do not see you twice.</p></Dialog>;
+    <p class="note">Is your other PC still working? Then you do not need a backup: it can show you a code in Settings, My devices.</p></Dialog>;
 }
 
 function Notify({ v }) {
@@ -84,7 +86,7 @@ function Privacy({ v, files }) {
   const [h, setH] = useState(helpers()), [f, setF] = useState(null);
   useEffect(() => { call('fileSettings').then(setF); const t = setInterval(() => setH(helpers()), 1500); return () => clearInterval(t); }, []);
   return <><Row t="Usage tracking" d="There is none. This app never reports what you do."><b>None</b></Row>
-    <Row t="Your messages" d="They go from PC to PC, encrypted all the way. Everyone in a server keeps a copy of what they may read. No company stores them. Private messages are only on your PC and on the PC of the person you write with." />
+    <Row t="Your messages" d="They go from PC to PC, encrypted all the way. Everyone in a server keeps a copy of what they may read. No company stores them. Private messages are only on your PCs and on those of the person you write with." />
     <Tog t="Private messages from everyone" d="Anyone you share a server with can write to you. When off, only people you already have a private chat with can." on={v.dm.allow} set={(on) => call('allowDm', on)} />
     {v.dm.blocked.map((p) => <Row key={p.pub} t={`${p.name} is blocked`} d="Their private messages do not reach you."><button class="btn" onClick={() => call('blockPerson', p.pub, false)}>Unblock</button></Row>)}
     {relay.off ? <Row t="Your IP address" d="Yapyard never shows it, and nobody can look it up in the app. Your PCs connect directly, so a person with special network tools could find it, also with an old invite link. Only join servers of people you trust, and share invites only with them." /> : <Row t="Your IP address" d={open() ? 'Visible right now, because you connect directly while the relay is not available. People in your servers can find it out.' : 'Hidden from everyone you chat with. Everything goes through a relay of Cloudflare. It sees your IP address, but it cannot read or hear anything: all of it is encrypted between you and your friends.'}><b>{open() ? 'Visible' : 'Hidden'}</b></Row>}

@@ -18,7 +18,7 @@ export class Voice {
   all(s, ch) {
     const best = new Map(), add = (pub, v, id) => { const o = best.get(pub); if (o) { if (id) o.ids.push(id); if (v.at <= o.at) return; } best.set(pub, { pub, m: v.m, d: v.d, s: v.s, c: v.c, x: v.x, w: v.w, e: v.e, at: v.at, from: v.from ?? null, ids: o?.ids ?? (id ? [id] : []) }); };
     if (this.me?.srv === s.info.id && this.me.ch === ch) add(this.node.pub, this.me);
-    for (const [id, p] of [...s.peers, ...s.far]) if (p.ok && p.voice?.ch === ch && p.pub !== this.node.pub && this.may(s, p.pub, ch)) add(p.pub, p.voice, id);
+    for (const [id, p] of [...s.peers, ...s.far]) if (p.ok && p.voice?.ch === ch && (p.pub !== this.node.pub || !this.me) && this.may(s, p.pub, ch)) add(p.pub, p.voice, id);
     return [...best.values()].sort((a, b) => a.at - b.at || (a.pub < b.pub ? -1 : 1));
   }
   people(s, ch) { return this.all(s, ch).slice(0, ROOM); }
@@ -41,7 +41,7 @@ export class Voice {
     this.leave(); this.why = '';
     // Later than everyone already here, even when this PC's clock is behind.
     this.me = { srv, ch, m: !!m, d: !!d, s: null, c: false, x: false, w: [], e: [], from: null, alone: 0, at: Math.max(this.node.now(), ...this.all(s, ch).map((p) => p.at + 1)) };
-    this.tell(s); this.clock(s); this.node.bridge.look(s); this.node.onChange(srv);
+    this.node.devices.call(this.me.at); this.tell(s); this.clock(s); this.node.bridge.look(s); this.node.onChange(srv);
   }
   leave(why = '') {
     const was = this.me; if (!was) return; this.me = null; this.why = why;

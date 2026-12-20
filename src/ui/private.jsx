@@ -11,7 +11,7 @@ const when = (t) => { if (!t) return ''; const d = new Date(t); return dayKey(t)
 export function Rail({ v, on, go, menu }) {
   const n = v.dms.reduce((s, d) => s + d.unread, 0);
   return <><button class={`srv home ${on ? 'on' : ''}`} title="Private messages" aria-label={'Private messages' + (n ? `, ${n} unread` : '')} onClick={() => go(HOME)}><b><Icon n="chat" s={22} /></b></button>
-    {v.dms.filter((d) => d.unread > 0).slice(0, 5).map((d) => <button key={d.id} class="srv" title={d.name} aria-label={`${d.name}, ${d.unread} unread`} onClick={() => go(d.id)} onContextMenu={(e) => menu(e, d)}><Avatar id={d.pub} color={d.color} s={44} /><em>{many(d.unread)}</em></button>)}<hr /></>;
+    {v.dms.filter((d) => d.unread > 0).slice(0, 5).map((d) => <button key={d.id} class="srv pm" title={d.name} aria-label={`${d.name}, ${d.unread} unread`} onClick={() => go(d.id)} onContextMenu={(e) => menu(e, d)}><Avatar id={d.pub} color={d.color} s={44} /><em>{many(d.unread)}</em></button>)}<hr /></>;
 }
 export function Chats({ v, open, go, menu, shut }) {
   return <div class="chans dms">{v.dms.map((d) => <div key={d.id} class={`dm ${d.id === open ? 'on' : ''} ${d.unread ? 'un' : ''}`} onContextMenu={(e) => menu(e, d)}><button onClick={() => go(d.id)}><Face p={d} s={36} /><span><b>{d.name}</b><small>{d.last || (d.online ? d.status || 'Online' : 'Offline')}</small></span>{d.unread > 0 ? <em>{many(d.unread)}</em> : <time>{when(d.ts)}</time>}</button><IB icon="x" size={14} label={`Close the chat with ${d.name}`} onClick={() => shut(d)} /></div>)}
