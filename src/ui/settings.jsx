@@ -30,9 +30,10 @@ export function Settings({ v, close, at }) {
 
 function Profile({ v }) {
   const [name, setName] = useState(v.me.name), [color, setColor] = useState(v.me.color), [status, setStatus] = useState(v.me.status), [saved, setSaved] = useState(false), [ask, setAsk] = useState(false), [last, setLast] = useState(0), dirty = name.trim() !== v.me.name || color !== v.me.color || status.trim() !== v.me.status;
-  useEffect(() => { call('lastBackup').then(setLast); }, []);
+  const [app, put] = useApp(); useEffect(() => { call('lastBackup').then(setLast); }, []);
   return <><div class="narrow"><PicEdit has={!!v.me.pic} round set={(pic) => call('setProfile', { name: v.me.name, color: v.me.color, pic })}><Avatar id={v.me.pub} color={v.me.color} s={88} /></PicEdit><Form button={dirty || !saved ? 'Save' : 'Saved'} go={async () => { await call('setProfile', { name, color, status }); setSaved(true); throw new Error(''); }}><Field label="Display name" value={name} maxlength={40} onInput={(e) => setName(e.target.value)} /><Field label="Status (optional)" value={status} maxlength={60} placeholder="Back at 8" onInput={(e) => setStatus(e.target.value)} /><div class="field"><span>{v.me.pic ? 'Color of your name' : 'Color and face'}</span><Pick value={color} set={setColor} pub={v.me.pub} /></div></Form></div>
     <Row t="Account backup" d={<>Nobody can reset your account. A backup file brings it back when your PC breaks, with your servers, messages and own sounds. Shared files and GIFs are not in it. To use Yapyard on a second PC, add it in My devices. {last ? `Last saved ${new Date(last).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'You have none yet.'}</>}><button class="btn" onClick={() => setAsk(true)}>Save backup</button></Row>
+    {app && <Tog t="Find my account after a reinstall" d="Keeps a second copy of your account and chats on this PC, outside Yapyard’s own folder. Only your Windows user can open it. It does not help when the PC breaks or is lost: for that, save a backup." on={app.safe} set={(safe) => put({ safe })} />}
     {ask && <SaveBackup close={() => setAsk(false)} done={() => setLast(Date.now())} />}</>;
 }
 function SaveBackup({ close, done }) {

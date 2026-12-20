@@ -1,7 +1,7 @@
 // The call on screen: the big view, the list under a voice channel, the buttons, and the voice settings.
 import { open as shown } from './relay.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, IB, Icon, Seg, tint } from './base.jsx';
+import { Avatar, IB, Icon, Seg, call, tint } from './base.jsx';
 import { Pop, rectOf } from './panels.jsx';
 import * as voice from './voice.js';
 import * as video from './video.js';
@@ -20,9 +20,9 @@ export function Timer({ from }) {
   const [, n] = useState(0); useEffect(() => { if (!from) return; const t = setInterval(() => n((x) => x + 1), 1000); return () => clearInterval(t); }, [!from]);
   return from ? <time class="timer" role="timer" title="How long this call has been going">{span(Date.now() - from)}</time> : null;
 }
-export function InChannel({ people, live, open }) {
+export function InChannel({ people, live, open, menu }) {
   const now = useSound();
-  return <div class="inv">{people.map((p) => <button key={p.pub} title={state(p) || undefined} onClick={() => open(p.pub)} onContextMenu={(e) => { e.preventDefault(); open(p.pub); }}><span class={live && now.talking.has(p.pub) ? 'ring' : ''}><Avatar id={p.pub} color={p.color} s={22} /></span><span class="nm">{p.name}</span>{p.c && <Icon n="cam" s={14} />}<Marks p={p} s={14} />{p.s && <span class="shr">Sharing</span>}</button>)}</div>;
+  return <div class="inv">{people.map((p) => <button key={p.pub} title={state(p) || undefined} onClick={() => open(p.pub)} onContextMenu={(e) => menu(e, p.pub)}><span class={live && now.talking.has(p.pub) ? 'ring' : ''}><Avatar id={p.pub} color={p.color} s={22} /></span><span class="nm">{p.name}</span>{p.c && <Icon n="cam" s={14} />}<Marks p={p} s={14} />{p.s && <span class="shr">Sharing</span>}</button>)}</div>;
 }
 export function MicButtons() {
   useSound(); const { m, d } = voice.set;
@@ -65,7 +65,7 @@ export function Call({ v, srv, hush }) {
       {voice.set.ptt && <p class="vnote soft">{voice.set.key ? `Hold ${voice.set.key.name} to talk` : 'Push to talk is on, but no key is chosen. Choose one in Settings, Voice.'}</p>}{err && <p class="err" role="alert">{err}</p>}
       <div class="ctrls"><MicButtons /><VideoButtons may={srv.can.share} open={() => setDlg(true)} /><Noise /><BoardButton may={srv.can.sound} /><IB icon="hang" label="Leave voice" class="bad" onClick={voice.leave} /></div></div>
     {dlg && <ShareDialog onClose={() => setDlg(false)} />}{of && !inside(of.pub) && sheet}
-    {p && !p.me && <Pop key={p.pub} at={pop.at} close={() => setPop(null)} cls="pvol" label={p.name}><h2>{p.name}</h2><Volume pub={p.pub} />{p.s && <Volume pub={'s:' + p.pub} name="Stream volume" />}{srv.can.mute && m?.below && <button class="btn" onClick={async () => { try { await hush(p.pub, !p.hush); setErr(''); } catch (e) { setErr(e.message); } setPop(null); }}>{p.hush ? 'Let them speak again' : 'Mute for everyone'}</button>}</Pop>}</main>;
+    {p && !p.me && <Pop key={p.pub} at={pop.at} close={() => setPop(null)} cls="pvol" label={p.name}><h2>{p.name}</h2><Volume pub={p.pub} />{p.s && <Volume pub={'s:' + p.pub} name="Stream volume" />}{srv.can.mute && m?.below && <button class="btn" onClick={async () => { try { await hush(p.pub, !p.hush); setErr(''); } catch (e) { setErr(e.message); } setPop(null); }}>{p.hush ? 'Let them speak again' : 'Mute for everyone'}</button>}{srv.can.mute && m?.below && <button class="btn danger" onClick={async () => { setPop(null); try { await call('kickVoice', srv.id, p.pub); setErr(''); } catch (e) { setErr(e.message); } }}>Kick from call</button>}</Pop>}</main>;
 }
 export function CallButton({ ch, join }) {
   return <main class="main"><div class="chead"><Icon n="vol" s={22} /><strong>{ch.name}</strong></div><div class="voice mid"><h1>{ch.people.length ? `${ch.people.length} in ${ch.name}` : `Nobody is in ${ch.name}`}</h1><button class="btn pri" disabled={!ch.join} onClick={join}>Join voice</button></div></main>;

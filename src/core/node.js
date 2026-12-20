@@ -413,6 +413,7 @@ export class Node {
     if (typeof m.k === 'string' && m.k[0] === 'f') return void (peer.ok && this.files.receive(s, peerId, peer, m));
     if (m.k === 'dm') return void (peer.ok && !s.info.dm && this.dm.asked(peer.pub));
     if (m.k === 'v') return void (peer.ok && this.voice.receive(s, peer, m));
+    if (m.k === 'out') return void (peer.ok && this.voice.kicked(s, peer.pub, m));
     if (m.k === 'near' || m.k === 'pass' || m.k === 'bring' || m.k === 'busy') return void (peer.ok && this.bridge.receive(s, peerId, peer, m));
     if (m.k === 'want' && peer.ok && Array.isArray(m.l)) {
       const l = m.l.slice(0, CHUNK).map((i) => s.st.byId.get(i)).filter((x) => x?.raw).map((x) => [x.id, x.raw]);

@@ -48,6 +48,17 @@ export class Voice {
     const s = this.node.srv.get(was.srv); if (s) { this.tell(s); this.node.bridge.look(s); }
     this.node.onChange(was.srv);
   }
+  /** Asks somebody's app to leave the call. It does so only for a person who may, so this needs no trust. They can join again. */
+  async kick(id, who) {
+    const s = this.node.need(id); this.node.must(s, 'mute'); const name = s.st.members.get(who)?.name ?? 'This person', ch = () => { for (const c of s.st.channels.values()) if (c.kind === 'voice' && this.people(s, c.id).some((p) => p.pub === who)) return c.id; };
+    if (s.st.rank(who) >= s.st.rank(this.node.pub)) throw oops('This person’s role is not below yours.');
+    const at = ch(); if (!at) return; for (const [pid, p] of [...s.peers, ...s.far]) if (p.ok && p.pub === who) { if (p.via) this.node.bridge.say(s, pid, p, { k: 'out', ch: at }); else this.node.send(s, pid, { k: 'out', ch: at }); }
+    for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (ch() !== at) return; } throw oops(`${name} is still in the call. Their Yapyard is probably older than 1.0.16.`);
+  }
+  kicked(s, by, m) {
+    const v = this.me; if (v?.srv !== s.info.id || m.ch !== v.ch || by === this.node.pub || !s.st.can(by, 'mute') || s.st.rank(this.node.pub) >= s.st.rank(by)) return;
+    this.leave(`${s.st.members.get(by)?.name ?? 'A moderator'} took you out of the call.`);
+  }
   state(m, d) { if (!this.me || (this.me.m === !!m && this.me.d === !!d)) return; this.me.m = !!m; this.me.d = !!d; const s = this.node.srv.get(this.me.srv); if (s) this.tell(s); this.node.onChange(this.me.srv); }
 
   /** A shared screen as [height, frames per second] or null, the camera, and whether the screen is black because of a streaming service. */

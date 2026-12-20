@@ -62,6 +62,7 @@ export class Bridge {
     if (!d?.m || !Number.isSafeInteger(d.t) || d.t <= f.last) return; f.last = d.t;
     if (d.m.k === 'hey') { f.told = ''; return this.node.voice.tell(s, m.from); }
     if (d.m.k === 'v') return this.node.voice.receive(s, f, d.m);
+    if (d.m.k === 'out') return this.node.voice.kicked(s, f.pub, d.m);
     if (d.m.k === 's' && f.voice && f.voice.ch === this.node.voice.me?.ch && s.info.id === this.node.voice.me?.srv) this.node.net.far?.(s.info.id, m.from, d.m.m);
   }
   /** Whose voices this PC passes on: [{ to, from }], only within the own call. */

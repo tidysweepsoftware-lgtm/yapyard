@@ -21,6 +21,7 @@ import { isBackup, lock as lockFile, pack, unlock as unlockFile, unpack } from '
 import { readLink as readWeb } from '../core/links.js';
 import { Help, RELAY } from './help.js';
 import { Updater } from './update.js';
+import { Safety } from './safety.js';
 import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..');
@@ -47,7 +48,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'yapfile', privileges: { standar
 
 const testing = !!process.env.P2PCHAT_HOME; // a throw-away folder: no tray icon, no real notifications
 const again = !testing || !!process.env.P2PCHAT_AGAIN; // opens again by itself after an account came or went
-let updater, help, win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
+let updater, safety, help, win, node, store, sounds, notes, tray = null, quitting = false, backup = null, uiReady = false, waitingLink = findLink(process.argv);
 function findLink(args) { const a = args.find((x) => /^(yapyard|p2pchat):\/\//i.test(x)); return a && readLink(a) ? a : null; }
 const relayOn = testing ? !!process.env.P2PCHAT_HELP : RELAY; // tests can bring a relay of their own
 const tell = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
@@ -80,21 +81,21 @@ const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encr
 /* ---- how the app behaves on this PC ---- */
 const DAYS = [0, 30, 90, 365], ROOMS = [1, 5, 20, 100]; // how long files stay, and how many GB of them
 const ZOOMS = [0.9, 1, 1.1, 1.25];
-const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, ping: true, mute: [], zoom: 1, compact: false, updates: 'auto', ...store.get('app', {}) });
+const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, ping: true, mute: [], zoom: 1, compact: false, updates: 'auto', safe: true, ...store.get('app', {}) });
 const probe = testing && process.env.P2PCHAT_START, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !!probe || (app.isPackaged && !profile && !testing);
 /** On means: Windows really starts it. Somebody may have switched it off in the Task Manager. */
 const boots = () => app.getLoginItemSettings({ path: atStart.path }).launchItems.some((x) => x.name === atStart.name && x.enabled && x.path.toLowerCase() === atStart.path.toLowerCase()); // openAtLogin is always false with arguments
 /** After a move to another folder, Windows has to learn the new place. */
 const keepBoot = () => { if (canStart && store.get('boot', '') && store.get('boot', '') !== process.execPath) { app.setLoginItemSettings({ ...atStart, openAtLogin: true }); store.set('boot', process.execPath); } };
 const showLook = () => ({ ...look(), boot: canStart && boots(), canBoot: canStart, gpu: !fs.existsSync(gpuFile), gpuNow: !noGpu, gpuWorks: /^enabled/.test(app.getGPUFeatureStatus().gpu_compositing) });
-const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'ping', 'compact'];
+const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'ping', 'compact', 'safe'];
 function setLook(o) {
   const p = look(), n = {}; for (const k of SWITCH) if (typeof o[k] === 'boolean') n[k] = o[k]; if (ZOOMS.includes(o.zoom)) n.zoom = o.zoom;
   if (typeof o.quiet === 'string') n.mute = p.mute.includes(o.quiet) ? p.mute.filter((x) => x !== o.quiet) : [...p.mute, o.quiet];
   if (['auto', 'ask', 'off'].includes(o.updates)) n.updates = o.updates;
   if (typeof o.gpu === 'boolean') { if (o.gpu) fs.rmSync(gpuFile, { force: true }); else fs.writeFileSync(gpuFile, ''); }
   if (typeof o.boot === 'boolean' && canStart) { app.setLoginItemSettings({ ...atStart, openAtLogin: o.boot }); store.set('boot', o.boot ? process.execPath : ''); }
-  store.set('app', { ...store.get('app', {}), ...n }); if ('zoom' in n) zoom(); if ('tray' in n) setTray(); changed(); return showLook();
+  store.set('app', { ...store.get('app', {}), ...n }); if ('zoom' in n) zoom(); if ('tray' in n) setTray(); if (n.safe === false) safety.drop(); else if (n.safe) safety.look(); changed(); return showLook();
 }
 function zoom() { const z = look().zoom; win.webContents.setZoomFactor(z); win.setTitleBarOverlay({ height: Math.round(32 * z) }); }
 const showWin = () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
@@ -147,18 +148,33 @@ async function restore(password) {
   if (node.profile) throw shown('This PC already has an account.'); if (!backup) throw shown('Choose the backup file again.');
   moveIn(await unlockFile(backup, String(password)));
 }
-/** Gets an account ready to take the place of the one here. `pc` is this PC's entry in the list of the person's PCs, when it comes from another one that stays in use. */
-function moveIn(parts, pc) {
+/** Gets an account ready to take the place of the one here. `pc` is this PC's entry in the list of the person's PCs, when it comes from another one that stays in use. `same` means this very PC had the account before. */
+function moveIn(parts, pc, same) {
   const jwk = JSON.parse(parts.get('account').toString()), dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'sounds'), { recursive: true });
   const text = JSON.stringify(jwk); fs.writeFileSync(path.join(dir, 'account.key'), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : text); fs.writeFileSync(path.join(dir, 'chat.db'), parts.get('chats'));
   for (const [n, b] of parts) if (/^sound\/[\w-]{20}$/.test(n)) fs.writeFileSync(path.join(dir, 'sounds', n.slice(6)), b);
   const s = new Store(path.join(dir, 'chat.db'));
   // This PC starts its own list of events, so it never clashes with what the old PC wrote after the backup. Files are fetched again.
-  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup','boot','pass','addpc')"); const d = s.get('devices', {}); if (pc) Object.assign(d, { on: true, id: pc.id, list: { ...d.list, [pc.id]: { name: pc.name, at: pc.at } } }); else delete d.id; s.set('devices', d); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
+  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup','boot','pass','addpc')"); const d = s.get('devices', {}); if (pc) Object.assign(d, { on: true, id: pc.id, list: { ...d.list, [pc.id]: { name: pc.name, at: pc.at } } }); else if (!same) delete d.id; s.set('devices', d); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
   fs.writeFileSync(path.join(dir, 'ready'), ''); if (again) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, pc ? 1500 : 300);
 }
+/** The pieces of the safety copy. Very long chats would block the app while they are copied: then only the account and the list of servers are kept, and the messages come from friends again. */
+const SAFE_MOST = testing && process.env.P2PCHAT_SAFE_MOST ? Number(process.env.P2PCHAT_SAFE_MOST) : 60e6;
+function safeParts() {
+  if (fs.statSync(path.join(app.getPath('userData'), 'chat.db')).size <= SAFE_MOST) return everything();
+  const tmp = path.join(app.getPath('userData'), 'safe.tmp'), clean = () => { for (const x of ['', '-wal', '-shm']) fs.rmSync(tmp + x, { force: true }); }; clean();
+  try {
+    const s = new Store(tmp); try { for (const i of store.servers()) if (!i.dm) s.putServer({ ...i, pending: true }); for (const r of store.db.prepare("SELECT k,v FROM kv WHERE k NOT LIKE 'read:%' AND k NOT LIKE 'known:%'").all()) s.set(r.k, JSON.parse(r.v)); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
+    return [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', fs.readFileSync(tmp)]];
+  } finally { clean(); }
+}
+/** Somebody who is here already, for the copy. Null before the first name was chosen. */
+const aboutMe = () => { const p = node.profile; if (!p) return null; const l = [...node.srv.values()].filter((s) => !s.info.dm); return { name: p.name, color: p.color, pub: node.pub, pic: p.pic ?? null, servers: l.length, sig: JSON.stringify([node.pub, p, [...node.srv.keys()]]) }; };
+const safeFound = async () => node.profile || node.srv.size ? null : safety.find();
+/** Only on a fresh start, like a backup. */
+function useSafe() { if (node.profile) throw shown('This PC already has an account.'); if (!safety.found) throw shown('The safety copy could not be opened.'); safety.out = true; moveIn(safety.found, null, true); }
 /** Removes the account from this PC. What was saved to a folder of the person's choice stays. */
-function moveOut() { const dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'ready'), ''); fs.writeFileSync(path.join(dir, 'empty'), ''); if (canStart && store.get('boot', '')) app.setLoginItemSettings({ ...atStart, openAtLogin: false }); if (again) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, 300); }
+function moveOut() { safety.out = true; safety.drop(); const dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'ready'), ''); fs.writeFileSync(path.join(dir, 'empty'), ''); if (canStart && store.get('boot', '')) app.setLoginItemSettings({ ...atStart, openAtLogin: false }); if (again) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, 300); }
 function finishRestore(dir) {
   const from = path.join(dir, 'restore'); if (!fs.existsSync(from)) return;
   if (fs.existsSync(path.join(from, 'ready'))) { for (const f of ['account.key', 'chat.db', 'chat.db-wal', 'chat.db-shm', 'sounds']) { fs.rmSync(path.join(dir, f), { recursive: true, force: true }); if (fs.existsSync(path.join(from, f))) fs.renameSync(path.join(from, f), path.join(dir, f)); } }
@@ -210,8 +226,8 @@ const CALLS = {
   },
   openDm: (pub) => node.dm.open(pub), closeDm: (id) => node.dm.close(id), blockPerson: (pub, on) => node.dm.block(pub, on === true), allowDm: (on) => node.dm.put({ allow: on === true }), people: () => node.people(),
   createServer: (name) => node.createServer(name),
-  joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), voiceState: (m, d) => node.voice.state(m, d),
-  appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, lastBackup: () => store.get('backup', 0),
+  joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), kickVoice: (srv, pub) => node.voice.kick(srv, pub), voiceState: (m, d) => node.voice.state(m, d),
+  appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, safeFound, useSafe, lastBackup: () => store.get('backup', 0),
   addPc: () => node.devices.newCode(), stopAddPc: () => node.devices.stopCode(), usePc: (code, sure) => { if (node.srv.size && !sure) throw shown('This PC already has an account with servers.'); node.devices.use(code); }, dropPc: () => { node.devices.drop(); node.devices.take = null; changed(); }, removePc: (id) => node.devices.remove(id), namePc: (name) => node.devices.rename(name), leavePc: () => node.devices.leave(),
   sounds: () => sounds.list(), soundData: (id) => sounds.data(id), addSound: (o, bytes) => sounds.add(o ?? {}, bytes), changeSound: (id, o) => sounds.change(id, o ?? {}), dropSound: (id) => sounds.drop(id),
   badge: (n, pic) => setMark(Number(n) || 0, pic),
@@ -370,6 +386,7 @@ app.whenReady().then(() => {
   // The pass is worth nothing after two days, and is locked for the Windows user like every other secret.
   help = new Help({ fetch: (...a) => web.fetch(...a), load: () => { try { return JSON.parse(unlock(store.get('pass', ''))); } catch { return null; } }, save: (p) => store.set('pass', lock(JSON.stringify(p))), ...(testing && process.env.P2PCHAT_HELP ? JSON.parse(process.env.P2PCHAT_HELP) : {}) });
   if (relayOn) help.start();
+  safety = new Safety({ dir: testing ? path.join(base, 'Safety') : path.join(process.env.LOCALAPPDATA, 'TidySweep Software', 'Yapyard account' + tail), about: aboutMe, parts: safeParts, on: () => look().safe }); safety.start(testing ? 1000 : undefined);
   createWindow(); setTray(); keepBoot(); if (!testing && app.isPackaged) updater.start();
 });
 app.on('before-quit', () => { quitting = true; });

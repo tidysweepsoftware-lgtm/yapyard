@@ -78,8 +78,8 @@ export function Erase({ srv, m, close }) {
 }
 
 /* ---- people ---- */
-export function Person({ srv, pub, close, write, off, block }) {
-  const m = srv.members.find((x) => x.pub === pub), [err, setErr] = useState(''), [sure, setSure] = useState(false);
+export function Person({ srv, pub, close, write, off, block, sure: ask }) {
+  const m = srv.members.find((x) => x.pub === pub), [err, setErr] = useState(''), [sure, setSure] = useState(ask);
   useEffect(() => { if (!m) close(); }, [!m]);
   if (!m) return null;
   if (sure) return <Dialog title={`Remove ${m.name}?`} onClose={close}><Form danger button={`Remove ${m.name}`} go={async () => { await call('removePerson', srv.id, pub); close(); }}><p>{m.name} gets nothing new from this server, but keeps what is already on their PC.</p><p>All invite links stop working, so they cannot come back with an old one.</p></Form></Dialog>;
@@ -90,7 +90,7 @@ export function Person({ srv, pub, close, write, off, block }) {
     {err && <p class="err" role="alert">{err}</p>}{srv.can.remove && m.below && !m.me && <button class="lnk bad" onClick={() => setSure(true)}>Remove from server</button>}</Dialog>;
 }
 
-const PERMS = [['Messages', [['send', 'Send messages', ''], ['files', 'Send files and GIFs', ''], ['pin', 'Pin messages', ''], ['delete', 'Delete others’ messages', '']]], ['Voice', [['join', 'Join voice channels', ''], ['share', 'Share screen and camera', ''], ['sound', 'Use the soundboard', ''], ['mute', 'Mute others for everyone', 'Only people below them']]], ['Server', [['invite', 'Create invite links', ''], ['channels', 'Manage channels', 'Create, change and delete channels they can read'], ['roles', 'Manage roles', 'Only roles below their own'], ['remove', 'Remove people', 'Only people below them']]]];
+const PERMS = [['Messages', [['send', 'Send messages', ''], ['files', 'Send files and GIFs', ''], ['pin', 'Pin messages', ''], ['delete', 'Delete others’ messages', '']]], ['Voice', [['join', 'Join voice channels', ''], ['share', 'Share screen and camera', ''], ['sound', 'Use the soundboard', ''], ['mute', 'Mute others for everyone, or kick them from a call', 'Only people below them']]], ['Server', [['invite', 'Create invite links', ''], ['channels', 'Manage channels', 'Create, change and delete channels they can read'], ['roles', 'Manage roles', 'Only roles below their own'], ['remove', 'Remove people', 'Only people below them']]]];
 const SWATCH = ['', '#f0a868', '#e57373', '#e88fc0', '#b79cf0', '#7fb8f2', '#5fc9c9', '#8fd19e', '#d8c766'];
 const SWNAME = ['No color', 'Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow'];
 export function Roles({ srv, close }) {

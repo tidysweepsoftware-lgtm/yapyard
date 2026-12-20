@@ -62,6 +62,12 @@ test('muting for everyone needs the right and a higher role', async () => {
   for (const p of [a, b, c]) assert.equal(p.node.view(id).voice.people.find((x) => x.name === 'P2').hush, true); assert.throws(() => b.node.hush(id, a.node.pub, true), /not below/);
   b.node.hush(id, c.node.pub, false); await wait(200); assert.equal(c.node.view(id).voice.people.find((x) => x.name === 'P2').hush, false);
 });
+test('kicking from a call needs the right and a higher role, and they can come back', async () => {
+  const { all: [a, b, c], id, v, mod } = await crowd(3); for (const p of [a, b, c]) { p.node.voice.join(id, v); await wait(4); } await wait(50);
+  await assert.rejects(b.node.voice.kick(id, c.node.pub), /do not allow/); const s = raw(b, id); for (const [pid, p] of s.peers) if (p.pub === c.node.pub) b.node.send(s, pid, { k: 'out', ch: v }); await wait(60); assert.ok(c.node.voice.me, 'somebody without the right');
+  await a.node.voice.kick(id, c.node.pub); assert.equal(c.node.voice.me, null); assert.match(c.node.view(id).voiceWhy, /P0 took you out/); assert.deepEqual(inside(a, id, v), ['P0', 'P1']); c.node.voice.join(id, v); await wait(50); assert.equal(inside(a, id, v).length, 3);
+  a.node.setRoles(id, b.node.pub, [mod]); await wait(250); await b.node.voice.kick(id, c.node.pub); assert.equal(c.node.voice.me, null); await assert.rejects(b.node.voice.kick(id, a.node.pub), /not below/); assert.ok(a.node.voice.me);
+});
 test('leaving a server, removal and a deleted channel end the call', async () => {
   const { all: [a, b, c], id, v } = await crowd(3); for (const p of [a, b, c]) { p.node.voice.join(id, v); await wait(4); } await wait(50);
   c.node.leave(id); await wait(250); assert.equal(c.node.voice.me, null); assert.deepEqual(inside(a, id, v), ['P0', 'P1']);

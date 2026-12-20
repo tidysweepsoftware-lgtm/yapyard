@@ -43,6 +43,11 @@
 !macroend
 !macro customUnInstall
   ${ifNot} ${isUpdated}
+    ; People who want to start clean look for the folders and delete them by hand. So it asks, and says what happens. An update and a silent run never delete anything.
+    ${if} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION "Keep your ${PRODUCT_NAME} account on this PC?$\r$\n$\r$\nYes: your account, servers and messages are there again when you install ${PRODUCT_NAME} the next time.$\r$\n$\r$\nNo: they are deleted from this PC for good. Nobody can bring them back." /SD IDYES IDNO`
+      RMDir /r "$APPDATA\${PRODUCT_NAME}"
+      RMDir /r "$LOCALAPPDATA\TidySweep Software\${PRODUCT_NAME} account"
+    ${endIf}
     DeleteRegKey HKCU "Software\Classes\yapyard"
     DeleteRegKey HKCU "Software\Classes\p2pchat"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCT_NAME}"

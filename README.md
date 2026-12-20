@@ -43,6 +43,8 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Online GIFs come from KLIPY.** It gets your IP address when a GIF loads, and the words you search for. You can turn online GIFs off in Settings, Files.
 - **Link previews** are made by the sender's PC, so the website you link to gets your IP address when you write a link. Friends who read your message do not contact it. You can turn this off in Settings, Files.
 - **Updates:** Yapyard asks GitHub for a new version when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn this off in Settings, General.
+- **Your account is kept twice on your PC.** A locked second copy lies outside Yapyard's own folder, so a reinstall finds you again. Only your
+  Windows user can open it. You can turn it off in Settings, Profile. To update by hand, run the new setup over the old version.
 - **IP addresses are hidden.** Yapyard never shows them. PCs still connect directly, so a person with special network tools
   could find the address of someone they are connected to. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.

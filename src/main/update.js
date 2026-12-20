@@ -13,6 +13,8 @@ export function readNote(text, key = KEY) {
   if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(u?.version) || !Number.isSafeInteger(u.size) || u.size < 1 || u.size > 1e9 || !/^[\da-f]{64}$/.test(u.sha256) || typeof u.sig !== 'string') return null;
   try { return crypto.verify(null, note(u), { key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }, Buffer.from(u.sig, 'base64')) ? { version: u.version, size: u.size, sha256: u.sha256 } : null; } catch { return null; }
 }
+/** People who remove the app first lose time, and some delete their account with it. */
+const SELF = 'Try again, or get the setup from the download page. Run it over this version and do not remove Yapyard first, then your account stays.';
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Why it did not work, in words that help. */
 const why = (e) => { const m = String(e?.message ?? e); return /ENOSPC/.test(m + e?.code) ? 'There is not enough space on this disk.' : /CERT|SSL/i.test(m) ? 'The secure connection to GitHub was refused. Check the date and time of this PC, and whether an antivirus program looks into connections.' : /NAME_NOT|INTERNET_DISC|ENOTFOUND|ADDRESS_UNREACH/i.test(m) ? 'This PC could not find GitHub. Check the internet connection, or a filter or VPN that blocks it.' : /status \d/.test(m) ? `GitHub answered with an error (${/\d+/.exec(m)[0]}).` : 'GitHub did not answer this PC.'; };
@@ -32,7 +34,7 @@ export class Updater {
       if (!newer(u.version, this.version)) { fs.rmSync(this.dir, { recursive: true, force: true }); this.set({ st: 'none' }); return this.state; }
       this.found = u; this.set({ st: 'new', version: u.version, can: this.can() });
       if (this.can() && (this.mode() === 'auto' || fs.existsSync(this.file()))) this.get();
-    } catch (e) { const bad = e.message === 'bad note'; this.missed = !bad; console.warn('update', e.message); this.set(asked ? { st: 'err', err: bad ? 'The answer from GitHub was not valid. Get the setup from the download page.' : why(e) + ' Try again, or get the setup from the download page.' } : before); }
+    } catch (e) { const bad = e.message === 'bad note'; this.missed = !bad; console.warn('update', e.message); this.set(asked ? { st: 'err', err: bad ? 'The answer from GitHub was not valid. Get the setup from the download page.' : why(e) + ' ' + SELF } : before); }
     return this.state;
   }
   /** A line that breaks for a moment is tried again. */
@@ -57,7 +59,7 @@ export class Updater {
         if (n !== u.size || h.digest('hex') !== u.sha256) throw Object.assign(new Error('not the same file'), { final: true }); fs.rmSync(to, { force: true }); fs.renameSync(part, to);
       }
       this.set({ ...base, st: 'ready' });
-    } catch (e) { console.error('update', e.message); fs.rmSync(part, { force: true }); this.set({ ...base, st: 'bad', err: (e.final ? 'The downloaded file was not the right one, so it was removed.' : 'The download did not finish. ' + why(e)) + ' Try again, or get the setup from the download page.' }); }
+    } catch (e) { console.error('update', e.message); fs.rmSync(part, { force: true }); if (!e.final && this.mode() === 'auto') { clearTimeout(this.later); this.later = setTimeout(() => this.get(), 600_000); this.later.unref?.(); } this.set({ ...base, st: 'bad', err: (e.final ? 'The downloaded file was not the right one, so it was removed.' : 'The download did not finish. ' + why(e)) + ' ' + SELF }); }
   }
   /** Runs the setup without its window. It ends this program, replaces it and opens it again. Account and chats are in another folder. */
   async install() {
