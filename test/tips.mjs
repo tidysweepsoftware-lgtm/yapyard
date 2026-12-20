@@ -3,8 +3,8 @@
 import { Copy, finish, step, wait } from './copy.mjs'; process.env.P2PCHAT_UNSEEN = '1'; process.env.P2PCHAT_ROUTER = JSON.stringify({ at: 'http://127.0.0.1:9/', client: '127.0.0.1' });
 const a = new Copy('mara', 9761, ['--use-fake-device-for-media-stream', '--mute-audio']), must = (x, m) => { if (!x) throw new Error(m); };
 const at = (n, w) => a.js(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(w + ' button')})].find(b=>b.ariaLabel?.startsWith(${JSON.stringify(n)})),r=b.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,t:r.top,b:r.bottom,title:b.title}})()`);
-const move = (x, y) => a.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }), open = '!!document.querySelector(".tip:popover-open")';
-const box = () => a.js('(()=>{const e=document.querySelector(".tip"),r=e.getBoundingClientRect();return{s:e.children[0].textContent,p:e.children[1].textContent,l:r.left,r:r.right,t:r.top,b:r.bottom,w:innerWidth,h:innerHeight}})()');
+const move = (x, y) => a.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }), open = '!!document.querySelector(".tipbox:popover-open")';
+const box = () => a.js('(()=>{const e=document.querySelector(".tipbox"),r=e.getBoundingClientRect();return{s:e.children[0].textContent,p:e.children[1].textContent,l:r.left,r:r.right,t:r.top,b:r.bottom,w:innerWidth,h:innerHeight}})()');
 const look = async (n, w = '.ctrls') => { await move(700, 300); await a.until('!' + open, 2000); const p = await at(n, w); must(!p.title, n + ' has two labels'); await move(p.x, p.y); await a.until(open, 2500, n); const r = await box(); must(r.s.startsWith(n) && r.p.length > 10, JSON.stringify(r)); must(r.l >= 0 && r.r <= r.w && r.t >= 0 && r.b <= r.h && (r.b <= p.t || r.t >= p.b), 'place ' + JSON.stringify([r, p])); step(r.s, r.p); return p; };
 await finish([a], async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")'); await look('Pinned messages', '.main'); await look('Invite people', '.body');

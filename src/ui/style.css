@@ -140,7 +140,7 @@ progress{appearance:none;width:100%;height:4px;margin-top:6px;border:0;border-ra
 .vcard.call .inn{display:flex}.inn>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
 
 /* explanations over buttons */
-.tip{position:fixed;inset:auto;margin:0;width:max-content;max-width:250px;padding:8px 12px;background:#26282e;border:1px solid #3b3e46;border-radius:var(--r);box-shadow:0 8px 24px #000a;color:var(--tx);font-size:13px;line-height:1.4;pointer-events:none}.tip strong{display:block}.tip span{color:#c3c6ce}
+.tipbox{position:fixed;inset:auto;margin:0;width:max-content;max-width:250px;padding:8px 12px;background:#26282e;border:1px solid #3b3e46;border-radius:var(--r);box-shadow:0 8px 24px #000a;color:var(--tx);font-size:13px;line-height:1.4;pointer-events:none}.tipbox strong{display:block}.tipbox span{color:#c3c6ce}
 .hi{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--ln)}.hi strong{font-size:22px;font-weight:700}.hi p{color:var(--mu);margin:4px 0 0}
 .srv.help{margin-top:auto;position:sticky;bottom:0}.srv.help b{background:var(--b0);color:var(--mu)}.srv.help:hover b{background:var(--b3);color:var(--tx);filter:none}
 .starts{display:grid;gap:10px;width:min(520px,100%)}.starts h1{margin:0 0 10px}.big{display:flex;align-items:center;gap:16px;padding:16px 18px;text-align:left;background:var(--b1);border:1px solid var(--ln);border-radius:12px}.big:hover{background:var(--b3)}.big .ic{flex:none;color:var(--al)}.big span{display:grid;gap:2px}.big strong{font-size:16px;font-weight:600}.big small{font-size:13.5px;color:var(--mu)}.starts .lnk{justify-self:center}

@@ -21,7 +21,7 @@ export const tipOf = (name) => TIPS.find(([r]) => r.test(name))?.[1];
 
 /** Draws them, above everything: also in dialogs and in full screen. */
 export function startTips(wait = 350) {
-  const box = document.createElement('div'); box.className = 'tip'; box.popover = 'manual'; box.setAttribute('aria-hidden', 'true'); box.append(document.createElement('strong'), document.createElement('span')); document.body.append(box);
+  const box = document.createElement('div'); box.className = 'tipbox'; box.popover = 'manual'; box.setAttribute('aria-hidden', 'true'); box.append(document.createElement('strong'), document.createElement('span')); document.body.append(box);
   let on = null, timer = 0, watch = 0;
   const hide = () => { clearTimeout(timer); clearInterval(watch); if (box.matches(':popover-open')) box.hidePopover(); };
   const show = () => {
