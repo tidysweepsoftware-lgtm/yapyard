@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { atNames, parse } from '../core/format.js';
 import { tipOf } from './tips.js';
 
-export const host = window.host, call = host.call;
+export const host = window.host, call = host.call, LINUX = !!host.linux, OS = LINUX ? 'Linux' : 'Windows', OWN_SOUND = 'Yapyard computer sound';
 export const COLORS = ['#d98a5b', '#5b9bd9', '#6bb58a', '#c97fb5', '#c9b45b', '#8d86d6', '#d97070', '#5bb8bd'];
 export const NAMES = ['Orange', 'Blue', 'Green', 'Pink', 'Yellow', 'Purple', 'Red', 'Teal'];
 export const SRV = ['#b4552d', '#3f6f8f', '#6a4a9c', '#3f7d58', '#9c3f5d', '#7a6a2c'];

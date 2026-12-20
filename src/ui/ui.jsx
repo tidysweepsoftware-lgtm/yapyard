@@ -34,10 +34,10 @@ function Invite({ srv, close }) {
   const make = async (h) => { setHours(h); setLink(''); setCopied(''); setOff(''); setLink(await call('invite', srv.id, h)); };
   useEffect(() => { make(24); }, []);
   // The link stays last, so it is found when the whole message is pasted.
-  const letter = `Join me on Yapyard, in “${srv.name}”.\n1. Get the free app for Windows: ${PAGE}\n2. Open it, choose “I have an invitation” and paste this whole message.\n${link}`, copy = async (k, x) => { await call('copy', x); setCopied(k); };
+  const letter = `Join me on Yapyard, in “${srv.name}”.\n1. Get the free app: ${PAGE}\n2. Open it, choose “I have an invitation” and paste this whole message.\n${link}`, copy = async (k, x) => { await call('copy', x); setCopied(k); };
   return <Dialog title={`Invite to ${srv.name}`} onClose={close}>
     <p>Send this to a friend, for example by phone or email. They need nothing else.</p>
-    <div class="inv-t"><p>{`Join me on Yapyard, in “${srv.name}”.`}</p><ol><li>Get the free app for Windows: <b>{PAGE.slice(8)}</b></li><li>Open it, choose “I have an invitation” and paste this whole message.</li></ol><code>{link || ' '}</code></div>
+    <div class="inv-t"><p>{`Join me on Yapyard, in “${srv.name}”.`}</p><ol><li>Get the free app: <b>{PAGE.slice(8)}</b></li><li>Open it, choose “I have an invitation” and paste this whole message.</li></ol><code>{link || ' '}</code></div>
     <div class="acts"><button class="btn pri" disabled={!link} onClick={() => copy('all', letter)}>{copied === 'all' ? 'Copied' : 'Copy invitation'}</button><button class="btn" disabled={!link} onClick={() => copy('link', link)}>{copied === 'link' ? 'Copied' : 'Copy only the link'}</button></div>
     <div class="row"><strong>Link works for</strong><Seg label="Link works for" value={hours} options={[[1, '1 hour'], [24, '1 day'], [0, 'Always']]} set={make} /></div>
     <div class="row"><div><strong>Stop old links</strong><p>{srv.can.remove ? 'Every link made so far stops working.' : 'Every link you made so far stops working.'}</p></div><button class="btn" onClick={async () => { await call('stopInvites', srv.id); setLink(''); setOff(srv.can.remove ? 'Done. No link works now.' : 'Done. None of your links work now.'); }}>Stop all</button></div>

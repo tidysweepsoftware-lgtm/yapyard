@@ -1,6 +1,6 @@
 // Reporting a problem, a message, a person or a server, and the community rules.
 import { useEffect, useState } from 'preact/hooks';
-import { Check, Dialog, Form, Icon, Seg, call } from './base.jsx';
+import { Check, Dialog, Form, Icon, OS, Seg, call } from './base.jsx';
 import { AREAS, LONGEST, MAIL, REASONS, URGENT } from '../core/report.js';
 import { AGE, DATED, EDITION, HOST, RULES, TERMS, THEN } from '../core/rules.js';
 
@@ -51,6 +51,6 @@ export function Reports() {
     <div class="row"><div><strong>Report a message, a person or a server</strong><p>Right-click the message, the person or the icon of the server, then choose Report.</p></div></div>
     <div class="row"><div><strong>Community rules</strong><p>What is not allowed in Yapyard, what a host has to do, and what happens then.</p></div><button class="btn" onClick={() => setAt('rules')}>Read the rules</button></div>
     <div class="row"><div><strong>Terms of use</strong><p>Who may use Yapyard, and who is responsible for what.</p></div><button class="btn" onClick={() => setAt('terms')}>Read the terms</button></div>
-    <div class="row"><div><strong>What we get</strong><p>Only the email you send: what you wrote, the version of Yapyard and the version of Windows. Like with every email, we see your email address. Yapyard keeps no log.</p></div></div>
+    <div class="row"><div><strong>What we get</strong><p>Only the email you send: what you wrote, the version of Yapyard and the version of {OS}. Like with every email, we see your email address. Yapyard keeps no log.</p></div></div>
     {at === 'problem' && <Report about={{ kind: 'problem' }} close={close} />}{(at === 'rules' || at === 'terms') && <Rules terms={at === 'terms'} close={close} />}</>;
 }

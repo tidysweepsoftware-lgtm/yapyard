@@ -4,11 +4,11 @@
 
 # Yapyard
 
-<a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Setup.exe"><img src="docs/download.svg" alt="Download for Windows" width="290"></a>
+<a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Setup.exe"><img src="docs/download.svg" alt="Download for Windows" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-x86_64.AppImage"><img src="docs/download-linux.svg" alt="Download for Linux" width="290"></a>
 
 **A free, open-source chat app for you and your friends. Your PCs connect directly, without a company in the middle.**
 
-For Windows 10 and 11 · Free · No email or password · No ads, no tracking
+For Windows 10 and 11, and Linux · Free · No email or password · No ads, no tracking
 
 [Website](https://tidysweepsoftware.com/apps/yapyard) &nbsp;·&nbsp; [All versions](https://github.com/tidysweepsoftware-lgtm/yapyard/releases)
 
@@ -18,16 +18,32 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 
 ## Install
 
+### Windows
+
 1. Press **Download for Windows** above and open the file.
 2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. Yapyard is not code-signed yet.
 3. At the end, the setup asks for Windows Firewall. Choose **Yes**, so your friends can reach your PC.
+
+### Linux
+
+1. Press **Download for Linux** above and put the AppImage into a folder of your own. Keep the file, it is the app.
+2. Right-click it, open its properties and allow it to run as a program. Or type `chmod +x Yapyard-x86_64.AppImage`.
+3. Open it. After the first start it is in your app menu too, and it updates itself.
+
+There are packages as well: [.deb](https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-amd64.deb) for Ubuntu, Debian and Mint, and [.rpm](https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-x86_64.rpm) for Fedora and openSUSE. They do not update themselves; Yapyard tells you about a new version.
+
+The Linux version is new. It was used for real calls and screen sharing on Bazzite; other distributions are not tested yet. What is different:
+
+- Your desktop asks which screen or window to share. Computer sound needs PipeWire, which most current distributions have.
+- Push to talk works while the Yapyard window is in front, not inside a game.
+- Streaming services are not made black for viewers. They must not be shared.
 
 ## What it does
 
 - **Text channels** with emoji, reactions, pins, search, pictures, files and GIFs. Edit your messages, and use bold, code blocks, spoilers and ANSI colors.
 - **Private messages** between two people who share a server. Only they can read them, and they arrive when both are online.
 - **Voice channels** for up to twenty people, with DPDFNet or FastEnhancer noise canceling on your own PC, push to talk, and a volume for yourself, each person and each shared screen.
-- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too. Paid streaming services like Netflix are black for viewers.
+- **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too. On Windows, paid streaming services like Netflix are black for viewers.
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
 - **Soundboard** with 14 sounds, and room for your own.
@@ -45,7 +61,7 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
 - **Link previews** are made by the sender's PC, so the website you link to gets your IP address when you write a link. Friends who read your message do not contact it. You can turn this off in Settings, Files.
 - **Updates:** Yapyard asks GitHub for a new version when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn this off in Settings, General.
 - **Your account is kept twice on your PC.** A locked second copy lies outside Yapyard's own folder, so a reinstall finds you again. Only your
-  Windows user can open it. You can turn it off in Settings, Profile. To update by hand, run the new setup over the old version.
+  own user on this PC can open it. You can turn it off in Settings, Profile. To update by hand, run the new setup over the old version.
 - **IP addresses are hidden.** Yapyard never shows them. PCs still connect directly, so a person with special network tools
   could find the address of someone they are connected to. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.
@@ -54,7 +70,7 @@ For Windows 10 and 11 · Free · No email or password · No ads, no tracking
   Pictures arrive at up to 720p this way and cost the friend up to 3 Mbps of upload each. They can turn that off.
   When a connection fails, it checks the firewall, the router and the network, and fixes what it can: it opens a path in the
   router (UPnP) while you are connected, and offers to allow itself in Windows Firewall.
-- **Streaming services:** while you share, Yapyard reads the titles of your open windows to find them. This stays on your PC.
+- **Streaming services:** while you share on Windows, Yapyard reads the titles of your open windows to find them. This stays on your PC.
 - **Sharing costs upload for each person watching:** about 14 Mbps at 1440p and 60 fps, 8 at 1080p and 60 fps.
   The app lowers the quality when there is less.
 
@@ -67,13 +83,14 @@ The encryption has not been reviewed by outside experts.
 
 ## Build it yourself
 
-You need 64-bit Windows 10 or 11 and [Node.js](https://nodejs.org) 24 or newer.
+You need 64-bit Windows 10 or 11, or 64-bit Linux, and [Node.js](https://nodejs.org) 24 or newer.
 
 ```powershell
 npm ci
 npm test            # the tests of the core
 npm start           # builds the window and opens the app
-npm run installer   # makes dist\Yapyard-Setup-<version>.exe
+npm run installer   # Windows: makes dist\Yapyard-Setup-<version>.exe
+npm run linux       # Linux: makes the AppImage, the deb and the rpm
 ```
 
 | Folder | What is in it |

@@ -1,6 +1,6 @@
 // All settings pages. Voice, video, files and the soundboard keep theirs next to their own code.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Dialog, Field, Form, Head, Pick, Seg, call, useTrail } from './base.jsx';
+import { Avatar, Dialog, Field, Form, Head, LINUX, Pick, Seg, call, useTrail } from './base.jsx';
 import { PicEdit } from './pic.jsx';
 import { FileSettings, StorageSettings } from './files.jsx';
 import { VoiceSettings } from './call.jsx';
@@ -34,7 +34,7 @@ function Profile({ v }) {
   const [app, put] = useApp(); useEffect(() => { call('lastBackup').then(setLast); }, []);
   return <><div class="narrow"><PicEdit has={!!v.me.pic} round set={(pic) => call('setProfile', { name: v.me.name, color: v.me.color, pic })}><Avatar id={v.me.pub} color={v.me.color} s={88} /></PicEdit><Form button={dirty || !saved ? 'Save' : 'Saved'} go={async () => { await call('setProfile', { name, color, status }); setSaved(true); throw new Error(''); }}><Field label="Display name" value={name} maxlength={40} onInput={(e) => setName(e.target.value)} /><Field label="Status (optional)" value={status} maxlength={60} placeholder="Back at 8" onInput={(e) => setStatus(e.target.value)} /><div class="field"><span>{v.me.pic ? 'Color of your name' : 'Color and face'}</span><Pick value={color} set={setColor} pub={v.me.pub} /></div></Form></div>
     <Row t="Account backup" d={<>Nobody can reset your account. A backup file brings it back when your PC breaks, with your servers, messages and own sounds. Shared files and GIFs are not in it. To use Yapyard on a second PC, add it in My devices. {last ? `Last saved ${new Date(last).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'You have none yet.'}</>}><button class="btn" onClick={() => setAsk(true)}>Save backup</button></Row>
-    {app && <Tog t="Find my account after a reinstall" d="Keeps a second copy of your account and chats on this PC, outside Yapyard’s own folder. Only your Windows user can open it. It does not help when the PC breaks or is lost: for that, save a backup." on={app.safe} set={(safe) => put({ safe })} />}
+    {app && <Tog t="Find my account after a reinstall" d="Keeps a second copy of your account and chats on this PC, outside Yapyard’s own folder. Only your own user on this PC can open it. It does not help when the PC breaks or is lost: for that, save a backup." on={app.safe} set={(safe) => put({ safe })} />}
     {ask && <SaveBackup close={() => setAsk(false)} done={() => setLast(Date.now())} />}</>;
 }
 function SaveBackup({ close, done }) {
@@ -57,7 +57,7 @@ function Notify({ v }) {
   return <><Tog t="Show notifications" d="When a message arrives and Yapyard is not in front. Messages that come together become one." on={s.notify} set={(notify) => put({ notify })} />
     <Tog t="Show the message text" d="Off shows only who wrote and where." on={s.text} off={!s.notify} set={(text) => put({ text })} />
     <Tog t="Message sounds" d="Off means no message makes a sound, in servers and in private messages. Sounds in calls stay." on={s.sound} set={(sound) => put({ sound })} />
-    <Tog t="Sound for private messages" d="Two soft notes when someone writes to you, also while Yapyard is open. Off means only the normal Windows sound with a notification." on={s.ping && s.sound} off={!s.sound} set={(ping) => { put({ ping }); if (ping) chime(); }} />
+    <Tog t="Sound for private messages" d="Two soft notes when someone writes to you, also while Yapyard is open. Off means only the normal sound of a notification." on={s.ping && s.sound} off={!s.sound} set={(ping) => { put({ ping }); if (ping) chime(); }} />
     {v.dms.length > 0 && <><h3 class="gh"><span>Private messages</span></h3>{v.dms.map((x) => <Tog key={x.id} t={x.name} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}
     {v.servers.length > 0 && <><h3 class="gh"><span>Servers</span></h3>{v.servers.map((x) => <Tog key={x.id} t={x.name || 'Joining a server'} d={s.mute.includes(x.id) ? 'Muted. No notifications.' : 'Notifications are on.'} on={!s.mute.includes(x.id)} off={!s.notify} set={() => put({ quiet: x.id })} />)}</>}</>;
 }
@@ -70,8 +70,8 @@ export function UpdateButton({ u }) {
 }
 function General({ v }) {
   const [s, put] = useApp(); if (!s) return null;
-  return <>{SHOP ? <Row t="Start with Windows" d="Windows keeps this switch for apps from the Microsoft Store. Open the list and turn on Yapyard there."><button class="btn" onClick={() => call('windowsPage', 'start')}>Open the list</button></Row> : <Tog t="Start with Windows" d={s.canBoot ? 'Yapyard opens by itself when you sign in to this PC.' : 'Only works in the installed app.'} on={s.boot} off={!s.canBoot} set={(boot) => put({ boot })} />}
-    <Tog t="Start quietly" d={s.tray ? 'When it starts with Windows, it waits next to the clock and opens no window.' : 'Needs “Keep running when I close the window”.'} on={s.quietly && s.tray} off={(!s.boot && !SHOP) || !s.tray} set={(quietly) => put({ quietly })} />
+  return <>{SHOP ? <Row t="Start with Windows" d="Windows keeps this switch for apps from the Microsoft Store. Open the list and turn on Yapyard there."><button class="btn" onClick={() => call('windowsPage', 'start')}>Open the list</button></Row> : <Tog t={LINUX ? 'Start with my PC' : 'Start with Windows'} d={s.canBoot ? 'Yapyard opens by itself when you sign in to this PC.' : 'Only works in the installed app.'} on={s.boot} off={!s.canBoot} set={(boot) => put({ boot })} />}
+    <Tog t="Start quietly" d={s.tray ? 'When it starts by itself, it waits next to the clock and opens no window.' : 'Needs “Keep running when I close the window”.'} on={s.quietly && s.tray} off={(!s.boot && !SHOP) || !s.tray} set={(quietly) => put({ quietly })} />
     <Tog t="Keep running when I close the window" d="Yapyard stays next to the clock, so messages and friends still reach you. Right-click its icon to quit." on={s.tray} set={(tray) => put({ tray })} />
     {SHOP ? <Row t={`Yapyard ${v.version}`} d="From the Microsoft Store, which also brings new versions by itself."><button class="btn" onClick={() => call('windowsPage', 'store')}>Look for updates</button></Row> : <><Row t="Updates" d={UP[s.updates]}><Seg label="Updates" value={s.updates} options={[['auto', 'By itself'], ['ask', 'Ask me'], ['off', 'Off']]} set={(updates) => put({ updates })} /></Row>
     <Row t={`Yapyard ${v.version}`} d={{ look: 'Looking for a new version…', none: 'You have the newest version.', err: v.update.err, idle: 'New versions come from our page on GitHub.' }[v.update.st] ?? `Version ${v.update.version} is available.`}>{['idle', 'none', 'err', 'look'].includes(v.update.st) ? <button class="btn" disabled={v.update.st === 'look'} onClick={() => call('checkUpdate')}>{v.update.st === 'err' ? 'Try again' : 'Check now'}</button> : <UpdateButton u={v.update} />}{(v.update.st === 'err' || (v.update.st === 'bad' && v.update.can)) && <button class="btn" onClick={() => call('updatePage')}>Download page</button>}</Row></>}
@@ -96,7 +96,7 @@ function Privacy({ v, files }) {
     <Row t="Online GIFs" d="On by default. Searches go through our own small server, so KLIPY gets only the words. KLIPY gets your IP address when GIFs load. You can turn it off."><button class="btn" onClick={files}>{f?.online ? 'On' : 'Off'}</button></Row>
     <Row t="Link previews" d="On by default. When you write a link, your PC reads that page, so the website gets your IP address. Friends who read your message do not contact it. Playing a video in the chat connects you to YouTube."><button class="btn" onClick={files}>{f?.links ? 'On' : 'Off'}</button></Row>
     {!SHOP && <Row t="Updates" d="To find new versions, Yapyard asks GitHub when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn it off in General." />}
-    <Row t="Your data" d="Your account key and own sounds, and all chats, are in one folder on this PC. The key is encrypted for your Windows user."><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
+    <Row t="Your data" d={'Your account key and own sounds, and all chats, are in one folder on this PC. ' + (LINUX ? 'Only your own user can read it.' : 'The key is encrypted for your Windows user.')}><button class="btn" onClick={() => call('showData')}>Open folder</button></Row></>;
 }
 function About({ v, reports }) {
   return <><Row t={`Yapyard ${v.version}`} d="Free and open source, by TidySweep Software."><button class="btn" onClick={() => call('open', 'https://github.com/tidysweepsoftware-lgtm/yapyard')}>Source code</button></Row>

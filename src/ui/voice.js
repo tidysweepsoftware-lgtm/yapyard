@@ -1,5 +1,5 @@
 // The sound of a call: microphone -> noise canceling -> mute -> friends, and friends -> their volume -> speakers.
-import { call, host } from './base.jsx';
+import { LINUX, OS, OWN_SOUND, call, host } from './base.jsx';
 import { codecs, onPassed, onVoice, passTo, pcOf, voiceTo } from './transport.js';
 import { KINDS } from './kinds.js';
 
@@ -28,14 +28,14 @@ async function open() {
   mouth = { node: ctx.createMediaStreamDestination(), used: false }; mouth.node.channelCount = 1; await useSpeakers(ctx);
   await ctx.audioWorklet.addModule('worklet.js'); return ctx;
 }
-const WHY = { NotFoundError: 'No microphone was found. You can still listen.', NotAllowedError: 'Windows does not let Yapyard use the microphone. Open Windows Settings, Privacy and security, Microphone, and allow desktop apps. You can still listen.', NotReadableError: 'Another program is using the microphone, or it does not answer. You can still listen.' };
+const WHY = { NotFoundError: 'No microphone was found. You can still listen.', NotAllowedError: LINUX ? 'Linux does not let Yapyard use the microphone. You can still listen.' : 'Windows does not let Yapyard use the microphone. Open Windows Settings, Privacy and security, Microphone, and allow desktop apps. You can still listen.', NotReadableError: 'Another program is using the microphone, or it does not answer. You can still listen.' };
 
 /* ---- which devices ---- */
 let win = null, seen = [], ears_ = 0; const lists = new Set();
 const plain = (l) => l.replace(/^(Default|Communications) - /, ''), same = (l, name) => !!name && plain(l).startsWith(name);
 /** Is a chosen device there? Windows knows best. Chromium sometimes still lists one that is gone. */
 const there = (k, id) => { const d = seen.find((x) => x.kind === (k === 'mic' ? 'audioinput' : 'audiooutput') && x.deviceId === id); return !!d && (!win || !d.label || win[k === 'mic' ? 'mics' : 'outs'].some((x) => same(d.label, x.name))); };
-const scan = async () => { seen = await navigator.mediaDevices.enumerateDevices().catch(() => seen); };
+const scan = async () => { seen = (await navigator.mediaDevices.enumerateDevices().catch(() => seen)).filter((d) => d.deviceId === 'default' || !d.label.includes(OWN_SOUND)); };
 const pickOf = (k) => set[k] && there(k, set[k]) ? set[k] : '', keyOf = () => pickOf('mic') || 'default ' + (win?.mic ?? seen.find((x) => x.kind === 'audioinput' && x.deviceId === 'default')?.groupId ?? '');
 export async function useSpeakers(c) { await scan(); const want = pickOf('out'); if ((c.sinkId || '') !== want) await c.setSinkId(want).catch((e) => console.warn('speakers', e.message)); }
 /** Something was plugged in, switched off, chosen in Windows or muted. Opens again only what really changed. */
@@ -191,13 +191,18 @@ export async function change(o) {
   if ('ptt' in o || 'key' in o) { keys(); gate(); } if (['mic', 'noise', 'echo', 'level'].some((k) => k in o) && (room || now.testing)) restart(); tell();
 }
 function keys() { now.held = false; call('talkKey', room && set.ptt && set.key ? set.key.vk : 0); }
+// Linux tells an app about a key only while its window is in front.
+if (LINUX) {
+  const on = (vk, down) => { if (!vk || !room || !set.ptt || set.key?.vk !== vk || now.held === down) return; now.held = down; gate(); tell(); }, mouse = { 1: 4, 3: 5, 4: 6 };
+  addEventListener('keydown', (e) => on(e.keyCode, true), true); addEventListener('keyup', (e) => on(e.keyCode, false), true); addEventListener('mousedown', (e) => on(mouse[e.button], true), true); addEventListener('mouseup', (e) => on(mouse[e.button], false), true); addEventListener('blur', () => on(set.key?.vk, false));
+}
 host.onKey((down) => { now.held = down; gate(); tell(); });
 host.onHangup(() => { delete sessionStorage.voice; room = null; hooks.gone?.(); hooks.sync?.(null); restart(); });
 navigator.mediaDevices.addEventListener('devicechange', check);
 export async function devices() {
   await scan(); const f = (k, kind, word) => {
     const l = seen.filter((d) => d.kind === kind && d.deviceId !== 'communications'), def = win && (k === 'mic' ? win.mics.find((x) => x.id === win.mic) : win.outs.find((x) => x.id === win.out))?.name;
-    const o = l.filter((d) => d.deviceId === 'default' || there(k, d.deviceId)).map((d) => ({ id: d.deviceId === 'default' ? '' : d.deviceId, name: d.deviceId === 'default' ? 'Windows default' + (def || d.label ? ': ' + (def || plain(d.label)) : '') : d.label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/, '') || 'Unnamed' }));
+    const o = l.filter((d) => d.deviceId === 'default' || there(k, d.deviceId)).map((d) => ({ id: d.deviceId === 'default' ? '' : d.deviceId, name: d.deviceId === 'default' ? (LINUX ? 'System default' : 'Windows default') + (def || d.label ? ': ' + (def || plain(d.label)) : '') : d.label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/, '') || 'Unnamed' }));
     const mine = o.find((x) => x.id && x.id === set[k]); if (mine && set[k + 'Name'] !== mine.name) { set[k + 'Name'] = mine.name; keep(); }
     if (set[k] && o.length && !o.some((x) => x.id === set[k])) o.push({ id: set[k], name: (set[k + 'Name'] || word) + ' (not connected)' }); return o;
   };
@@ -215,9 +220,9 @@ let heard = 0;
 /** Why nothing comes from the microphone, or ''. Silence only counts in the test, because some headsets send none between words. */
 export function silent() {
   if (!chain?.ok) return ''; const w = winMic(), name = w?.name || plain(chain.track.label) || 'Your microphone';
-  if (w ? w.mute : chain.track.muted) return `${name} is muted. Press the mute button on the headset, or unmute it in Windows Settings, System, Sound.`;
+  if (w ? w.mute : chain.track.muted) return `${name} is muted. Press the mute button on the headset, or unmute it in the sound settings of ${OS}.`;
   if (!now.testing) return ''; if (howl >= 8) return 'Your microphone hears your speakers, which makes it whistle, so the sound was stopped. Use headphones or turn the speakers down, then start the test again.'; if (loud(chain.raw) > 0.0003) heard = performance.now(); else heard ||= performance.now();
-  return performance.now() - heard > 3000 ? `No sound comes from ${name}. It may be muted: check the mute button on the headset, and Windows Settings, System, Sound. Or choose another microphone above.` : '';
+  return performance.now() - heard > 3000 ? `No sound comes from ${name}. It may be muted: check the mute button on the headset, and the sound settings of ${OS}. Or choose another microphone above.` : '';
 }
 /** How loud the microphone is right now, before and after cleaning. */
 export const levels = () => chain?.ok ? [loud(chain.raw), loud(chain.clean)] : [0, 0];

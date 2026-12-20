@@ -1,6 +1,6 @@
 // Screen sharing and cameras. Every viewer gets their own stream, straight from the person who shares.
 // Viewers say what they look at, so nothing is sent that nobody sees.
-import { call, host } from './base.jsx';
+import { LINUX, OWN_SOUND, call, host } from './base.jsx';
 import { Frozen } from './frozen.js';
 import { onSettled, onShown, onStream, onWatch, passPictures, pcOf, sendTo, swapTrack, watchTo } from './transport.js';
 import * as voice from './voice.js';
@@ -180,10 +180,21 @@ const open = () => { now.dark = { pic: '', snd: '' }; call('protect', null).catc
 host.onProtect((d) => { if (!now.screen) return; const was = now.dark.pic; now.dark = d; shade(); tell(); if (!was !== !d.pic && now.screen.told) tellRoom().catch(() => {}); });
 export const sources = () => call('sources');
 const size = (h, fps) => ({ width: { max: Math.round(h * 32 / 9) }, height: { max: h }, frameRate: { ideal: fps, max: fps } });
+/** Linux: the sound of the other programs comes from an extra source, see main/linuxsound.js. */
+const heard = new Set();
+async function otherSound() {
+  if (!await call('shareSound', true)) return null;
+  for (let i = 0; i < 40; i++) {
+    const d = (await navigator.mediaDevices.enumerateDevices()).find((x) => x.kind === 'audioinput' && x.label.includes(OWN_SOUND)); if (!d) { await new Promise((r) => setTimeout(r, 100)); continue; }
+    const t = (await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: d.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } })).getAudioTracks()[0]; heard.add(t); return t;
+  }
+  if (!heard.size) call('shareSound', false).catch(() => {}); return null;
+}
 async function grab(source, h, fps, sound, quiet) {
+  const extra = LINUX && sound; if (extra) sound = false;
   await call('pickSource', source.id, sound);
   // Black and silent until it is known what it shows.
-  try { const x = await navigator.mediaDevices.getDisplayMedia({ video: size(h, fps), audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false }); for (const t of x.getTracks()) t.enabled = false; return x; } catch (e) { console.warn('screen', e.name, e.message); if (!quiet) say(/audio/i.test(e.message) ? 'The computer sound could not be captured. Try again without it.' : 'This screen or window could not be shared. Try another one.'); return null; }
+  try { const x = await navigator.mediaDevices.getDisplayMedia({ video: size(h, fps), audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false }); if (extra) { const t = await otherSound().catch((e) => { console.warn('sound', e.message); return null; }); if (t) x.addTrack(t); else if (!quiet) say('The picture is shared without the computer sound. It needs PipeWire with its tools (pipewire-utils or pipewire-bin).'); } for (const t of x.getTracks()) t.enabled = false; return x; } catch (e) { console.warn('screen', e.name, e.message); if (!quiet) say(/audio/i.test(e.message) ? 'The computer sound could not be captured. Try again without it.' : source.portal ? 'Nothing was shared. Choose a screen or window when Linux asks.' : 'This screen or window could not be shared. Try another one.'); return null; }
 }
 export async function share(source, { h, fps, sound }) {
   say(''); await ready; const r0 = room; if (!r0) return; const stream = await grab(source, h, fps, sound); if (!stream) return;
@@ -230,10 +241,10 @@ export async function camera(on = !now.cam) {
 }
 /** The chosen camera. When it is gone, any other one. */
 export const openCam = () => { const f = (id) => navigator.mediaDevices.getUserMedia({ video: { ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: Math.round(set.camH * 16 / 9) }, height: { ideal: set.camH }, frameRate: { ideal: 30, max: 60 } } }); return f(set.cam).catch((e) => { if (!set.cam || !['OverconstrainedError', 'NotFoundError'].includes(e.name)) throw e; return f(''); }); };
-export const camWhy = (e) => ({ NotFoundError: 'No camera was found.', NotAllowedError: 'Windows does not let Yapyard use the camera. Open Windows Settings, Privacy and security, Camera, and allow desktop apps.', NotReadableError: 'Another program is using the camera.' })[e.name] ?? 'The camera could not be opened.';
+export const camWhy = (e) => ({ NotFoundError: 'No camera was found.', NotAllowedError: LINUX ? 'Linux does not let Yapyard use the camera.' : 'Windows does not let Yapyard use the camera. Open Windows Settings, Privacy and security, Camera, and allow desktop apps.', NotReadableError: 'Another program is using the camera.' })[e.name] ?? 'The camera could not be opened.';
 /** After a change in the settings. */
 export const recam = () => { if (now.cam) camera(true); };
-const end = (s) => s.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+const end = (s) => s.getTracks().forEach((t) => { t.onended = null; t.stop(); if (heard.delete(t) && !heard.size) call('shareSound', false).catch(() => {}); });
 export function stop(what, quiet) {
   const x = now[what]; if (!x) return; now[what] = null; if (room) sendTo(what, room.srv, [], null); end(x.stream); if (what === 'screen') { now.slow = []; lines.clear(); open(); }
   if (!quiet && room) tellRoom().catch(() => {}); tick(); tell();

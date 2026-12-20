@@ -3,13 +3,19 @@
   "version": "1.0.18",
   "description": "Private chat between friends, with no server in the middle.",
   "main": "src/main/main.js",
+  "desktopName": "yapyard.desktop",
+  "homepage": "https://tidysweepsoftware.com/apps/yapyard",
   "scripts": {
     "test": "node --test test/*.test.js",
     "build": "node build-ui.mjs",
     "start": "node build-ui.mjs && electron .",
-    "installer": "node build-ui.mjs && electron-builder --win nsis --x64 --publish never"
+    "installer": "node build-ui.mjs && electron-builder --win nsis --x64 --publish never",
+    "linux": "node build-ui.mjs && electron-builder --linux --x64 --publish never"
   },
-  "author": "TidySweep Software",
+  "author": {
+    "name": "TidySweep Software",
+    "email": "tidysweepsoftware@gmail.com"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "devDependencies": {
@@ -54,6 +60,52 @@
       "artifactName": "Yapyard-Setup-${version}.${ext}",
       "include": "build/installer.nsh",
       "differentialPackage": false
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "icon": "build/icon.png",
+      "executableName": "yapyard",
+      "category": "Network;InstantMessaging;Chat",
+      "synopsis": "Private chat between friends",
+      "maintainer": "TidySweep Software <tidysweepsoftware@gmail.com>",
+      "vendor": "TidySweep Software",
+      "mimeTypes": [
+        "x-scheme-handler/yapyard",
+        "x-scheme-handler/p2pchat"
+      ],
+      "files": [
+        "src/main/**",
+        "src/core/**",
+        "dist-ui/**",
+        "!dist-ui/emoji.json",
+        "package.json",
+        "!node_modules/**"
+      ],
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "yapyard"
+        }
+      }
+    },
+    "appImage": {
+      "artifactName": "Yapyard-${version}-x86_64.${ext}"
+    },
+    "deb": {
+      "artifactName": "Yapyard-${version}-amd64.${ext}",
+      "recommends": [
+        "pipewire-bin",
+        "xdg-desktop-portal"
+      ]
+    },
+    "rpm": {
+      "artifactName": "Yapyard-${version}-x86_64.${ext}"
     },
     "electronFuses": {
       "runAsNode": false,

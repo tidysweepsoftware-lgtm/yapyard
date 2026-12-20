@@ -70,12 +70,12 @@ async function load() {
   };
 }
 /** All open windows from front to back, or an empty list when Windows cannot be asked. */
-export const windows = async () => { try { return (await load())(); } catch (e) { console.error('windows', e.message); return []; } };
+export const windows = async () => { if (process.platform !== 'win32') return []; try { return (await load())(); } catch (e) { console.error('windows', e.message); return []; } };
 
 const CALM = 1000, p = new Protect(); let timer = null, turn = 0;
 /** Looks 20 times a second while something is shared, which takes a tenth of a millisecond each. Answers the first look, then tells about changes. Stopping is immediate, going on waits until the service was gone for a second. */
 export async function watchShare(src, changed) {
-  const n = ++turn; clearInterval(timer); timer = null; if (!src) return { pic: '', snd: '' };
+  const n = ++turn; clearInterval(timer); timer = null; if (!src || process.platform !== 'win32') return { pic: '', snd: '' };
   const seen = { pic: 0, snd: 0 }, look = async () => p.look(await windows(), src()); let was = await look(); if (n !== turn) return was;
   timer = setInterval(async () => {
     const s = await look(), t = Date.now(); if (n !== turn) return; for (const k of ['pic', 'snd']) if (s[k]) seen[k] = t; else if (was[k] && t - seen[k] < CALM) s[k] = was[k];

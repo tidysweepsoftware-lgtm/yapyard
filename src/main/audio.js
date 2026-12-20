@@ -16,7 +16,7 @@ async function load() {
 }
 export const audioNow = async () => (await load())();
 export async function watchAudio(on, changed) {
-  const n = ++turn; clearInterval(timer); timer = null; if (!on) return false;
+  const n = ++turn; clearInterval(timer); timer = null; if (!on || process.platform !== 'win32') return false;
   try { await load(); } catch (e) { console.error('audio', e.message); return false; } if (n !== turn) return false;
   let was = ''; const look = () => { let s; try { s = api(); } catch (e) { clearInterval(timer); return console.error('audio', e.message); } const t = JSON.stringify(s); if (t !== was) { was = t; changed(s); } };
   look(); timer = setInterval(look, 1000); return true;

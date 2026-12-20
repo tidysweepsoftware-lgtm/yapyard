@@ -18,7 +18,7 @@ export function readRules(rules, exe, profiles) {
   }
   return { state: got.block ? 'blocked' : got.all ? 'open' : got.some ? 'some' : 'none', out: profiles.some((p) => p.EnableFirewall !== 0 && p.DefaultOutboundAction === 1) };
 }
-export async function firewall(exe = process.execPath) { const r = await registry(); return readRules(r(FW + '\\FirewallRules'), exe, ['StandardProfile', 'PublicProfile', 'DomainProfile'].map((p) => r(`${FW}\\${p}`))); }
+export async function firewall(exe = process.execPath) { if (process.platform !== 'win32') return { state: 'other', out: false }; const r = await registry(); return readRules(r(FW + '\\FirewallRules'), exe, ['StandardProfile', 'PublicProfile', 'DomainProfile'].map((p) => r(`${FW}\\${p}`))); }
 const PS = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, code = (s) => Buffer.from(s, 'utf16le').toString('base64');
 const shell = (s, ms = 15000) => new Promise((done) => execFile(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', code(s)], { windowsHide: true, timeout: ms }, (e, out) => done({ code: e ? e.code ?? 1 : 0, out: String(out ?? '') })));
 /** What runs with the administrator's permission: old rules for this one program go, two that allow it come. */
@@ -29,7 +29,7 @@ export async function fixFirewall(exe = process.execPath) {
   if (r.code === 77) return 'no'; return ['open', 'some'].includes((await firewall(exe)).state) ? 'done' : 'failed';
 }
 /** Other firewalls that Windows knows of. */
-async function others() { const r = await shell("Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct -ErrorAction SilentlyContinue|Where-Object{$_.productState -band 0x1000}|ForEach-Object{$_.displayName}", 6000); return r.out.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 3); }
+async function others() { if (process.platform !== 'win32') return []; const r = await shell("Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct -ErrorAction SilentlyContinue|Where-Object{$_.productState -band 0x1000}|ForEach-Object{$_.displayName}", 6000); return r.out.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 3); }
 
 const STUN = [['stun.cloudflare.com', 3478], ['stun.l.google.com', 19302], ['stun1.l.google.com', 19302]];
 /** Asks the public address servers that WebRTC uses as well, all from one port. Different answers mean a strict router. */
@@ -44,7 +44,7 @@ export async function outside(family = 4, servers = STUN, ms = 2500) {
   });
 }
 function mapped(b) { for (let i = 20; i + 4 <= b.length;) { const t = b.readUInt16BE(i), n = b.readUInt16BE(i + 2); if (i + 4 + n > b.length) break; if ((t === 0x20 || t === 1) && n >= 8) { const port = b.readUInt16BE(i + 6) ^ (t === 0x20 ? 0x2112 : 0); return b[i + 5] === 1 ? [...b.subarray(i + 8, i + 12)].map((x, k) => x ^ (t === 0x20 ? [0x21, 0x12, 0xa4, 0x42][k] : 0)).join('.') + ':' + port : 'v6:' + port; } i += 4 + n + (4 - n % 4) % 4; } return null; }
-const VPN = /vpn|nordlynx|proton|mullvad|surfshark|wireguard|warp|windscribe|cyberghost|wintun|tap-windows/i;
+const VPN = /vpn|nordlynx|proton|mullvad|surfshark|wireguard|warp|windscribe|cyberghost|wintun|tap-windows|^(tun|wg|ppp)\d/i;
 export const vpn = () => Object.entries(os.networkInterfaces()).find(([n, l]) => VPN.test(n) && l.some((a) => !a.internal && a.family === 'IPv4' && !a.address.startsWith('169.254.')))?.[0] ?? '';
 /** Everything at once. No address leaves this function. */
 export async function look(router) {

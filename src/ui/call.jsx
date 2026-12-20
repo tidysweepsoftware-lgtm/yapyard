@@ -1,7 +1,7 @@
 // The call on screen: the big view, the list under a voice channel, the buttons, and the voice settings.
 import { open as shown } from './relay.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, IB, Icon, Seg, call, tint } from './base.jsx';
+import { Avatar, IB, Icon, LINUX, Seg, call, tint } from './base.jsx';
 import { Pop, rectOf } from './panels.jsx';
 import * as voice from './voice.js';
 import * as video from './video.js';
@@ -75,7 +75,7 @@ export function CallButton({ ch, join }) {
 const Row = ({ t, d, children }) => <div class="row"><div><strong>{t}</strong>{d && <p>{d}</p>}</div>{children}</div>;
 const Level = ({ t, d, k }) => { const n = Math.round(voice.set[k] * 100); return <Row t={t} d={d}><span class="lev"><input type="range" min="0" max="200" step="5" value={n} aria-label={t} onInput={(e) => voice.change({ [k]: e.target.value / 100 })} /><b>{n}%</b></span></Row>; };
 const Tog = ({ t, d, k }) => <label class="row tog"><div><strong>{t}</strong><p>{d}</p></div><input type="checkbox" role="switch" checked={voice.set[k]} onChange={(e) => voice.change({ [k]: e.target.checked })} /></label>;
-const KEYNAMES = { ' ': 'Space', Control: 'Ctrl', Meta: 'Windows' }, MOUSE = { 1: [4, 'Middle mouse button'], 3: [5, 'Mouse button 4'], 4: [6, 'Mouse button 5'] };
+const KEYNAMES = { ' ': 'Space', Control: 'Ctrl', Meta: LINUX ? 'Super' : 'Windows' }, MOUSE = { 1: [4, 'Middle mouse button'], 3: [5, 'Mouse button 4'], 4: [6, 'Mouse button 5'] };
 export function VoiceSettings() {
   const now = useSound(), [dev, setDev] = useState({ mic: [], out: [] }), [bars, setBars] = useState([[], []]), [why, setWhy] = useState(''), [ask, setAsk] = useState(false), grab = useRef();
   const list = () => voice.devices().then(setDev);
@@ -94,6 +94,6 @@ export function VoiceSettings() {
     <div class="wv"><div><span>Your mic</span><Bars l={bars[0]} c="" /></div><div><span>What friends hear</span><Bars l={bars[1]} c="cl" /></div><div class="wvb"><button class="btn" aria-pressed={now.testing} onClick={() => voice.test(!now.testing)}>{now.testing ? 'Stop the test' : 'Test my mic'}</button><small>{now.testing ? 'You hear yourself live, the way friends hear you. With speakers, turn them down or use headphones. Friends in a call do not hear the test.' : 'Hear yourself live, the way friends hear you.'}</small></div></div>
     {why && <p class="err verr" role="alert">{why}</p>}{(now.problem || now.note) && <p class="err verr" role="alert">{now.problem || now.note}</p>}
     <Tog t="Echo canceling" d="Stops others hearing themselves through your speakers." k="echo" /><Tog t="Level my volume" d="Keeps you equally loud when you lean away." k="level" /><Tog t="Push to talk" d="Your mic only opens while a key is held." k="ptt" />
-    {voice.set.ptt && <Row t="Key to hold" d="Also works while a game is in front. Yapyard only checks this one key."><button ref={grab} class="btn" onClick={() => setAsk(true)}>{ask ? 'Press a key' : voice.set.key?.name ?? 'Choose a key'}</button></Row>}</>;
+    {voice.set.ptt && <Row t="Key to hold" d={LINUX ? 'On Linux it works while the Yapyard window is in front, not inside a game.' : 'Also works while a game is in front. Yapyard only checks this one key.'}><button ref={grab} class="btn" onClick={() => setAsk(true)}>{ask ? 'Press a key' : voice.set.key?.name ?? 'Choose a key'}</button></Row>}</>;
 }
 export { Volume };

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { pack, unpack } from './backup.js';
 
 const MAGIC = Buffer.from('YAPYARD SAFETY 1\n'), DAY = 24 * 3600e3;
-const README = 'Yapyard keeps a locked copy of your account here. When you remove Yapyard and install it again, it finds you again.\r\nOnly your Windows user on this PC can open it. You can turn it off in Yapyard: Settings, Profile.\r\n';
+const README = 'Yapyard keeps a locked copy of your account here. When you remove Yapyard and install it again, it finds you again.\r\nOnly your user on this PC can open it. You can turn it off in Yapyard: Settings, Profile.\r\n';
 let api = null;
 async function load() {
   if (api) return api; const k = (await import('koffi')).default, c = k.load('crypt32.dll'), w = k.load('kernel32.dll'), B = k.struct('YapBlob', { n: 'uint32_t', p: 'uint8_t *' }), f = (n) => c.func(`bool __stdcall ${n}(YapBlob *a, void *b, void *c, void *d, void *e, uint32_t flags, _Out_ YapBlob *out)`);
@@ -14,6 +14,7 @@ async function load() {
 }
 /** Locks or opens a few bytes with the key of the Windows user. Never asks anything on the screen. */
 async function windows(way, bytes) {
+  if (process.platform !== 'win32') return Buffer.from(bytes); // Linux: the file can only be read by its user, see `look`
   const a = await load(), out = {}; if (!a[way]({ n: bytes.length, p: bytes }, null, null, null, null, 1, out)) throw new Error('Windows refused to ' + way);
   try { return Buffer.from(a.k.decode(out.p, 'uint8_t', out.n)); } finally { a.free(out.p); }
 }
@@ -35,7 +36,7 @@ export class Safety {
     this.busy = true;
     try {
       const { sig, ...me } = a, all = await seal([['about', Buffer.from(JSON.stringify(me))], ...this.parts()]); if (this.out || !this.on()) return;
-      fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(path.join(this.dir, 'What is this.txt'), README); fs.writeFileSync(this.file + '.tmp', all); fs.renameSync(this.file + '.tmp', this.file); this.was = { sig, at: Date.now() };
+      fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(this.dir, 'What is this.txt'), README); fs.writeFileSync(this.file + '.tmp', all, { mode: 0o600 }); fs.renameSync(this.file + '.tmp', this.file); this.was = { sig, at: Date.now() };
     } catch (e) { console.error('safety copy', e.message); this.was = { sig: a.sig, at: Date.now() - DAY + 600_000 }; } finally { this.busy = false; }
   }
   /** Whose account lies here, or null. A damaged copy, or one of another Windows user, counts as none. */

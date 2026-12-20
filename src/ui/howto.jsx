@@ -28,7 +28,7 @@ export const WAYS = {
   pc: [...set('My devices', 'Choose My devices.'), { at: () => find('.pg .btn', /^(Add a PC|Show the code)$/), x: 'Press this. It shows a code and tells you what to do on the other PC.' }],
   backup: [...set('Profile', 'Choose Profile.'), { at: () => find('.pg .btn', /^Save backup$/), x: 'Press this, choose a password, and keep the file outside this PC.' }],
   check: [...set('Connection', 'Choose Connection.'), { at: () => find('.conn>.btn', /^(Check again|Checking)$/), x: 'Yapyard says above what is in the way. Press this to look again.' }],
-  boot: [...set('General', 'Choose General.'), { at: () => find('.pg .tog', /^Start with Windows/), x: 'Turn this on.' }],
+  boot: [...set('General', 'Choose General.'), { at: () => find('.pg .tog', /^Start with (Windows|my PC)/), x: 'Turn this on.' }],
 };
 
 /* ---- the How to page ---- */
@@ -44,7 +44,7 @@ const TOPICS = [
     ['mic', 'Check your microphone', 'Hear yourself the way friends hear you. You also choose the microphone and the speakers there.'],
     ['', 'Take out background noise', 'It is on from the start. The button with the sound wave in the call turns it off and on.'],
     ['', 'Make one friend louder or quieter', 'Click their picture in the call and move the slider. It changes only what you hear.'],
-    ['ptt', 'Talk only while you hold a key', 'This is called push to talk. The key also works while you are in a game.'],
+    ['ptt', 'Talk only while you hold a key', 'This is called push to talk. ' + (window.host?.linux ? 'On Linux the key works while the Yapyard window is in front.' : 'The key also works while you are in a game.')],
   ]],
   ['Show', [
     ['share', 'Share your screen or a game', 'Join a call and press the screen button. Choose the whole screen or one window, up to 1440p at 60 fps.'],
@@ -60,11 +60,11 @@ const TOPICS = [
   ['Keep it safe', [
     ['pc', 'Use Yapyard on a second PC, or move to a new one', 'Your PC shows a code that works once and for 24 hours. Type it on the other PC, and your servers, private chats and messages are there too. Both stay the same from then on.'],
     ['backup', 'Be ready for a broken PC', 'Nobody can reset your account. Save a backup file and keep it outside this PC. To use it, choose “I have a backup” on the first screen, before you type a name.'],
-    ['boot', 'Be there for your friends', 'Friends reach you only while Yapyard runs. It can start together with Windows and wait beside the clock.'],
+    ['boot', 'Be there for your friends', 'Friends reach you only while Yapyard runs. It can start together with your PC and wait beside the clock.'],
     ['check', 'A friend cannot connect', 'Both of you need Yapyard open. If it still does not work, Yapyard looks for the cause and often repairs it by itself.'],
   ]],
 ];
-const KNOW = ['There is no company server that keeps your messages. They arrive when you and a friend who has them are online together.', 'Yapyard runs on Windows. There is no app for phones.', 'Your PCs connect directly. Yapyard shows nobody your IP address, but a person with special network tools could find it. Join only servers of people you trust.', 'If the host leaves a server for good, nobody else can take that place.'];
+const KNOW = ['There is no company server that keeps your messages. They arrive when you and a friend who has them are online together.', 'Yapyard runs on Windows and Linux. There is no app for phones.', 'Your PCs connect directly. Yapyard shows nobody your IP address, but a person with special network tools could find it. Join only servers of people you trust.', 'If the host leaves a server for good, nobody else can take that place.'];
 export function HowTo({ close, second }) {
   return <div class="howto"><div class="row"><div><strong>What Yapyard can do</strong><p>The quick intro, in five pictures.</p></div><button class="btn" onClick={() => { close(); askIntro(); }}>Show the intro</button></div><p>Short answers. “Show me” points at the real buttons, one after the other.</p>
     {TOPICS.map(([g, l]) => <section key={g}><h2>{g}</h2>{l.filter(([way]) => !(second && way === 'alone')).map(([way, t, d]) => <div class="row" key={t}><div><strong>{t}</strong><p>{d}</p></div>{way && <button class="btn" aria-label={`Show me: ${t}`} onClick={() => { close(); guide(WAYS[way]); }}>Show me</button>}</div>)}</section>)}

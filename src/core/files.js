@@ -203,7 +203,7 @@ export class Files {
     this.jobs.delete(j.id); this.store.dropGet(j.id); this.node.onChange(j.srv); this.kick();
   }
   /** Windows then knows the file came from someone else and warns before running programs. */
-  async mark(to) { try { await fsp.writeFile(to + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\n'); } catch {} }
+  async mark(to) { if (process.platform !== 'win32') return; try { await fsp.writeFile(to + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\n'); } catch {} }
   fail(j, e) { if (this.jobs.get(j.id) !== j || this.closed) return; if (!e.shown) console.error('download', e); this.failed.set(j.id, e.shown ? e.message : e.code === 'ENOSPC' ? 'There is not enough space on this PC.' : 'The file could not be saved. Try again.'); this.drop(j, !!e.shown || e.code === 'ENOSPC'); this.tell(j.srv); }
   drop(j, keep) {
     this.jobs.delete(j.id); this.store.dropGet(j.id); for (const [r, a] of this.asked) if (a.j === j) this.asked.delete(r);
