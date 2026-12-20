@@ -8,7 +8,7 @@ const last = '[...document.querySelectorAll(".m")].at(-1)', pic = `(()=>{const i
 const shown = '[...document.querySelectorAll(".gg img")].filter(i=>i.complete&&i.naturalWidth>0).length', first = 'document.querySelector(".gg img")?.src', esc = (c) => c.js('dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))');
 await finish([a, b], async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.click('Create server'); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.click('Join server'); await b.until('!!document.querySelector(".comp")', 90000, 'connected');
 
   await a.click('GIFs'); await a.until(shown + '>3', 20000, 'popular GIFs'); await a.shot('g1 popular'); const pop = await a.js(first); step('popular GIFs without setting anything', await a.js(shown));

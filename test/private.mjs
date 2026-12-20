@@ -5,7 +5,7 @@ const NAMES = ['Mara', 'Theo', 'Juno'], COL = ['Orange', 'Green', 'Blue'], all =
 const has = (x, t) => x.js(`[...document.querySelectorAll(".chans .ch span")].some(s=>s.textContent===${JSON.stringify(t)})`), pick = (t) => a.js(`[...document.querySelectorAll("dialog .who")][0].querySelectorAll(".check").forEach(l=>l.textContent.trim()===${JSON.stringify(t)}&&l.querySelector("input").click())`);
 await finish(all, async () => {
   await a.open(); await a.type('.field input', NAMES[0]); await a.click(COL[0]); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   for (const [i, x] of all.entries()) if (i) { await x.open(); await x.type('.field input', NAMES[i]); await x.click(COL[i]); await x.click('Continue'); await x.click('Create or join a server'); await x.click('Join with a link'); await x.type('dialog input', link); await x.enter(); await x.until('!!document.querySelector(".comp")', 90000, 'joined'); }
   for (const x of all) await x.until('document.querySelectorAll(".person").length>=3', 60000, 'everyone in the list');
   for (const [kind, name] of [['Text', 'plans'], ['Voice', 'Back room']]) {

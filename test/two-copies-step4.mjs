@@ -15,7 +15,7 @@ const facts = (c) => c.js('sound.facts()');
 
 await finish(all, async () => {
   await a.open(); await a.type('.field input', NAMES[0]); await a.click(COL[0]); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   for (const [i, c] of all.entries()) if (i) { await c.open(); await c.type('.field input', NAMES[i]); await c.click(COL[i % 4]); await c.click('Continue'); await c.click('Create or join a server'); await c.click('Join with a link'); await c.type('dialog input', link); await c.enter(); await c.until('!!document.querySelector(".comp")', 90000, 'joined'); }
   for (const c of all) { await c.js(REC); await c.until(`document.querySelectorAll(".person").length>=${n}`, 60000, 'everyone in the list'); } step('in one server', n);
   await a.click('Lounge'); await a.until('!!document.querySelector(".tile")'); await a.until('sound.chain()?.ok', 20000, 'microphone'); step('noise canceling', await a.js('sound.now.noise')); await a.shot('60 alone');

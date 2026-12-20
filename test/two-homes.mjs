@@ -11,7 +11,7 @@ const start = async (c, name, col) => { await c.open(); await c.cmd('Page.enable
 const card = (c) => c.js('document.querySelector(".vcard")?.innerText.replace(/\\n/g," / ")');
 await finish(all, async () => {
   await start(a, 'Mara', 'Orange'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   const t = Date.now(); await start(b, 'Theo', 'Green'); await b.click('Join with a link'); await b.type('dialog input', link); await b.enter();
   if (way !== 'blocked') {
     await b.until('!!document.querySelector(".comp")', 60000, 'joined'); step('joined after ms', Date.now() - t); await a.say('hello'); await b.sees('hello', 9000); await b.until('/Direct, /.test(document.querySelector(".vcard").innerText)', 9000);

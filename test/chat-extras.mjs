@@ -5,7 +5,7 @@ const a = new Copy('mara', 9581), b = new Copy('theo', 9582), last = '[...docume
 const enter = (c) => c.js('document.querySelector(".comp textarea").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))');
 await finish([a, b], async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.click('Create server'); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.click('Join server'); await b.until('!!document.querySelector(".comp")', 90000, 'connected'); await a.until('document.querySelectorAll(".members .person, .who .person").length>1||/Theo/.test(document.body.innerText)');
 
   await a.type('.comp textarea', 'Look https://www.youtube.com/watch?v=jNQXAC9IVRw'); await a.until('!!document.querySelector(".lt img")', 15000, 'preview while writing'); await a.shot('x1 writing'); await enter(a);

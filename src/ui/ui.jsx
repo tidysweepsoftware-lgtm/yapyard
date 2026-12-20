@@ -1,7 +1,7 @@
 import { startTips } from './tips.js';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Report } from './report.jsx';
+import { Agree, Report, Rules, agreed } from './report.jsx';
 import { Avatar, COLORS, Dialog, Field, Form, IB, Icon, Pick, Seg, SrvIcon, Text, call, dayKey, dayName, hash, host, keep, list, picUrl, setFaces, time, tint, writer } from './base.jsx';
 import { OldMessages } from './history.jsx';
 import { Channel, Emoji, Erase, Import, Person, Menu, Pins, Roles, Search, rectOf } from './panels.jsx';
@@ -22,11 +22,11 @@ import { UsePc } from './devices.jsx';
 
 const PAGE = 'https://tidysweepsoftware.com/apps/yapyard';
 function AddServer({ link, join, tab: first, done, close }) {
-  const [tab, setTab] = useState(first ?? (link || join ? 'join' : 'new')), [name, setName] = useState(''), [l, setL] = useState(link ?? '');
+  const [tab, setTab] = useState(first ?? (link || join ? 'join' : 'new')), [name, setName] = useState(''), [l, setL] = useState(link ?? ''), [rules, setRules] = useState(false);
   return <Dialog title={{ new: 'Create a server', join: 'Join a server', discord: 'Bring a server from Discord' }[tab]} onClose={close}>
     <Seg label="What to do" value={tab} options={[['new', 'Create'], ['join', 'Join with a link'], ['discord', 'From Discord']]} set={setTab} />
-    {tab === 'discord' ? <Import done={done} /> : tab === 'new' ? <Form key="n" button="Create server" go={async () => done(await call('createServer', name))}><Field label="Server name" value={name} maxlength={40} autofocus onInput={(e) => setName(e.target.value)} placeholder="Game Night" /></Form>
-      : <Form key="j" button="Join server" go={async () => done(await call('join', l))}><Field label="Invitation or link" value={l} autofocus onInput={(e) => setL(e.target.value)} placeholder="Paste it here" /><p class="note">You can paste the whole message your friend sent. Somebody from the server must be online.</p><p class="note">Only use links from people you trust. {relay.open() ? 'Yapyard does not show your IP address, but your PCs connect directly.' : 'Nobody in the server can see your IP address.'}</p></Form>}
+    {tab === 'discord' ? <Import done={done} /> : tab === 'new' ? <Form key="n" button="Create server" go={async () => done(await call('createServer', name))}><Field label="Server name" value={name} maxlength={40} autofocus onInput={(e) => setName(e.target.value)} placeholder="Game Night" /><p class="note">You become the host. You decide who comes in, and you answer for what happens there. <a href="#rules" onClick={(e) => { e.preventDefault(); setRules(true); }}>What a host has to do</a></p></Form>
+      : <Form key="j" button="Join server" go={async () => done(await call('join', l))}><Field label="Invitation or link" value={l} autofocus onInput={(e) => setL(e.target.value)} placeholder="Paste it here" /><p class="note">You can paste the whole message your friend sent. Somebody from the server must be online.</p><p class="note">Only use links from people you trust. {relay.open() ? 'Yapyard does not show your IP address, but your PCs connect directly.' : 'Nobody in the server can see your IP address.'}</p></Form>}{rules && <Rules close={() => setRules(false)} />}
   </Dialog>;
 }
 function Invite({ srv, close }) {
@@ -112,7 +112,7 @@ function Chat({ srv, invite, person, more, less, hit, jump, ask, report, online,
   useEffect(() => { const r = new ResizeObserver(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight; }); r.observe(box.current); return () => r.disconnect(); }, []);
   const send = async () => { const x = text, files = tray.files; if (busy.current || tray.busy || (!x.trim() && !files.length)) return; busy.current = true; try { const l = (await card.ready()).slice(0, 10 - files.length); stick.current = true; await call('say', srv.id, ch.id, x, [...files, ...l]); card.sent(l); setErr(''); drafts.delete(key); setText((now) => now === x ? '' : now); tray.clear(); } catch (e) { setErr(e.message); } busy.current = false; };
   const gif = async (g) => { setPop(null); stick.current = true; await act2('say', srv.id, ch.id, '', [g]); input.current?.focus(); };
-  const onScroll = () => { const b = box.current; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; if (stick.current && ch.unread && looks()) call('markRead', srv.id, ch.id); if (b.scrollTop < 80 && srv.messages.length < srv.total && !tall.current) { tall.current = b.scrollHeight; more(); } };
+  const onScroll = () => { const b = box.current; if (!b) return; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; if (stick.current && ch.unread && looks()) call('markRead', srv.id, ch.id); if (b.scrollTop < 80 && srv.messages.length < srv.total && !tall.current) { tall.current = b.scrollHeight; more(); } };
   const d = srv.delivery;
   const self = srv.members.find((x) => x.me)?.pub, mayEdit = (m) => m.by === self && m.old === undefined && m.x !== null && ch.write, endEdit = () => { setRew(null); input.current?.focus(); };
   // Right click on a message. With marked text the usual Copy menu comes instead.
@@ -234,6 +234,8 @@ function App({ link, back }) {
     {D === 'usepc' && <UsePc v={v} close={close} />}{D === 'old' && s && <OldMessages key={s.id} srv={s} close={close} />}{D === 'direct' && <DirectDialog close={close} />}{D === 'leave' && <Leave srv={s} close={close} done={() => { close(); go(null); }} />}{D === 'settings' && <Settings key={dlg.n} v={v} at={dlg.at} close={close} />}</>;
 }
 
+// Nobody is contacted before this: the app starts to connect only with `ready`.
+if (!agreed()) await new Promise((done) => render(<><div class="tbar">Yapyard</div><Agree done={done} /></>, document.getElementById('app')));
 const info = await host.ready();
 startTips(); startNet(info); relay.start(rejoin); doctor.start();
 // A file dropped beside the chat must not replace the app.

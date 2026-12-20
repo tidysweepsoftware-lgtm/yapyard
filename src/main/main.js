@@ -22,6 +22,7 @@ import { readLink as readWeb } from '../core/links.js';
 import { Help, RELAY } from './help.js';
 import { Updater } from './update.js';
 import { Safety } from './safety.js';
+import { SHOP, family, home, safeHome, trial } from './shop.js';
 import { MAIL, mailLink, reportText } from '../core/report.js';
 import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
 
@@ -29,17 +30,17 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 // A second profile is a second person on the same PC, with its own account and chats.
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const profile = (arg('profile') ?? '').replace(/[^\w-]/g, '').slice(0, 20);
-const base = process.env.P2PCHAT_HOME || app.getPath('appData'), tail = profile ? ` - ${profile}` : '';
+const base = process.env.P2PCHAT_HOME || home || app.getPath('appData'), tail = profile ? ` - ${profile}` : '';
 // Developer switches could show the addresses of friends. The installed app does not start with them; only the tests may.
-if (app.isPackaged && !process.env.P2PCHAT_HOME && ['remote-debugging-port', 'remote-debugging-pipe', 'log-net-log', 'webrtc-event-logging', 'enable-logging'].some((x) => app.commandLine.hasSwitch(x))) process.exit(3);
+if (app.isPackaged && !process.env.P2PCHAT_HOME && !trial && ['remote-debugging-port', 'remote-debugging-pipe', 'log-net-log', 'webrtc-event-logging', 'enable-logging'].some((x) => app.commandLine.hasSwitch(x))) process.exit(3);
 // The first versions were called P2P Chat. Their accounts and chats move over once.
 let data = path.join(base, 'Yapyard' + tail); const old = path.join(base, 'P2P Chat' + tail);
 if (!fs.existsSync(path.join(data, 'account.key')) && fs.existsSync(path.join(old, 'account.key'))) try { fs.rmSync(data, { recursive: true, force: true }); fs.renameSync(old, data); } catch { data = old; }
 app.setPath('userData', data);
 // The graphics card can only be left out before the app starts, so this choice is a small file and not in the database.
 const gpuFile = path.join(data, 'no-gpu'), noGpu = fs.existsSync(gpuFile); if (noGpu) app.disableHardwareAcceleration();
-// Windows shows notifications under the name of the program with this id.
-app.setAppUserModelId('com.tidysweepsoftware.p2pchat');
+// Windows shows notifications under the name of the program with this id. A package from the Store has its own.
+if (!family) app.setAppUserModelId('com.tidysweepsoftware.p2pchat');
 // A call that comes back after the window reloads must be heard without a click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Chromium can make AV1 on the graphics card, but leaves it off on Windows for calls.
@@ -83,7 +84,7 @@ const lock = (t) => safeStorage.isEncryptionAvailable() ? 'e' + safeStorage.encr
 const DAYS = [0, 30, 90, 365], ROOMS = [1, 5, 20, 100]; // how long files stay, and how many GB of them
 const ZOOMS = [0.9, 1, 1.1, 1.25];
 const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, ping: true, mute: [], zoom: 1, compact: false, updates: 'auto', safe: true, ...store.get('app', {}) });
-const probe = testing && process.env.P2PCHAT_START, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !!probe || (app.isPackaged && !profile && !testing);
+const probe = testing && process.env.P2PCHAT_START, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !SHOP && (!!probe || (app.isPackaged && !profile && !testing));
 /** On means: Windows really starts it. Somebody may have switched it off in the Task Manager. */
 const boots = () => app.getLoginItemSettings({ path: atStart.path }).launchItems.some((x) => x.name === atStart.name && x.enabled && x.path.toLowerCase() === atStart.path.toLowerCase()); // openAtLogin is always false with arguments
 /** After a move to another folder, Windows has to learn the new place. */
@@ -173,7 +174,7 @@ function safeParts() {
 const aboutMe = () => { const p = node.profile; if (!p) return null; const l = [...node.srv.values()].filter((s) => !s.info.dm); return { name: p.name, color: p.color, pub: node.pub, pic: p.pic ?? null, servers: l.length, sig: JSON.stringify([node.pub, p, [...node.srv.keys()]]) }; };
 const safeFound = async () => node.profile || node.srv.size ? null : safety.find();
 /** Only on a fresh start, like a backup. */
-function useSafe() { if (node.profile) throw shown('This PC already has an account.'); if (!safety.found) throw shown('The safety copy could not be opened.'); safety.out = true; moveIn(safety.found, null, true); }
+function useSafe() { if (node.profile) throw shown('This PC already has an account.'); if (!safety.found) throw shown('The safety copy could not be opened.'); safety.out = true; moveIn(safety.found, null, !safety.other); }
 /** Removes the account from this PC. What was saved to a folder of the person's choice stays. */
 function moveOut() { safety.out = true; safety.drop(); const dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'ready'), ''); fs.writeFileSync(path.join(dir, 'empty'), ''); if (canStart && store.get('boot', '')) app.setLoginItemSettings({ ...atStart, openAtLogin: false }); if (again) app.relaunch(); setTimeout(() => { quitting = true; app.quit(); }, 300); }
 function finishRestore(dir) {
@@ -192,9 +193,11 @@ const linkPic = async (img) => {
 const past = new History({ fetch: (...a) => web.fetch(...a), ...(testing && process.env.P2PCHAT_DISCORD ? JSON.parse(process.env.P2PCHAT_DISCORD) : {}) });
 const router = new Router(testing && process.env.P2PCHAT_ROUTER ? JSON.parse(process.env.P2PCHAT_ROUTER) : null, async () => /^(\d+\.\d+\.\d+\.\d+):/.exec((await outside(4)).ports.find((x) => !x.startsWith('v6')) ?? '')?.[1] ?? null);
 const shown = (m) => Object.assign(new Error(m), { shown: true });
-const report = (o) => reportText(o && typeof o === 'object' ? { ...o, files: Array.isArray(o.files) ? o.files : [] } : {}, { version: app.getVersion(), windows: `${os.version()} (${os.release()})` });
+const report = (o) => reportText(o && typeof o === 'object' ? { ...o, files: Array.isArray(o.files) ? o.files : [] } : {}, { version: app.getVersion() + (SHOP ? ' (Microsoft Store)' : ''), windows: `${os.version()} (${os.release()})` });
 const CALLS = {
   view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look(), update: updater.state }),
+  // Pages of Windows that the version from the Store needs.
+  windowsPage: (n) => { const u = { store: 'ms-windows-store://downloadsandupdates', start: 'ms-settings:startupapps' }[n]; if (!u) return; if (testing) opened.push(u); else shell.openExternal(u); },
   checkUpdate: () => updater.check(true), getUpdate: () => { updater.get(); }, installUpdate: () => updater.install(), updatePage: () => shell.openExternal('https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest'),
   ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
   unstage: (key) => node.files.unstage(key),
@@ -210,6 +213,7 @@ const CALLS = {
     try { const f = await linkPic(img); return f ? { ...card, ...f } : card; } catch { return card; }
   },
   fileSettings: showPrefs,
+  needAnswer: () => { if (!(testing && process.env.P2PCHAT_UNSEEN)) showWin(); }, quitApp: () => { setTimeout(() => { quitting = true; app.quit(); }, 50); },
   restart: () => { keepCall(); if (!testing) app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); setTimeout(() => { quitting = true; app.quit(); }, 200); },
   storage: async () => { const u = node.files.usage(), d = await fs.promises.statfs(app.getPath('userData')), f = (l) => l.map((x) => [x.ts, x.size]), p = prefs(); return { others: f(u.others), mine: f(u.mine), fixed: f(u.fixed), chats: store.bytes(), cache: await session.defaultSession.getCacheSize(), free: d.bavail * d.bsize, days: p.days, room: p.room, all: p.auto >= MAX_FILE }; },
   setStorage: (o) => { setPrefs({ ...(DAYS.includes(o.days) ? { days: o.days } : {}), ...(ROOMS.includes(o.room) ? { room: o.room } : {}) }); node.files.tidy(); },
@@ -234,7 +238,7 @@ const CALLS = {
   sounds: () => sounds.list(), soundData: (id) => sounds.data(id), addSound: (o, bytes) => sounds.add(o ?? {}, bytes), changeSound: (id, o) => sounds.change(id, o ?? {}), dropSound: (id) => sounds.drop(id),
   badge: (n, pic) => setMark(Number(n) || 0, pic),
   markRead: (srv, ch) => { node.markRead(srv, ch); for (const x of [...held]) if (x.at === srv + ch) x.close(); },
-  showLicenses: () => { const f = path.join(app.getPath('temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
+  showLicenses: () => { const f = path.join(app.getPath(family ? 'userData' : 'temp'), 'Yapyard licenses.txt'); fs.copyFileSync(path.join(root, 'dist-ui', 'licenses.txt'), f); shell.openPath(f); },
   showData: () => { shell.openPath(app.getPath('userData')); },
   ...(testing ? { testLoad: () => app.getAppMetrics().map((p) => [p.serviceName ?? p.type, Math.round(p.cpu.percentCPUUsage * 10) / 10]), testNotes: () => said, testOpened: () => opened, testMarks: () => mark.said, testWindow: () => ({ shown: win.isVisible(), tray: !!tray }), testHide: (on) => on ? win.hide() : showWin(), testClose: () => win.close(), testSize: (w, h) => { if (!w) win.maximize(); else { win.unmaximize(); win.setContentSize(w, h); } return win.getContentSize(); }, testGoto: () => tell('goto', said.at(-1).srv, said.at(-1).ch), quit: () => { setTimeout(() => app.quit(), 50); } } : {}),
   videoState: (s, c, x) => node.voice.video(s, c, x), watching: (l) => node.voice.watching(l), seenBy: (l) => node.voice.seenBy(l), farSay: (srv, peer, m) => node.bridge.hand(srv, peer, m),
@@ -391,8 +395,9 @@ app.whenReady().then(() => {
   // The pass is worth nothing after two days, and is locked for the Windows user like every other secret.
   help = new Help({ fetch: (...a) => web.fetch(...a), load: () => { try { return JSON.parse(unlock(store.get('pass', ''))); } catch { return null; } }, save: (p) => store.set('pass', lock(JSON.stringify(p))), ...(testing && process.env.P2PCHAT_HELP ? JSON.parse(process.env.P2PCHAT_HELP) : {}) });
   if (relayOn) help.start();
-  safety = new Safety({ dir: testing ? path.join(base, 'Safety') : path.join(process.env.LOCALAPPDATA, 'TidySweep Software', 'Yapyard account' + tail), about: aboutMe, parts: safeParts, on: () => look().safe }); safety.start(testing ? 1000 : undefined);
-  createWindow(); setTray(); keepBoot(); if (!testing && app.isPackaged) updater.start();
+  const usual = path.join(process.env.LOCALAPPDATA, 'TidySweep Software', 'Yapyard account' + tail);
+  safety = new Safety({ dir: testing ? path.join(base, 'Safety') : safeHome ? safeHome + tail : usual, also: !testing && safeHome && !trial ? usual : null, about: aboutMe, parts: safeParts, on: () => look().safe }); safety.start(testing ? 1000 : undefined);
+  createWindow(); setTray(); keepBoot(); if (!testing && app.isPackaged && !SHOP) updater.start();
 });
 app.on('before-quit', () => { quitting = true; });
 // Paths in the router are closed before the app ends.

@@ -13,7 +13,7 @@ const open = async (c, name) => { const f = `[...document.querySelectorAll('.ch'
 await finish([a, b], async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Orange'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")');
   await a.say('Raid moved to 21:00'); for (let i = 0; i < 260; i++) await a.js(`(async()=>{const v=await host.call('view',localStorage.srv);await host.call('say',v.server.id,v.server.channel.id,'line ${i}')})()`);
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const f=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(f,50)};f()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const f=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(f,50)};f()})`); await a.click('Close');
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Green'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.enter(); await b.until('!!document.querySelector(".comp")', 90000, 'joining'); step('joined');
   if (await b.js('[...document.querySelectorAll("button")].some(x=>x.ariaLabel==="Create channel")')) throw new Error('a plain member can create channels');
 

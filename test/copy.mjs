@@ -27,6 +27,7 @@ export class Copy {
     await this.cmd('Runtime.enable'); await this.cmd('Log.enable');
     if (process.env.P2PCHAT_UNSEEN) await this.size(1440, 900);
     await this.until('document.querySelector("#app")?.children.length > 0', 15000);
+    if (!this.ask && await this.js('!!document.querySelector(".agree")')) { await this.js('document.querySelectorAll(".agree .check input").forEach((x)=>x.click())'); await wait(60); await this.js('document.querySelector(".agree form .btn").click()'); await this.until('!document.querySelector(".agree")&&document.querySelector("#app")?.children.length>0', 15000, 'the app after agreeing'); }
   }
   cmd(method, params = {}) { const id = ++this.n; this.ws.send(JSON.stringify({ id, method, params })); return new Promise((r) => this.wait.set(id, r)); }
   async js(e) { const r = await this.cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(this.name + ': ' + JSON.stringify(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails)); return r.result?.result?.value; }

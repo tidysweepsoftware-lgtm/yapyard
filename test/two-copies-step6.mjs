@@ -11,7 +11,7 @@ const hear = (c, who) => c.js(`(async()=>{const t=Date.now();let x;while(!(x=[..
 
 await finish(all, async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Orange'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Blue'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.enter(); await b.until('!!document.querySelector(".comp")', 90000, 'joined'); await a.until('document.querySelectorAll(".person").length===2', 30000);
   // The standard sounds
   const t8 = await a.js(`(async()=>{const o=[];for(const x of board.BASIC){const t=performance.now(),s=await board.sound(x.id),d=s.getChannelData(0);let p=0,q=0,n=0;for(const v of d){p=Math.max(p,Math.abs(v));if(Math.abs(v)>.01){q+=v*v;n++}}o.push(x.name+' '+s.duration.toFixed(1)+' s, peak '+p.toFixed(2)+', '+Math.round(20*Math.log10(Math.sqrt(q/n)))+' dB, '+Math.round(performance.now()-t)+' ms')}return o.join(' | ')})()`); step('built-in sounds', t8);

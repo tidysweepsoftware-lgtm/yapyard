@@ -10,7 +10,7 @@ await finish([a, b], async () => {
   await a.open(); await a.shot('01 welcome'); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.until('!!document.querySelector(".mid")'); await a.shot('02 start'); step('first start');
   await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.shot('03 create'); await a.enter(); await a.until('!!document.querySelector(".comp")'); step('server created');
   await a.say('First one here.'); await a.sees('First one here.', 3000);
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const f=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(f,50)};f()})`); await a.shot('04 invite'); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const f=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(f,50)};f()})`); await a.shot('04 invite'); await a.click('Close');
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Green'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link');
   await b.type('dialog input', 'nonsense'); await b.enter(); await b.until('/complete invite/.test(document.querySelector(".err")?.textContent)'); step('bad link explained');
   await b.type('dialog input', link); await b.enter(); await b.until('!!document.querySelector(".spin")', 5000).catch(() => {}); await b.shot('05 looking');

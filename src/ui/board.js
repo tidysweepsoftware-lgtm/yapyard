@@ -2,10 +2,11 @@
 // The eight basic ones are made on the spot. Someone's own sound is fetched from them the first time it is played.
 import { call } from './base.jsx';
 import { onSound, soundTo, bytesTo } from './transport.js';
-import { BASIC, OLD, level } from './tones.js';
+import { BASIC as FULL, OLD, level } from './tones.js';
 import * as voice from './voice.js';
-export { BASIC };
-const STOCK = [...BASIC, ...OLD];
+/** The version from the Microsoft Store has only the eight that the app makes itself. The others are recordings of other people. A friend who plays one sends it along. */
+export const BASIC = SHOP ? OLD : FULL;
+const STOCK = SHOP ? OLD : [...FULL, ...OLD];
 
 export const LIMIT = { s: 10, bytes: 400_000, name: 24, own: 48 };
 export const set = { vol: 0.6, others: true, ...(() => { try { return JSON.parse(localStorage.board ?? '{}'); } catch { return {}; } })() };

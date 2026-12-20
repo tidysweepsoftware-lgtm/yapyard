@@ -22,7 +22,7 @@ const atEnd = (c) => c.js('(()=>{const b=document.querySelector(".msgs");return 
 
 await finish([a, b], async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Orange'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close'); if (!link.startsWith('yapyard://join/')) throw new Error('link: ' + link.slice(0, 12));
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close'); if (!link.startsWith('yapyard://join/')) throw new Error('link: ' + link.slice(0, 12));
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Green'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.enter(); await b.until('!!document.querySelector(".comp")', 90000, 'joining'); step('joined');
 
   await attach(a, '.comp input[type=file]', 'beach.jpg', 'raid-plan.zip'); await set(a); await a.type('.comp textarea', 'From the weekend, and the plan'); await a.shot('40 tray'); await a.enter(); await a.until('!document.querySelector(".tray")'); await b.until(pic, 15000, 'the photo'); step('photo arrives by itself');

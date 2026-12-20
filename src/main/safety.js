@@ -27,7 +27,7 @@ export async function unseal(b) {
 }
 export class Safety {
   /** `about()` gives { name, color, pic, servers, sig } once there is an account, `parts()` the pieces to keep, `on()` whether the person wants it. */
-  constructor({ dir, about, parts, on }) { Object.assign(this, { dir, about, parts, on }); this.file = path.join(dir, 'account.safe'); this.was = { sig: '', at: 0 }; this.out = false; }
+  constructor({ dir, also, about, parts, on }) { Object.assign(this, { dir, also, about, parts, on }); this.file = path.join(dir, 'account.safe'); this.was = { sig: '', at: 0 }; this.out = false; }
   start(every = 20_000) { this.timer = setInterval(() => this.look(), every); this.timer.unref?.(); }
   /** Saves when the name, the picture or the servers changed, and once a day for the messages. */
   async look() {
@@ -39,6 +39,8 @@ export class Safety {
     } catch (e) { console.error('safety copy', e.message); this.was = { sig: a.sig, at: Date.now() - DAY + 600_000 }; } finally { this.busy = false; }
   }
   /** Whose account lies here, or null. A damaged copy, or one of another Windows user, counts as none. */
-  async find() { if (!fs.existsSync(this.file)) return null; try { this.found = await unseal(fs.readFileSync(this.file)); return JSON.parse(this.found.get('about').toString()); } catch (e) { console.warn('safety copy', e.message); this.found = null; return null; } }
+  async find() { return await this.open(this.file, false) ?? (this.also ? await this.open(path.join(this.also, 'account.safe'), true) : null); }
+  /** `other`: the copy is of the version from the website. That one may stay on this PC, so both count as two PCs of one person. */
+  async open(file, other) { if (!fs.existsSync(file)) return null; try { this.found = await unseal(fs.readFileSync(file)); this.other = other; return JSON.parse(this.found.get('about').toString()); } catch (e) { console.warn('safety copy', e.message); this.found = null; return null; } }
   drop() { this.was = { sig: '', at: 0 }; for (const n of ['account.safe', 'account.safe.tmp', 'What is this.txt']) fs.rmSync(path.join(this.dir, n), { force: true }); try { fs.rmdirSync(this.dir); } catch {} }
 }

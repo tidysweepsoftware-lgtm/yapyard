@@ -12,7 +12,7 @@ const out = async () => { await wait(900); return b.js(`(async()=>{window.m??=((
 const near = (what, got, want, by = 1.5) => { if (Math.abs(got - want) > by) throw new Error(`${what}: ${got} dB, expected about ${want}`); step(what, got + ' dB'); };
 await finish(all, async () => {
   await a.open(); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.click('Create or join a server'); await a.type('dialog input', 'Game Night'); await a.click('Create server'); await a.until('!!document.querySelector(".comp")');
-  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.cp code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
+  await a.click('Invite people'); const link = await a.js(`new Promise(r=>{const g=()=>{const t=document.querySelector('.inv-t code').textContent.trim();t.length>30?r(t):setTimeout(g,50)};g()})`); await a.click('Close');
   await b.open(); await b.type('.field input', 'Theo'); await b.click('Continue'); await b.click('Create or join a server'); await b.click('Join with a link'); await b.type('dialog input', link); await b.click('Join server'); await b.until('!!document.querySelector(".comp")', 90000, 'joined');
   for (const c of all) { await c.click('Settings'); await c.click('Voice'); await c.click('Off'); await c.js('document.querySelectorAll(".tog input").forEach(x=>x.checked&&x.click())'); await wait(200); } await a.shot('v1 settings'); for (const c of all) await c.click('Close settings');
   for (const c of all) { await c.click('Lounge'); } for (const c of all) await c.until('sound.now.linked.size===1', 60000, 'linked'); await b.click('Mute'); await wait(2500);

@@ -2,14 +2,9 @@
 // Yapyard keeps no log and sends nothing by itself. The person sees the whole report and sends it as an email.
 export const MAIL = 'tidysweepsoftware@gmail.com';
 export const AREAS = ['Voice and calls', 'Screen share and camera', 'Finding or reaching friends', 'Messages and files', 'My devices and backup', 'Updates and installing', 'The app closed or froze', 'An idea', 'Something else'];
-export const REASONS = ['Harm to a child', 'Threats or violence', 'Harassment or bullying', 'Hate', 'Sexual content', 'Private pictures or information', 'Scam or harmful file', 'Other illegal content', 'Something else'];
-export const RULES = [
-  ['Protect children', 'No sexual or harmful content about anyone under 18, and no attempt to get close to a child for such a purpose. Never.'],
-  ['Do not hurt people', 'No threats, no bullying, no hate against people for who they are, and nothing that pushes someone to harm themselves.'],
-  ['Respect privacy', 'Do not share private pictures, addresses or other private information of people who did not agree.'],
-  ['Nothing illegal', 'No scams, no harmful files, no trade in illegal things, and no content that you have no right to share.'],
-  ['Sexual or violent content', 'Only among adults who all want to see it, and only where the law allows it.'],
-];
+export const REASONS = ['Harm to a child', 'Threats, violence or terror', 'Someone could harm themselves', 'Bullying or harassment', 'Hate', 'Sexual content', 'Private pictures or information', 'Blackmail', 'Scam or false name', 'Harmful file or attack', 'Drugs, weapons or other illegal trade', 'My work, shared without permission', 'Other illegal content', 'Something else'];
+/** Where a person may be in danger right now. */
+export const URGENT = [0, 1, 2, 7];
 export const LONGEST = 4000;
 const line = (x, n = 200) => String(x ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, n), pick = (l, i) => l[Number.isInteger(i) && l[i] ? i : l.length - 1];
 
