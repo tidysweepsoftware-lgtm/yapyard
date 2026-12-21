@@ -4,11 +4,11 @@
 
 # Yapyard
 
-<a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Setup.exe"><img src="docs/download.svg" alt="Download for Windows" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-x86_64.AppImage"><img src="docs/download-linux.svg" alt="Download for Linux" width="290"></a>
+<a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Setup.exe"><img src="docs/download.svg" alt="Download for Windows" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-x86_64.AppImage"><img src="docs/download-linux.svg" alt="Download for Linux" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Android.apk"><img src="docs/download-android.svg" alt="Download for Android" width="290"></a>
 
 **A free, open-source chat app for you and your friends. Your PCs connect directly, without a company in the middle.**
 
-For Windows 10 and 11, and Linux · Free · No email or password · No ads, no tracking
+For Windows 10 and 11, Linux and Android · Free · No email or password · No ads, no tracking
 
 [Website](https://tidysweepsoftware.com/apps/yapyard) &nbsp;·&nbsp; [All versions](https://github.com/tidysweepsoftware-lgtm/yapyard/releases)
 
@@ -37,6 +37,19 @@ The Linux version is new. It was used for real calls and screen sharing on Bazzi
 - Your desktop asks which screen or window to share. Computer sound needs PipeWire, which most current distributions have.
 - Push to talk works while the Yapyard window is in front, not inside a game.
 - Streaming services are not made black for viewers. They must not be shared.
+
+### Android
+
+1. On your phone, press **Download for Android** above and open the file.
+2. Android asks once to allow installing apps from your browser. Allow it, then press **Install**.
+3. New to Yapyard: choose a name. Already on Yapyard on a PC: press **I use Yapyard on a PC** and type the code from the PC (Settings, My devices, Add a PC).
+
+For Android 8 or newer, phones, tablets, Fold and Flip phones. Yapyard tells you when a new version is here; it installs over the old one and keeps your chats. It is not in Google Play yet.
+
+The Android app is new (version 0.9). It has chat, private messages, calls, watching shared screens, the soundboard and roles. What is different:
+
+- Messages arrive while Yapyard is open, and calls go on with the screen off. There are no push notifications, to save battery.
+- The phone cannot share its own screen or camera yet, and cannot import from Discord.
 
 ## What it does
 
