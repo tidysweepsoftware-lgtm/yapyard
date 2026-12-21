@@ -8,6 +8,9 @@ export const COLORS = 8;
 export const PERMS = ['send', 'files', 'pin', 'delete', 'join', 'share', 'sound', 'mute', 'invite', 'channels', 'roles', 'remove'];
 export const EVERYONE = ['send', 'files', 'join', 'share', 'sound', 'invite'];
 export const MODERATOR = PERMS.filter((p) => p !== 'roles');
+/** Disappearing messages: how long a message stays, in seconds, counted from when it was written. 0 is off. */
+export const TTLS = [3600, 86400, 604800];
+const ttlOk = (v) => v === 0 || TTLS.includes(v);
 
 const str = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 export const cleanName = (s, max = LIMIT.name) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
@@ -25,17 +28,17 @@ const idList = (v) => v === null ? null : Array.isArray(v) && v.length <= LIMIT.
 
 export class ServerState {
   /** `dm` makes it a private chat: { people, names }. Two members, one channel, and nobody can change that. */
-  constructor(id, dm = null) { this.id = id; this.dm = dm; this.binds = new Map(); this.last = null; this.reset(); }
+  constructor(id, dm = null) { this.id = id; this.dm = dm; this.binds = new Map(); this.last = null; this.now = Date.now; this.reset(); }
   reset() {
     this.name = ''; this.pic = null; this.owner = null; this.topic = null; this.again = false;
     this.channels = new Map(); this.members = new Map(); this.invites = new Map();
     this.roles = new Map([['all', { id: 'all', name: 'Everyone', color: '', perms: new Set(EVERYONE), pos: 0 }]]);
-    this.messages = new Map(); this.byId = new Map(); this.keys = new Map();
+    this.messages = new Map(); this.byId = new Map(); this.keys = new Map(); this.ends = new Set();
     this.top = new Map(); this.erased = [];
     if (this.dm) {
       this.roles.get('all').perms = new Set(['send', 'files', 'pin']);
       for (const p of this.dm.people) this.members.set(p, { name: this.dm.names[p] || '?', color: 0, active: true, since: 0, roles: new Set() });
-      this.channels.set('dm', { id: 'dm', name: '', kind: 'text', cat: '', topic: '', pos: 0, see: null, talk: null, gone: false });
+      this.channels.set('dm', { id: 'dm', name: '', kind: 'text', cat: '', topic: '', pos: 0, see: null, talk: null, gone: false, ttl: 0 });
     }
   }
 
@@ -50,6 +53,10 @@ export class ServerState {
   }
   rank(pub) { return pub === this.owner ? Infinity : this.rolesOf(pub)[0]?.pos ?? 0; }
   allowed(pub, list) { return list === null || pub === this.owner || list.some((r) => r[0] === '@' ? r === personKey(pub) : this.roles.has(r) && this.members.get(pub)?.roles.has(r)); }
+  /** A disappearing message whose time is up: its text and files are erased, as if deleted, and cannot come back. */
+  gone(m) { if (!m.del) { this.dropText(m); m.del = true; m.pin = null; } this.ends.delete(m); }
+  /** Erases what is due. True when something went. */
+  expire(now = this.now()) { let n = 0; for (const m of this.ends) if (m.del) this.ends.delete(m); else if (m.end <= now) { this.gone(m); n++; } return n > 0; }
   /** Erases the text a message has now. */
   dropText(m) {
     for (const t of [m, m.edit]) if (t && !t.del) { t.x = t.raw = t.body = null; this.erased.push(t.id); }
@@ -176,10 +183,12 @@ export class ServerState {
         this.channels.set(b.id, {
           id: b.id, name, kind: old?.kind ?? (b.kind === 'voice' ? 'voice' : 'text'), cat: typeof b.cat === 'string' ? cleanName(b.cat) : old?.cat ?? '',
           topic: typeof b.topic === 'string' ? cleanName(b.topic, LIMIT.topic) : old?.topic ?? '', pos: Number.isFinite(b.pos) ? b.pos : old?.pos ?? this.channels.size,
-          see: see === undefined ? old?.see ?? null : see, talk: talk === undefined ? old?.talk ?? null : talk, gone: false,
+          see: see === undefined ? old?.see ?? null : see, talk: talk === undefined ? old?.talk ?? null : talk, gone: false, ttl: old?.ttl ?? 0,
         });
         return;
       }
+      // Disappearing messages for a text channel. In a private chat either person may change it.
+      case 'ttl': { const c = this.channels.get(b.ch); if (c && c.kind === 'text' && ttlOk(b.v) && (this.dm ? this.isMember(by) : this.can(by, 'channels') && this.allowed(by, c.see))) c.ttl = b.v; return; }
       case 'channel-off': if (this.can(by, 'channels') && this.channels.has(b.id) && this.allowed(by, this.channels.get(b.id).see)) this.channels.get(b.id).gone = true; return;
       case 'key': {
         // A private channel's key, locked separately for each person who may read it.
@@ -206,7 +215,10 @@ export class ServerState {
         const l = this.messages.get(b.ch), o = by === this.owner && Number.isSafeInteger(b.o) && b.o > 0 && b.o < e.ts ? b.o : 0;
         const m = { id: e.id, lam: e.lam, ch: b.ch, by, feed: e.feed, seq: e.seq, f, h: b.h, k: str(b.k, 24) ? b.k : null, x: b.h ? null : b.x, raw: b.h ? e.x ?? null : null, o, at: e.ts, ts: o || Math.min(e.ts, e.rts), rx: e.rx, pin: null, re: new Map(), del: false };
         const at = l.findLastIndex((x) => before(x, m) < 0) + 1; if (at === l.length) l.push(m); else l.splice(at, 0, m);
-        this.byId.set(e.id, m); return;
+        this.byId.set(e.id, m);
+        // The writer says how long it stays; an older app says nothing, and then the chat's setting decides. The clock starts when it was written.
+        const ttl = o ? 0 : ttlOk(b.ttl) ? b.ttl : this.channels.get(b.ch)?.ttl ?? 0; if (ttl) { m.end = m.ts + ttl * 1000; if (m.end <= this.now()) this.gone(m); else this.ends.add(m); }
+        return;
       }
       case 'del':
         if (!msg || msg.del || !(msg.by === by || (this.can(by, 'delete') && this.canSee(by, msg.ch)))) return;

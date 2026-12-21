@@ -20,9 +20,9 @@ export function Timer({ from }) {
   const [, n] = useState(0); useEffect(() => { if (!from) return; const t = setInterval(() => n((x) => x + 1), 1000); return () => clearInterval(t); }, [!from]);
   return from ? <time class="timer" role="timer" title="How long this call has been going">{span(Date.now() - from)}</time> : null;
 }
-export function InChannel({ people, live, open, menu }) {
+export function InChannel({ people, live, open, menu, watch }) {
   const now = useSound();
-  return <div class="inv">{people.map((p) => <button key={p.pub} title={state(p) || undefined} onClick={() => open(p.pub)} onContextMenu={(e) => menu(e, p.pub)}><span class={live && now.talking.has(p.pub) ? 'ring' : ''}><Avatar id={p.pub} color={p.color} s={22} /></span><span class="nm">{p.name}</span>{p.c && <Icon n="cam" s={14} />}<Marks p={p} s={14} />{p.s && <span class="shr">Sharing</span>}</button>)}</div>;
+  return <div class="inv">{people.map((p) => <button key={p.pub} title={state(p) || undefined} onClick={() => open(p.pub)} onContextMenu={(e) => menu(e, p.pub)}><span class={live && now.talking.has(p.pub) ? 'ring' : ''}><Avatar id={p.pub} color={p.color} s={22} /></span><span class="nm">{p.name}</span>{p.c && <Icon n="cam" s={14} />}<Marks p={p} s={14} />{p.s && <span class="shr" title="Watch the stream" onClick={(e) => { if (!watch) return; e.stopPropagation(); watch(p.pub); }}>Sharing</span>}</button>)}</div>;
 }
 export function MicButtons() {
   useSound(); const { m, d } = voice.set;

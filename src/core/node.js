@@ -9,10 +9,12 @@ import { Files } from './files.js';
 import { readEntries } from './filekit.js';
 import { DM, Private } from './private.js';
 import { Bridge } from './bridge.js';
+import { Privacy } from './privacy.js';
+import { Lock } from './lock.js';
 import { Voice } from './voice.js';
 import { Devices } from './devices.js';
 import { isPicture } from './picture.js';
-import { COLORS, LIMIT, MODERATOR, PERMS, ServerState, cleanName, feedKey, isEmoji, order, personKey } from './server-state.js';
+import { COLORS, LIMIT, MODERATOR, PERMS, ServerState, TTLS, cleanName, feedKey, isEmoji, order, personKey } from './server-state.js';
 
 const MAX_EVENT = 24_000, CHUNK = 200;
 const TAG = 'p2pchat-event-1\n';
@@ -21,6 +23,8 @@ const picOf = (p) => p?.raw && (p.fine ??= isPicture(p.raw)) ? p.h : '';
 /** Who wrote an old message on Discord, and the reactions it had there. */
 const oldOf = (v) => v && typeof v.d === 'string' ? { name: cleanName(v.d) || 'Someone', re: (Array.isArray(v.r) ? v.r : []).slice(0, LIMIT.emoji).filter((r) => Array.isArray(r) && isEmoji(r[0]) && safeInt(r[1]) && r[1] < 1e7) } : undefined;
 const safeInt = (n) => Number.isSafeInteger(n) && n > 0;
+/** Flood protection: at most `most` messages in `span` ms, and `joins` new connections a minute, from one device. */
+export const FLOOD = { span: 10_000, most: 1500, joins: 30, rest: 600_000 };
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 
 export class Node {
@@ -29,14 +33,14 @@ export class Node {
     this.jwk = identity ?? newIdentity();
     this.pub = pubOf(this.jwk); this.uid = userIdOf(this.pub); this.sign = signer(this.jwk); this.pair = pairKeys(this.jwk);
     this.profile = store.get('profile', null);
-    this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this); this.bridge = new Bridge(this); this.dm = new Private(this);
+    this.srv = new Map(); this.leaving = new Map(); this.voice = new Voice(this); this.bridge = new Bridge(this); this.dm = new Private(this); this.privacy = new Privacy(this); this.lock = new Lock(store);
     for (const s of store.servers()) this.load(s);
     this.files = new Files({ node: this, ...files }); this.files.start(); this.devices = new Devices(this, devices);
   }
 
   /* ---- starting and stopping ---- */
   load(info) {
-    const st = new ServerState(info.id, info.dm ? { people: info.dm, names: { [info.dm.find((p) => p !== this.pub)]: info.peer?.name } } : null), heads = new Map();
+    const st = new ServerState(info.id, info.dm ? { people: info.dm, names: { [info.dm.find((p) => p !== this.pub)]: info.peer?.name } } : null), heads = new Map(); st.now = () => this.now();
     const evs = this.store.events(info.id).map((r) => this.parse(r));
     for (const e of evs) if (e.seq > (heads.get(e.feed)?.seq ?? 0)) heads.set(e.feed, { seq: e.seq, id: e.id, lam: e.lam });
     st.rebuild(evs);
@@ -45,8 +49,18 @@ export class Node {
     this.srv.set(info.id, s);
     return s;
   }
-  start() { for (const s of this.srv.values()) if (!s.info.left && !s.info.off) this.net.join({ srv: s.info.id, topic: s.info.topic }); this.devices.start(); }
-  stop() { this.files.stop(); this.devices.stop(); for (const s of this.srv.values()) for (const t of Object.values(s.timers)) clearTimeout(t); }
+  /** Which meeting places of each server are joined is decided in privacy.js, and nothing before the person chose how. */
+  // A new renderer has no rooms, even when the previous page had the same privacy policy.
+  start() { this.privacy.met.clear(); this.privacy.meetAll(); this.privacy.start(); this.devices.start(); this.byes(); clearInterval(this.ttlTimer); this.ttlTimer = setInterval(() => this.expire(), 15_000); this.ttlTimer.unref?.(); this.expire(); }
+  /** Disappearing messages whose time is up are erased here and from the file. */
+  expire() { for (const s of this.srv.values()) if (s.st.expire() || s.st.erased.length) { for (const gone of s.st.erased.splice(0)) { this.store.setText(s.info.id, gone, null); this.files?.sweepSoon(); } this.onChange(s.info.id); } }
+  /** Disappearing messages for a text channel or a private chat: 0 (off) or one of TTLS, in seconds. Messages already written keep their time. */
+  setTtl(id, ch, v) {
+    const s = this.need(id), c = s.st.channels.get(ch); if (!c || c.gone || c.kind !== 'text') throw oops('This channel was deleted.');
+    if (!(v === 0 || TTLS.includes(v))) throw oops('Choose off, 1 hour, 1 day or 7 days.');
+    if (!s.info.dm) this.must(s, 'channels'); if ((c.ttl ?? 0) !== v) this.write(s, 'ttl', { ch, v });
+  }
+  stop() { clearInterval(this.ttlTimer); this.files.stop(); this.devices.stop(); this.privacy.stop(); for (const s of this.srv.values()) for (const t of Object.values(s.timers)) clearTimeout(t); }
   parse(r) { const p = JSON.parse(r.p); return { ...p, id: r.id, feed: `${p.by}/${p.dev}`, rts: r.rts, rx: r.rx, x: r.x }; }
   need(id) { const s = this.srv.get(id); if (!s) throw oops('This server is not on this PC.'); return s; }
 
@@ -57,7 +71,7 @@ export class Node {
     if (p.length > MAX_EVENT) throw oops('That is too long.');
     const wire = { p, s: b64(this.sign(TAG + p)), ...(x ? { x } : {}) };
     const e = this.accept(s, wire, true);
-    if (!e) throw new Error('own event refused: ' + t);
+    if (!e) throw new Error('own event refused: ' + t); s.last = wire;
     if (s.hold) { s.hold.push(wire); return e; }
     for (const [id, peer] of s.peers) if (peer.ok) { this.send(s, id, { k: 'ev', l: [wire] }); }
     this.changed(s);
@@ -94,6 +108,13 @@ export class Node {
   }
 
   /* ---- things the person does ---- */
+  /** Appear offline: the people connected to this account are asked not to show it as online. The same on all its devices. */
+  get hide() { return this.store.get('presence', {}).hide === true; }
+  setHide(on) {
+    on = on === true; if (on === this.hide) return; this.store.set('presence', { hide: on });
+    for (const s of this.srv.values()) { for (const [pid, p] of s.peers) if (p.pub) this.send(s, pid, { k: 'seen', hide: on ? 1 : 0 }); }
+    this.onChange();
+  }
   /** `pic` is a new picture, null to take it away, or left out to keep the one there is. */
   setProfile({ name, color, status, pic }) {
     name = cleanName(name); if (!name) throw oops('Enter a name.');
@@ -131,7 +152,7 @@ export class Node {
       this.write(s, 'role', { id: rid(6), name: 'Moderator', color: '#7fb8f2', perms: MODERATOR, pos: 1024 });
       this.write(s, 'channel', { id: rid(6), name: 'general', kind: 'text', pos: 0 }); this.write(s, 'channel', { id: rid(6), name: 'Lounge', kind: 'voice', pos: 1 });
     }
-    this.net.join({ srv: info.id, topic });
+    this.privacy.meet(s);
     this.changed(s);
     return info.id;
   }
@@ -207,19 +228,25 @@ export class Node {
     const s = this.need(id); this.must(s, 'invite');
     const seed = crypto.randomBytes(16), iid = rid(6);
     this.write(s, 'invite', { id: iid, pub: invitePub(seed), exp: hours ? this.now() + hours * 3_600_000 : 0 });
-    return makeLink(id, s.info.topic, seed);
+    return makeLink(id, s.info.topic, seed, this.pub);
   }
+  /** The proof a joiner gives with its invite. */
+  inviteProof(s) { return s.info.seed ? inviteProof(unb64(s.info.seed), s.info.id, this.pub) : ''; }
+  /** True when the proof fits a current invite that this device made. */
+  inviteFits(s, pub, proof) { return [...s.st.invites.values()].some((i) => i.by === this.pub && !i.off && s.st.inviteOk(i.id, this.now()) && checkInvite(i.pub, s.info.id, pub, proof)); }
   stopInvites(id) { const s = this.need(id), all = s.st.can(this.pub, 'remove'); for (const i of [...s.st.invites.values()]) if (!i.off && (all || i.by === this.pub)) this.write(s, 'invite-off', { id: i.id }); }
   join(link) {
     const l = readLink(link); if (!l) throw oops('This is not a complete invite link. Copy the whole link and try again.');
     let have = this.srv.get(l.srv);
     if (have && this.isOut(have)) { this.leave(l.srv); have = undefined; }
     if (have && !have.info.pending && !have.info.left) return l.srv;
-    const info = { id: l.srv, topic: l.topic, name: have?.info.name ?? '', pending: true, seed: l.seed, dev: have?.info.dev ?? rid(6) };
+    const hidden = this.privacy.mode === 'hidden'; if (hidden && !l.by) throw oops('This invite link comes from an older Yapyard. With Hidden from strangers, ask for a new link, or choose Direct in Settings, Privacy & Security.');
+    if (hidden && l.by === this.pub) throw oops('This is your own invite link.');
+    const info = { id: l.srv, topic: l.topic, name: have?.info.name ?? '', pending: true, seed: l.seed, dev: have?.info.dev ?? rid(6), ...(l.by && l.by !== this.pub ? { via: l.by } : {}) };
     this.leaving.get(l.srv)?.();
     this.store.putServer(info);
     if (have) { have.info = info; have.problem = ''; for (const [pid] of have.peers) this.hello(have, pid); } else this.load(info);
-    this.net.join({ srv: l.srv, topic: l.topic });
+    const s = this.srv.get(l.srv); this.privacy.forget(l.srv); if (s.info.via) this.privacy.askJoin(s, l.by); this.privacy.meet(s);
     this.onChange();
     return l.srv;
   }
@@ -248,7 +275,7 @@ export class Node {
     const c = s.st.channels.get(ch); if (!c || c.gone) throw oops('This channel was deleted.');
     if (!s.st.canTalk(this.pub, ch)) throw oops('Your roles do not allow writing here.');
     if (fs.length) this.must(s, 'files');
-    this.writeText(s, 'msg', ch, { ch, ...(fs.length ? { f: fs.length } : {}) }, fs.length ? x + '\0' + JSON.stringify(fs) : x);
+    this.writeText(s, 'msg', ch, { ch, ...(fs.length ? { f: fs.length } : {}), ...(c.ttl ? { ttl: c.ttl } : { ttl: 0 }) }, fs.length ? x + '\0' + JSON.stringify(fs) : x);
     this.files.sent(files);
     if (s.info.dm) this.dm.announce(s);
     this.markRead(id, ch);
@@ -342,7 +369,7 @@ export class Node {
     const b = this.body(s, m);
     const re = new Map((b?.old?.re ?? []).map(([e, n]) => [e, { e, n, mine: false, who: [`${n} on Discord`] }]));
     for (const [e, set] of m.re) { const h = re.get(e); re.set(e, { e, n: set.size + (h?.n ?? 0), mine: set.has(this.pub), who: [...[...set].slice(0, 20).map((p) => s.st.members.get(p)?.name ?? '?'), ...(h?.who ?? [])] }); }
-    return { id: m.id, ch: m.ch, by: m.by, ...(m.o ? { old: b?.old?.name ?? 'Someone' } : {}), x: b ? b.x : null, ping: !m.o && m.by !== this.pub && this.pings(s, b?.x), f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, pin: !!m.pin, ed: !!m.edit, re: [...re.values()] };
+    return { id: m.id, ch: m.ch, by: m.by, ...(m.o ? { old: b?.old?.name ?? 'Someone' } : {}), x: b ? b.x : null, ping: !m.o && m.by !== this.pub && this.pings(s, b?.x), f: (b?.f ?? []).map((f, i) => this.files.show(f, i)).filter(Boolean), ts: m.ts, ...(m.end ? { end: m.end } : {}), pin: !!m.pin, ed: !!m.edit, re: [...re.values()] };
   }
   people() { return this.dm.people(picOf); }
   markRead(id, ch) {
@@ -359,28 +386,64 @@ export class Node {
     }
     if (news) this.store.set(`read:${s.info.id}`, s.read);
   }
-  /** Leaves and removes the server from this PC. The goodbye reaches whoever is online now. */
+  /**
+   * Leaves and removes the server from this PC. The goodbye is kept until a member has it: until then this PC stays in the
+   * server's meeting place (unseen, for up to a week, also after a restart), so nobody keeps showing it as a member.
+   */
   leave(id, quiet) {
     const s = this.need(id); if (this.voice.me?.srv === id) this.voice.leave();
-    if (!quiet && !s.info.pending && s.st.isMember(this.pub) && s.st.owner !== this.pub) this.write(s, 'leave', {});
+    let wire = null; if (!quiet && !s.info.pending && s.st.isMember(this.pub) && s.st.owner !== this.pub) { this.write(s, 'leave', {}); wire = s.last; }
     for (const t of Object.values(s.timers)) clearTimeout(t);
-    this.srv.delete(id);
-    // Give the goodbye a moment to travel before hanging up.
-    const bye = () => { clearTimeout(t); this.leaving.delete(id); this.net.leave(id); };
-    const t = setTimeout(bye, 1200); this.leaving.set(id, bye);
+    const places = this.privacy.places(s); this.srv.delete(id); this.privacy.forget(id);
+    if (wire) { const l = this.store.get('byes', {}); l[id] = { places: places ?? { topic: null, pairs: [] }, wire, feed: s.feed, seq: JSON.parse(wire.p).seq, until: this.now() + 7 * 864e5 }; this.store.set('byes', l); this.byes(); }
+    else { const bye = () => { clearTimeout(t); this.leaving.delete(id); this.net.leave(id); }, t = setTimeout(bye, 1200); this.leaving.set(id, bye); }
     this.store.dropServer(id); this.files.sweepSoon(); this.onChange();
+  }
+  /** Goodbyes not yet delivered: their meeting places are joined (again). */
+  byes() {
+    const l = this.store.get('byes', {}); this.bye ??= new Map();
+    for (const [id, b] of Object.entries(l)) {
+      if (b.until < this.now() || this.srv.has(id)) { delete l[id]; this.store.set('byes', l); continue; }
+      if (this.bye.has(id)) continue; this.bye.set(id, { ...b, peers: new Set() });
+      // The same places as before leaving: in Hidden only those of trusted people. (Older goodbyes kept only the shared place.)
+      this.leaving.set(id, () => this.byeDone(id)); this.net.join({ srv: id, ...(b.places ?? { topic: b.topic, pairs: [] }) });
+    }
+  }
+  byeDone(id) {
+    const b = this.bye?.get(id); if (!b) return; clearTimeout(b.t); this.bye.delete(id); this.leaving.delete(id);
+    const l = this.store.get('byes', {}); delete l[id]; this.store.set('byes', l); this.net.leave(id);
+  }
+  /** In the meeting place of a server that was left: say who this is, hand over the goodbye, go when a member has it. */
+  byeTalk(id, peerId, m) {
+    const b = this.bye.get(id); if (!m) return void this.net.send(id, peerId, { k: 'hi', pub: this.pub });
+    if (!m || typeof m !== 'object') return;
+    // 'no': that member already counts this PC as gone. 'have': it shows how far it has this PC's events.
+    if (m.k === 'no') return this.byeDone(id);
+    if (m.k !== 'have' || !m.v || typeof m.v !== 'object') return;
+    if ((m.v[b.feed] ?? 0) >= b.seq) return this.byeDone(id);
+    this.net.send(id, peerId, { k: 'ev', l: [b.wire] }); clearTimeout(b.t); b.t = setTimeout(() => this.byeDone(id), 3000); b.t.unref?.();
   }
 
   /* ---- talking to other copies ---- */
   send(s, peerId, m) { this.net.send(s.info.id, peerId, m); }
   hello(s, peerId) {
-    const m = { k: 'hi', pub: this.pub };
+    const m = { k: 'hi', pub: this.pub }; if (this.hide) m.hide = 1;
     if (s.info.seed) m.proof = inviteProof(unb64(s.info.seed), s.info.id, this.pub);
     this.send(s, peerId, m);
   }
+  /**
+   * Flood protection: far more messages than any normal use (a whole history arriving counts too) from one device, and it is
+   * not listened to for 10 minutes, on this device only. Also when it connects again and again. Off in Settings, Privacy.
+   */
+  flooding(peer) {
+    if (this.privacy.prefs.flood === false) return false; const now = this.now(), k = peer.uid; if ((this.cool?.get(k) ?? 0) > now) return true;
+    if (now - (peer.since ?? 0) > FLOOD.span) { peer.since = now; peer.count = 0; } if (++peer.count <= FLOOD.most) return false;
+    (this.cool ??= new Map()).set(k, now + FLOOD.rest); console.warn('flood: one device is ignored for 10 minutes'); return true;
+  }
   peerJoin(id, peerId, userId) {
-    if (this.devices.owns(id)) return this.devices.peerJoin(id, peerId, userId);
-    const s = this.srv.get(id); if (!s) return;
+    if (this.devices.owns(id)) return this.devices.peerJoin(id, peerId, userId); if (this.bye?.has(id)) return this.byeTalk(id, peerId);
+    const s = this.srv.get(id); if (!s) return; const now = this.now(), j = (this.joins ??= new Map()), l = (j.get(userId) ?? []).filter((t) => t > now - 60e3); l.push(now); j.set(userId, l);
+    if (this.privacy.prefs.flood !== false && ((this.cool?.get(userId) ?? 0) > now || l.length > FLOOD.joins)) { if (l.length > FLOOD.joins) (this.cool ??= new Map()).set(userId, now + FLOOD.rest); return; }
     s.peers.set(peerId, { uid: userId, pub: null, ok: false, vec: {} });
     this.hello(s, peerId); this.onChange(id);
   }
@@ -388,13 +451,13 @@ export class Node {
   data(id, peerId, r, bytes) { if (this.devices.owns(id)) return this.devices.data(peerId, r, bytes); return this.files.data(id, peerId, r, bytes); }
 
   receive(id, peerId, m) {
-    if (this.devices.owns(id)) return this.devices.receive(id, peerId, m);
+    if (this.devices.owns(id)) return this.devices.receive(id, peerId, m); if (this.bye?.has(id)) return this.byeTalk(id, peerId, m);
     const s = this.srv.get(id), peer = s?.peers.get(peerId);
-    if (!peer || !m || typeof m !== 'object') return;
+    if (!peer || !m || typeof m !== 'object' || this.flooding(peer)) return;
     if (m.k === 'hi') {
       // The connection already proved who owns `uid`; the key must match it.
       if (!isPub(m.pub) || userIdOf(m.pub) !== peer.uid) return;
-      peer.pub = m.pub; peer.proof = typeof m.proof === 'string' ? m.proof : null;
+      peer.pub = m.pub; peer.proof = typeof m.proof === 'string' ? m.proof : null; peer.hide = m.hide === 1;
       return this.greet(s, peerId, peer);
     }
     if (m.k === 'no') {
@@ -408,12 +471,15 @@ export class Node {
       if (m.again === true) peer.vec = {};
       this.learn(s, peer, m.v);
       if (peer.ok) this.fill(s, peerId, peer);
+      // The other side has something this one lacks: say so, and it sends it.
+      if (peer.ok && !m.again && Object.entries(m.v).some(([f, n]) => safeInt(n) && n > (s.heads.get(f)?.seq ?? 0))) this.soon(s, 'want' + peerId, 150, () => { if (s.peers.get(peerId)?.ok) this.send(s, peerId, { k: 'have', v: this.vec(s), again: true }); });
       return;
     }
     if (typeof m.k === 'string' && m.k[0] === 'f') return void (peer.ok && this.files.receive(s, peerId, peer, m));
     if (m.k === 'dm') return void (peer.ok && !s.info.dm && this.dm.asked(peer.pub));
     if (m.k === 'v') return void (peer.ok && this.voice.receive(s, peer, m));
     if (m.k === 'out') return void (peer.ok && this.voice.kicked(s, peer.pub, m));
+    if (m.k === 'seen') { const h = m.hide === 1; if (peer.hide !== h) { peer.hide = h; s.nearBy = null; this.bridge.soon(s); this.onChange(id); } return; }
     if (m.k === 'near' || m.k === 'pass' || m.k === 'bring' || m.k === 'busy') return void (peer.ok && this.bridge.receive(s, peerId, peer, m));
     if (m.k === 'want' && peer.ok && Array.isArray(m.l)) {
       const l = m.l.slice(0, CHUNK).map((i) => s.st.byId.get(i)).filter((x) => x?.raw).map((x) => [x.id, x.raw]);
@@ -429,7 +495,9 @@ export class Node {
       if (!peer.ok && !s.info.pending) return;
       let fresh = 0, gap = false; const news = [], joining = s.info.pending;
       this.store.tx(() => { for (const w of m.l.slice(0, CHUNK * 2)) { const r = this.accept(s, w); if (r === 'gap') gap = true; else if (r) { fresh++; if (r.t === 'msg' && r.by !== this.pub) news.push(r.id); peer.vec[r.feed] = Math.max(peer.vec[r.feed] ?? 0, r.seq); } } });
-      if (fresh) { this.afterNew(s); if (news.length && !joining) this.tellNews(s, news); } else if (gap) this.soon(s, 'again', 300, () => { if (s.peers.has(peerId)) this.send(s, peerId, { k: 'have', v: this.vec(s), again: true }); });
+      // New events are passed on at once to everyone else here who lacks them, so they also reach people without a line of
+      // their own to the writer (in Hidden from strangers that is most people).
+      if (fresh) { this.afterNew(s); if (news.length && !joining) this.tellNews(s, news); if (!joining) this.soon(s, 'pass', 80, () => { for (const [id, p] of s.peers) if (p.ok && id !== peerId) this.fill(s, id, p); }); } else if (gap) this.soon(s, 'again', 300, () => { if (s.peers.has(peerId)) this.send(s, peerId, { k: 'have', v: this.vec(s), again: true }); });
       else this.soon(s, 'have', 120, () => this.tellHave(s));
     }
   }
@@ -495,6 +563,7 @@ export class Node {
     this.changed(s);
   }
   changed(s) {
+    this.privacy.meet(s); // who is a member decides the private meeting places
     for (const [id, p] of s.peers) if (p.ok && !s.st.isMember(p.pub)) { p.ok = false; p.voice = null; p.told = ''; this.send(s, id, { k: 'no', why: 'out' }); }
     this.bridge.look(s); this.voice.check(s); if (this.voice.me?.srv === s.info.id) this.voice.tell(s);
     if (s.st.keys.size) this.soon(s, 'keys', 200 + Math.random() * 1500, () => this.shareKeys(s));
@@ -504,11 +573,13 @@ export class Node {
 
   /* ---- what the window shows ---- */
   view(id, ch, limit = 100) {
-    const servers = [...this.srv.values()].filter((s) => !s.info.dm).map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
-    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), devices: this.devices.view(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
+    // Locked: only what the lock screen needs. Messages still arrive and calls go on behind it.
+    if (this.lock.shut) return { locked: true, lock: this.lock.view(), me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: '', pic: '' }, ready: !!this.profile, servers: [], dms: [], dm: null, server: null, voice: null, devices: null, privacy: null };
+    const servers = [...this.srv.values()].filter((s) => !s.info.dm).map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, asking: !!(s.info.pending && s.info.via && this.privacy.mode === 'hidden' && !this.privacy.mutual(s.info.via)), alone: this.privacy.alone(s), unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
+    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', hide: this.hide, pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), devices: this.devices.view(), privacy: this.privacy.view(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
     const s = this.srv.get(id); if (!s || s.info.off) return out; const dm = s.info.dm ? this.dm.who(s) : null;
-    const online = new Set([this.pub, ...[...s.peers.values(), ...s.far.values()].filter((p) => p.ok).map((p) => p.pub)]);
-    const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id), from: this.voice.since(s, c.id) } : {}) }));
+    const online = new Set([...(this.hide ? [] : [this.pub]), ...[...s.peers.values(), ...s.far.values()].filter((p) => p.ok && !p.hide).map((p) => p.pub)]);
+    const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, ttl: c.ttl ?? 0, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id), from: this.voice.since(s, c.id) } : {}) }));
     const cur = channels.find((c) => c.id === ch && c.kind === 'text') ?? channels.find((c) => c.kind === 'text');
     const list = cur ? (s.st.messages.get(cur.id) ?? []).filter((m) => !m.del) : [];
     for (const m of list.slice(-Math.min(limit, 100))) if (m.f) this.files.want(s, m);
@@ -519,7 +590,7 @@ export class Node {
     if (dm) { const w = who[dm.pub], m = members.find((x) => x.pub === dm.pub), o = { name: dm.name, color: dm.color, pic: picOf(dm.pic) }; Object.assign(w, o); Object.assign(m, o, { online: dm.online }); }
     const readers = cur ? members.filter((m) => !m.me && s.st.canSee(m.pub, cur.id)) : [];
     const mine = list.findLast((m) => m.by === this.pub && m.feed === s.feed && !m.o);
-    out.server = { id: s.info.id, name: dm?.name ?? (s.st.name || s.info.name), dm: dm && { pub: dm.pub, name: dm.name, color: dm.color, status: dm.status, online: dm.online }, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, problem: s.problem, out: this.isOut(s),
+    out.server = { id: s.info.id, name: dm?.name ?? (s.st.name || s.info.name), dm: dm && { pub: dm.pub, name: dm.name, color: dm.color, status: dm.status, online: dm.online }, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, asking: !!(s.info.pending && s.info.via && this.privacy.mode === 'hidden' && !this.privacy.mutual(s.info.via)), alone: this.privacy.alone(s), problem: s.problem, out: this.isOut(s),
       can: Object.fromEntries(PERMS.map((p) => [p, s.st.can(this.pub, p)])),
       roles: [...s.st.roles.values()].sort((a, b) => b.pos - a.pos).map((r) => ({ id: r.id, name: r.name, color: r.color, perms: [...r.perms], below: r.pos < rank, n: members.filter((m) => r.id === 'all' || m.roles.includes(r.id)).length })), far: new Set([...s.far.values()].map((f) => f.pub)).size, peers: [...s.peers].map(([pid, p]) => ({ id: pid, pub: p.pub, ok: p.ok })),
       channels, channel: cur ?? null, members, who, total: list.length, messages: list.slice(-limit).map((m) => this.show(s, m)),

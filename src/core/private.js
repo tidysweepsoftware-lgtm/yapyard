@@ -20,13 +20,13 @@ export class Private {
   servers() { return [...this.node.srv.values()].filter((s) => !s.info.dm && !s.info.pending); }
   /** What is known about a person from the servers shared with them. */
   face(pub) { let f = null; for (const s of this.servers()) { const m = s.st.members.get(pub); if (m && m.name !== '?' && (!f || (m.active && !f.active))) f = m; } return f; }
-  online(pub) { return [...this.node.srv.values()].some((s) => [...s.peers.values()].some((p) => p.ok && p.pub === pub)); }
+  online(pub) { return [...this.node.srv.values()].some((s) => [...s.peers.values()].some((p) => p.ok && !p.hide && p.pub === pub)); }
 
   /** The chat with this person, made when there is none yet. */
   ensure(pub) {
     const n = this.node, id = this.idWith(pub), have = n.srv.get(id); if (have) return have;
     const f = this.face(pub), info = { id, topic: this.placeWith(pub), name: '', dev: rid(6), dm: [n.pub, pub].sort(), peer: { name: f?.name ?? '', color: f?.color ?? 0 } };
-    n.store.putServer(info); const s = n.load(info); n.shareProfile(s); n.net.join({ srv: id, topic: info.topic }); return s;
+    n.store.putServer(info); const s = n.load(info); n.shareProfile(s); n.privacy.meet(s); return s;
   }
   save(s, o) { s.info = { ...s.info, ...o }; this.node.store.putServer(s.info); this.node.onChange(s.info.id); }
   open(pub) {
@@ -42,7 +42,7 @@ export class Private {
   block(pub, on) {
     if (!isPub(pub) || pub === this.node.pub) return; const n = this.node, s = n.srv.get(this.idWith(pub)), l = this.prefs.blocked.filter((p) => p !== pub);
     if (on) { const f = this.face(pub) ?? s?.info.peer; l.push(pub); this.put({ blocked: l.slice(-500), names: { ...this.prefs.names, [pub]: f?.name ?? '?' } }); if (s && !s.info.off) { this.save(s, { off: true }); for (const id of [...s.peers.keys()]) n.peerLeave(s.info.id, id); n.net.leave(s.info.id); } }
-    else { this.put({ blocked: l }); if (s?.info.off) { this.save(s, { off: false }); n.net.join({ srv: s.info.id, topic: s.info.topic }); this.node.onChange(); } }
+    else { this.put({ blocked: l }); if (s?.info.off) { this.save(s, { off: false }); n.privacy.forget(s.info.id); n.privacy.meet(s); this.node.onChange(); } }
   }
 
   /* ---- finding each other ----

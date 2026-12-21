@@ -49,8 +49,8 @@ export function readEntries(l, max) {
 
 /* ---- photos carry where and when they were taken. That is nobody's business. ---- */
 /** Returns the picture without its private details, or the same bytes when there is nothing to take out. */
-export function cleanPhoto(b, type) {
-  try { return type === 'image/jpeg' ? jpeg(b) : type === 'image/png' ? png(b) : type === 'image/webp' ? webp(b) : b; } catch { return b; }
+export function cleanPhoto(b, type, strict = false) {
+  try { return type === 'image/jpeg' ? jpeg(b) : type === 'image/png' ? png(b) : type === 'image/webp' ? webp(b) : b; } catch { return strict ? null : b; }
 }
 function turned(exif) {
   const t = exif.subarray(6), le = t.toString('latin1', 0, 2) === 'II', u16 = (o) => le ? t.readUInt16LE(o) : t.readUInt16BE(o), at = le ? t.readUInt32LE(4) : t.readUInt32BE(4);
@@ -66,7 +66,16 @@ function jpeg(b) {
     if (k === 0xd9) { keep.push(b.subarray(i, i + 2)); break; } // anything after the end is a second copy or hidden data
     const len = b.readUInt16BE(i + 2), seg = b.subarray(i, i + 2 + len); if (len < 2 || seg.length !== len + 2) throw new Error('cut off');
     const head = seg.toString('latin1', 4, 10);
-    if (k === 0xe1) { if (head.startsWith('Exif\0')) try { turn = turned(seg.subarray(4)); } catch {} } else if (k !== 0xed && k !== 0xfe && !(k === 0xe2 && head.startsWith('MPF\0'))) keep.push(seg);
+    if (k === 0xe1) { if (head.startsWith('Exif\0')) try { turn = turned(seg.subarray(4)); } catch {} }
+    else if (k === 0xe0 && head.startsWith('JFIF\0')) {
+      // Keep JFIF density but remove any thumbnail, including its dimensions.
+      if (seg.length >= 18) {
+        const hdr = Buffer.from(seg.subarray(0, 18));
+        hdr.writeUInt16BE(16, 2); hdr[16] = hdr[17] = 0; keep.push(hdr);
+      } else if (seg.length === 9) keep.push(seg);
+    } else if ((k === 0xe2 && seg.toString('latin1', 4, 16) === 'ICC_PROFILE\0') ||
+               (k === 0xee && head.startsWith('Adobe') && seg.length === 16) ||
+               ((k < 0xe0 || k > 0xef) && k !== 0xfe)) keep.push(seg);
     i += len + 2;
     if (k === 0xda) { const from = i; for (;;) { i = b.indexOf(0xff, i); if (i < 0 || i + 1 >= b.length) throw new Error('cut off'); const n = b[i + 1]; if (n === 0 || (n >= 0xd0 && n <= 0xd7)) i += 2; else if (n === 0xff) i++; else break; } keep.push(b.subarray(from, i)); }
   }

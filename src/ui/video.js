@@ -36,27 +36,37 @@ export const camOf = (p) => p.me ? now.cam?.stream ?? null : got('cam', p).find(
 /** Watch a stream, alone or beside the others. */
 export const watch = (pub, add) => { if (!add) now.picks.clear(); now.picks.add(pub); picked(); };
 export const unwatch = (pub) => { now.picks.delete(pub); picked(); };
+/** Opens a person's stream as soon as they are seen sharing in this call, for 15 seconds (after joining, they appear a moment later). */
+let soon = null;
+export const watchSoon = (pub) => { soon = { pub, until: Date.now() + 15_000 }; wished(); };
+const wished = () => { if (!soon) return; if (Date.now() > soon.until) { soon = null; return; } if (others().some((p) => p.pub === soon.pub && p.s)) { const { pub } = soon; soon = null; watch(pub, false); } };
 const picked = () => { ask(); post(); voice.relink(); tell(); };
 let posted = '';
 function post() { const l = watched().map((p) => p.pub).sort(), key = l.join(); if (room && key !== posted) { posted = key; call('watching', l).catch(() => { posted = '?'; }); } }
 /** The call is on screen or not. The height of the small pictures decides how large cameras are sent. */
 export const looking = (on, h = 0) => { seen = on; height = Math.round(h * devicePixelRatio); ask(); };
+/** The most this device wants of a screen: a height, 0 for no limit, -1 for its sound only (a phone on mobile data). */
+let most = 0;
+export const limit = (h) => { most = Number(h) || 0; ask(); };
+/** False when this device cannot show H.264 (some phones): sharers then send AV1 or VP8. */
+let h264 = true;
+export const showsH264 = (on) => { h264 = on !== false; ask(); };
 
 /* ---- telling others what is looked at here ---- */
 function ask() {
   if (!room) return; const w = new Set(watched()), far = new Map(), { take, no } = grants();
   // 2: picture and sound, 1: sound only, because the chat is open
-  const want = (p) => ({ s: w.has(p) ? (seen && front ? 2 : 1) : 0, c: seen && front && p.c ? Math.max(1, height) : 0 });
+  const want = (p) => ({ s: w.has(p) ? (seen && front && most >= 0 ? 2 : 1) : 0, c: seen && front && p.c ? Math.max(1, height) : 0 });
   for (const p of others()) if (p.far) { const m = want(p), by = route(p, m); if (by) far.set(by, { ...far.get(by), [p.fid]: m }); }
   for (const p of others()) for (const id of p.ids) {
     const own = p.far ? { s: 0, c: 0 } : want(p), on = take.filter((x) => x.from === id), s = Math.max(0, ...on.map((x) => x.s ?? 0)), c = Math.max(0, ...on.map((x) => x.c ?? 0));
-    const m = { s: Math.max(own.s, s), c: Math.max(own.c, c), a: av1.show, ...(!own.s && s ? { f: 1 } : {}), ...(set.pass ? { p: 1 } : {}), ...(far.has(id) ? { far: far.get(id) } : {}), ...(no.has(id) ? { no: no.get(id) } : {}) }, key = JSON.stringify(m);
+    const m = { s: Math.max(own.s, s), c: Math.max(own.c, c), a: av1.show, ...(!own.s && s ? { f: 1 } : {}), ...(set.pass ? { p: 1 } : {}), ...(most > 0 ? { h: most } : {}), ...(h264 ? {} : { x: 1 }), ...(far.has(id) ? { far: far.get(id) } : {}), ...(no.has(id) ? { no: no.get(id) } : {}) }, key = JSON.stringify(m);
     if (told.get(id) !== key && pcOf(room.srv, id)) { told.set(id, key); watchTo(room.srv, id, m).catch(() => told.delete(id)); }
   }
 }
 const much = (m) => ({ s: m?.s === 2 ? 2 : m?.s === 1 ? 1 : 0, c: Number.isFinite(m?.c) ? Math.max(0, Math.min(4320, m.c)) : 0 });
 onWatch((srv, peer, m) => {
-  if (m === null) { asks.delete(srv + peer); told.delete(peer); } else asks.set(srv + peer, { ...much(m), a: m?.a === true, f: m?.f === 1, p: m?.p === 1, far: m?.far && typeof m.far === 'object' ? Object.entries(m.far).slice(0, 20).map(([id, x]) => [id, much(x)]) : [] });
+  if (m === null) { asks.delete(srv + peer); told.delete(peer); } else asks.set(srv + peer, { ...much(m), h: Number.isFinite(m?.h) && m.h >= 144 ? Math.min(4320, m.h) : 0, x: m?.x === 1, a: m?.a === true, f: m?.f === 1, p: m?.p === 1, far: m?.far && typeof m.far === 'object' ? Object.entries(m.far).slice(0, 20).map(([id, x]) => [id, much(x)]) : [] });
   if (Array.isArray(m?.no)) for (const id of m.no.slice(0, 20)) { const r = routes.get(id); if (r?.by === peer) { r.no.set(peer, performance.now()); r.by = null; } }
   if (room?.srv === srv) { ask(); feed(); count(); tell(); }
 });
@@ -91,7 +101,7 @@ function pass() {
   for (const x of list) for (const snd of pcOf(room.srv, x.to)?.getSenders() ?? []) if (snd.track && x.stream.getTracks().includes(snd.track)) adjust(snd, (e, p) => {
     if (snd.track.kind === 'audio') { e.active = x.s > 0; e.maxBitrate = 128000; return; }
     const q = x.kind === 'screen' ? STEPS.find((s) => s.h === 720 && s.fps === 30) : camStep(Math.min(x.c, 540)), src = snd.track.getSettings().height || (x.kind === 'screen' ? others().find((o) => o.ids.includes(x.from))?.s?.[0] : 0) || q.h;
-    e.active = x.kind === 'screen' ? x.s === 2 : true; e.maxBitrate = q.max; e.maxFramerate = q.fps; e.scaleResolutionDownBy = Math.max(1, src / q.h); p.degradationPreference = 'maintain-framerate'; const codec = pickCodec(p.codecs ?? [], asks.get(room.srv + x.to)?.a); if (codec) e.codec = codec;
+    e.active = x.kind === 'screen' ? x.s === 2 : true; e.maxBitrate = q.max; e.maxFramerate = q.fps; e.scaleResolutionDownBy = Math.max(1, src / q.h); p.degradationPreference = 'maintain-framerate'; const codec = pickCodec(p.codecs ?? [], asks.get(room.srv + x.to)?.a, asks.get(room.srv + x.to)?.x); if (codec) e.codec = codec;
   });
 }
 onShown((srv, by, kind, of, s) => { if (kind) remote.set(`far ${kind}${srv}${of} ${by}`, s); else for (const k of [...remote.keys()]) if (k.startsWith('far ') && k.includes(srv) && k.endsWith(' ' + by)) remote.delete(k); voice.relink(); tell(); });
@@ -115,7 +125,7 @@ function feed() {
 const line = (id) => { let l = lines.get(id); if (!l) lines.set(id, l = { at: 0, since: performance.now(), bad: 0, good: 0, pause: 6, up: 0, last: {} }); return l; };
 const adjust = (snd, f) => { const p = snd.getParameters(), e = p.encodings?.[0]; if (!e || !p.codecs?.length) return; const was = JSON.stringify([e, p.degradationPreference]); e.priority = e.networkPriority = 'low'; f(e, p); if (JSON.stringify([e, p.degradationPreference]) !== was) snd.setParameters(p).catch((x) => { if (x.name !== 'InvalidStateError') console.warn('quality', x.message); }); };
 /** The step that is sent now. A friend who only passes the picture on needs no more than they send. */
-const at = (id, list) => Math.max(line(id).at, wish(id).f ? list.findIndex((s) => s.h <= 720 && s.fps <= 30) : 0);
+const at = (id, list) => { const w = wish(id), up = (f) => { const i = list.findIndex(f); return i < 0 ? list.length - 1 : i; }; return Math.max(line(id).at, w.f ? up((s) => s.h <= 720 && s.fps <= 30) : 0, w.h ? up((s) => s.h <= w.h) : 0); };
 let banned = false; // AV1 turned out to be too much for this PC
 function tune(id) {
   const pc = pcOf(room.srv, id); if (!pc) return; const w = wish(id);
@@ -127,14 +137,15 @@ function tune(id) {
     if (t.kind === 'audio') { e.active = w.s > 0; e.maxBitrate = 160000; } else {
       const src = t.getSettings().height || (scr ? now.screen.h : set.camH), q = scr ? ((l) => l[at(id, l)])(steps(now.screen.h, now.screen.fps)) : camStep(w.c);
       e.active = scr ? w.s === 2 : w.c > 0; e.maxBitrate = q.max; e.maxFramerate = q.fps; e.scaleResolutionDownBy = Math.max(1, src / q.h); p.degradationPreference = 'maintain-framerate';
-      const codec = pickCodec(p.codecs ?? [], w.a); if (codec) e.codec = codec;
+      const codec = pickCodec(p.codecs ?? [], w.a, w.x); if (codec) e.codec = codec;
     }
     if (JSON.stringify([e, p.degradationPreference]) !== was) snd.setParameters(p).catch((x) => { if (x.name !== 'InvalidStateError') console.warn('quality', x.message); });
   }
 }
 /** AV1 when this PC makes it on the graphics card and the viewer can show it that way too. Otherwise H.264, which every graphics card knows. */
-function pickCodec(l, shows) {
-  const a = av1.make && shows && !banned && l.find((c) => c.mimeType === 'video/AV1'), h = l.filter((c) => c.mimeType === 'video/H264' && /packetization-mode=1/.test(c.sdpFmtpLine)), x = a || h.find((c) => /profile-level-id=64/.test(c.sdpFmtpLine)) || h[0];
+function pickCodec(l, shows, noH264) {
+  // A viewer that cannot show H.264 gets AV1 when this PC makes it on the graphics card (the viewer decodes it without one), else VP8.
+  const a = av1.make && (shows || noH264) && !banned && l.find((c) => c.mimeType === 'video/AV1'), h = noH264 ? l.filter((c) => c.mimeType === 'video/VP8') : l.filter((c) => c.mimeType === 'video/H264' && /packetization-mode=1/.test(c.sdpFmtpLine)), x = a || h.find((c) => /profile-level-id=64/.test(c.sdpFmtpLine)) || h[0];
   return x ? { mimeType: x.mimeType, clockRate: x.clockRate, ...(x.sdpFmtpLine ? { sdpFmtpLine: x.sdpFmtpLine } : {}) } : null;
 }
 
@@ -257,10 +268,10 @@ voice.hooks.sync = (v) => {
   if (!same) { for (const k of ['screen', 'cam']) if (now[k]) { const x = now[k]; now[k] = null; if (k === 'screen') open(); if (was) sendTo(k, was.srv, [], null); end(x.stream); } if (was) passPictures(was.srv, []); for (const w of wraps.values()) w.stop(); wraps.clear(); routes.clear(); told.clear(); lines.clear(); for (const [k, x] of asks) asks.set(k, { s: 0, c: 0, a: x.a, p: x.p, far: [] }); now.picks.clear(); posted = heads = ''; now.slow = []; now.problem = ''; }
   // A stream that ended is not watched any more. The next one of the same person waits for a click again.
   // Somebody who comes back hears again what is wanted here.
-  if (room) { const here = new Set(others().flatMap((p) => p.ids)); for (const id of told.keys()) if (!here.has(id)) told.delete(id); for (const p of others()) if (!p.s) now.picks.delete(p.pub); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); count(); }
+  if (room) { const here = new Set(others().flatMap((p) => p.ids)); for (const id of told.keys()) if (!here.has(id)) told.delete(id); for (const p of others()) if (!p.s) now.picks.delete(p.pub); if (soon) setTimeout(wished); post(); const me = mine(); if (now.screen?.told && me && !me.s) { stop('screen', true); now.problem = 'Your roles no longer allow sharing here.'; } if (now.cam?.told && me && !me.c) { stop('cam', true); now.problem = 'Your roles no longer allow sharing here.'; } ask(); feed(); count(); }
   tick(); tell();
 };
 /** The sound of every watched stream joins the mix of voices. */
 voice.hooks.more = () => room ? watched().flatMap((w) => { const s = got('screen', w).find((x) => x?.getAudioTracks().length); return s ? [{ key: 'screen' + w.pub, stream: s, vol: voice.set.vol['s:' + w.pub] ?? 1 }] : []; }) : [];
 /** For the tests. */
-window.video = { swapTrack, now, set, remote, lines, share, change, camera, quality, hush, watch, unwatch, viewers, stop, helping, routes, wraps, grants, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };
+window.video = { limit, showsH264, swapTrack, now, set, remote, lines, share, change, camera, quality, hush, watch, unwatch, viewers, stop, helping, routes, wraps, grants, steps, STEPS, CAM, av1: () => av1, asks, async stats() { const o = []; for (const p of others()) for (const id of p.ids) for (const x of (await pcOf(room.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x.type) && x.type[0] !== 'r' && x.kind === 'video') o.push({ name: p.name, type: x.type, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, bytes: x.bytesSent ?? x.bytesReceived, frames: x.framesDecoded ?? x.framesEncoded, lost: x.packetsLost, dropped: x.framesDropped, freezes: x.freezeCount, why: x.qualityLimitationReason, jitter: x.jitterBufferDelay / x.jitterBufferEmittedCount }); return o; } };

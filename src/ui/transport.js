@@ -3,6 +3,7 @@
 // that cannot read it, so nobody sees the IP address of anyone else. See relay.js.
 import { joinRoom, getRelaySockets } from 'trystero';
 import { config, open, ready } from './relay.js';
+import * as mailbox from './mailbox.js';
 
 /** The router is asked to open a path when a connection is not there after a few seconds. Once that was needed, it is asked at once. */
 export const wide = (on) => { if (on) localStorage.router = '1'; return localStorage.router === '1'; };
@@ -43,7 +44,7 @@ class Pc extends RTCPeerConnection {
 }
 
 export const codecs = (srv, peer) => (pcOf(srv, peer)?.remoteDescription?.sdp.match(/a=rtpmap:\d+ (red|opus)\S*|m=audio.*/g) ?? []).join(' | ');
-const APP = 'ts-p2pchat-v1';
+const APP = 'ts-p2pchat-v1'; mailbox.setup(APP);
 /** When someone opens their microphone again, the old and the new stream can arrive in any order, and the one that came last may be the empty one.
  *  So all are kept, and the newest one that still carries something counts. */
 const came = new Map();
@@ -63,12 +64,38 @@ const hex = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-2
 /** One thing at a time per server, so leaving and joining again never overlap. */
 const queue = (srv, fn) => { const p = (jobs.get(srv) ?? Promise.resolve()).then(fn).catch((e) => console.error('room', e)); jobs.set(srv, p); return p; };
 
-async function join({ srv, topic }) {
-  await ready; if (rooms.has(srv)) return;
-  const identity = { userId: me.uid, signPubJwk: me.jwk, sign: async (payload) => new Uint8Array(await host.sign(payload)) };
+/**
+ * A server can have several meeting places: the shared one (Direct, and while joining) and one private place for each
+ * trusted person (see core/node.js, meet()). They look like one room to everything else here. The same device in two of
+ * them counts once.
+ */
+async function join({ srv, topic, pairs = [] }) {
+  await ready; let r = rooms.get(srv);
+  if (!r) {
+    r = { srv, subs: new Map(), asked: new Set(), want: null }; rooms.set(srv, r);
+    const subOf = (peer) => [...r.subs.values()].find((x) => x.room?.getPeers()[peer]);
+    const via = (n) => ({ send: (m, o = {}) => { const x = subOf(o.target); return x ? x[n].send(m, o) : Promise.resolve(); } });
+    r.room = {
+      getPeers: () => Object.assign({}, ...[...r.subs.values()].filter((x) => x.room).map((x) => x.room.getPeers())),
+      addStream: (st, o) => subOf(o.target)?.room.addStream(st, o) ?? Promise.reject(new Error('no line')),
+      removeStream: (st, o) => subOf(o.target)?.room.removeStream(st, o),
+      replaceTrack: (a, b, o) => subOf(o.target)?.room.replaceTrack(a, b, o),
+      ping: (peer) => subOf(peer).room.ping(peer),
+    };
+    for (const n of ['look', 'word', 'tune', 'action', 'file']) r[n] = via(n);
+  }
+  r.want = { topic: topic ?? null, pairs: [...new Set(pairs)] };
+  const want = new Set([r.want.topic, ...r.want.pairs].filter(Boolean));
+  for (const [t, x] of r.subs) if (!want.has(t)) { r.subs.delete(t); for (const p of Object.keys(x.room.getPeers())) if (!r.room.getPeers()[p]) gone(srv, p); await x.room.leave(); }
+  for (const t of want) if (!r.subs.has(t)) await sub(r, t);
+}
+/** One meeting place of a server. */
+async function sub(r, topic) {
+  const srv = r.srv, identity = { userId: me.uid, signPubJwk: me.jwk, sign: async (payload) => new Uint8Array(await host.sign(payload)) };
   const room = joinRoom({ appId: APP, password: await hex('password|' + topic), identity, rtcPolyfill: Pc, rtcConfig: { get iceServers() { return config().iceServers; } }, relayConfig: { warnOnRelayFailure: false } }, await hex('room|' + topic));
-  const look = room.makeAction('w'), word = room.makeAction('s'), tune = room.makeAction('sd'), action = room.makeAction('m'), file = room.makeAction('f'), asked = new Set();
-  rooms.set(srv, { room, look, word, tune, action, file, asked, topic });
+  const look = room.makeAction('w'), word = room.makeAction('s'), tune = room.makeAction('sd'), action = room.makeAction('m'), file = room.makeAction('f'), asked = r.asked, x = { room, look, word, tune, action, file };
+  if (rooms.get(srv) !== r || !r.want || ![r.want.topic, ...r.want.pairs].includes(topic)) return void room.leave(); r.subs.set(topic, x);
+  const others = (peer) => [...r.subs.values()].some((y) => y !== x && y.room.getPeers()[peer]);
   action.onMessage((m, { peerId }) => { if (m?.k === 'fx') asked.delete(peerId + m.r); host.net({ k: 'msg', srv, peer: peerId, m }); });
   look.onMessage((m, { peerId }) => asking?.(srv, peerId, m && typeof m === 'object' ? m : {}));
   word.onMessage((m, { peerId }) => ring?.(srv, peerId, m));
@@ -80,18 +107,19 @@ async function join({ srv, topic }) {
   file.onMessage((data, { peerId, metadata }) => { if (asked.delete(peerId + metadata?.r) && data?.byteLength != null) host.net({ k: 'data', srv, peer: peerId, r: metadata.r, data: data instanceof Uint8Array ? data : new Uint8Array(data) }); });
   room.onError((e) => { console.warn('connection', e.code, e.message); if (e.code === 'peer-connect-failed') { if (!shutOut.has(srv)) shutOut.set(srv, new Map()); shutOut.get(srv).set(e.peerId, Date.now()); } });
   room.onPeerStream((stream, { peerId, metadata }) => { const t = metadata?.t; if (t === 'voice') newest(srv, peerId, t, stream, (s) => heard?.(srv, peerId, s)); else if (t === 'pass') { if (typeof metadata.of === 'string') newest(srv, peerId, 'pass ' + metadata.of, stream, (s) => carried?.(srv, peerId, metadata.of, s)); } else if (t === 'passv') { if (typeof metadata.of === 'string' && (metadata.kind === 'screen' || metadata.kind === 'cam')) newest(srv, peerId, 'passv ' + metadata.kind + ' ' + metadata.of, stream, (s) => shown?.(srv, peerId, metadata.kind, metadata.of, s)); } else if (Object.hasOwn(seen, t ?? '')) newest(srv, peerId, t, stream, (s) => seen[t](srv, peerId, s)); });
-  room.onPeerLeave(({ peerId }) => { for (const k of came.keys()) if (k.startsWith(srv + peerId + ' ')) came.delete(k); for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); for (const l of [passes, pictures]) for (const [k, x] of l) if (x.srv === srv && x.peer === peerId) l.delete(k); shown?.(srv, peerId, null, null, null); heard?.(srv, peerId, null); carried?.(srv, peerId, null, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); });
-  room.onPeerJoin(({ peerId, userId }) => { shutOut.get(srv)?.delete(peerId); host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
+  room.onPeerLeave(({ peerId }) => { if (!others(peerId)) gone(srv, peerId); });
+  room.onPeerJoin(({ peerId, userId }) => { shutOut.get(srv)?.delete(peerId); if (!others(peerId)) host.net({ k: 'join', srv, peer: peerId, uid: userId }); });
 }
+function gone(srv, peerId) { for (const k of came.keys()) if (k.startsWith(srv + peerId + ' ')) came.delete(k); for (const l of [sends, ...Object.values(shows)]) l.delete(srv + peerId); for (const l of [passes, pictures]) for (const [k, x] of l) if (x.srv === srv && x.peer === peerId) l.delete(k); shown?.(srv, peerId, null, null, null); heard?.(srv, peerId, null); carried?.(srv, peerId, null, null); for (const f of Object.values(seen)) f(srv, peerId, null); asking?.(srv, peerId, null); host.net({ k: 'leave', srv, peer: peerId }); }
 async function leave(srv) {
   const r = rooms.get(srv); if (!r) return;
-  rooms.delete(srv); shutOut.delete(srv);
-  for (const p of Object.keys(r.room.getPeers())) host.net({ k: 'leave', srv, peer: p });
-  await r.room.leave();
+  const peers = Object.keys(r.room.getPeers()); rooms.delete(srv); shutOut.delete(srv); r.want = null;
+  for (const p of peers) host.net({ k: 'leave', srv, peer: p });
+  await Promise.all([...r.subs.values()].map((x) => x.room.leave()));
 }
 
 /** Meets everyone again, with the rules of now. Without `all`, only where nobody is connected yet. */
-export const rejoin = (all) => { for (const [srv, r] of [...rooms]) if (all || !Object.keys(r.room.getPeers()).length) queue(srv, async () => { if (!rooms.has(srv)) return; await leave(srv); await join({ srv, topic: r.topic }); }); };
+export const rejoin = (all) => { for (const [srv, r] of [...rooms]) if (all || !Object.keys(r.room.getPeers()).length) queue(srv, async () => { if (!rooms.has(srv) || !r.want) return; const w = r.want; await leave(srv); await join({ srv, ...w }); }); };
 export function startNet(info) {
   me = info;
   host.onNet((o) => {
@@ -99,6 +127,8 @@ export function startNet(info) {
     else if (o.k === 'leave') queue(o.srv, () => leave(o.srv));
     else if (o.k === 'send') { const r = rooms.get(o.srv); if (o.m.k === 'fq') r?.asked.add(o.peer + o.m.r); r?.action.send(o.m, { target: o.peer }).catch(() => {}); }
     else if (o.k === 'far') fromFar(o.srv, o.peer, o.m);
+    else if (o.k === 'post') mailbox.post(o.tag, o.data).catch((e) => console.warn('mailbox', e.message));
+    else if (o.k === 'listen') mailbox.listen(o.tags, (tag, data) => host.net({ k: 'box', tag, data }));
     else if (o.k === 'data') Promise.resolve(rooms.get(o.srv)?.file.send(o.data, { target: o.peer, metadata: { r: o.r } })).catch(() => {}).finally(() => host.net({ k: 'sent', id: o.id }));
   });
 }
@@ -166,5 +196,6 @@ export const swapTrack = (kind, was, next) => Promise.all([...shows[kind].values
 export const pcOf = (srv, peer) => rooms.get(srv)?.room.getPeers()[peer]?.connection ?? null;
 
 /** How many of the public helpers answer right now. */
-export function helpers() { const all = Object.values(getRelaySockets()); return { open: all.filter((s) => s.readyState === 1).length, all: all.length }; }
+/** Public helpers reachable now: those of the meeting places and those of the mailbox (in Hidden from strangers often the only ones). */
+export function helpers() { const all = Object.values(getRelaySockets()), box = mailbox.state(); return { open: all.filter((s) => s.readyState === 1).length + box.open, all: all.length + box.all }; }
 export async function ping(srv, peer) { try { return Math.round(await rooms.get(srv).room.ping(peer)); } catch { return null; } }

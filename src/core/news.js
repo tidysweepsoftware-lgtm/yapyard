@@ -4,6 +4,10 @@
 // { x, web: true } is a line that is not true in the version from the Microsoft Store.
 export const KINDS = [['new', 'New'], ['better', 'Better'], ['fixed', 'Fixed']];
 export const NEWS = [
+  { v: '1.0.20', d: '2026-12-21', t: 'Privacy & Security: hidden from strangers, 2FA, app lock, encrypted chats',
+    new: ['**Privacy & Security** in Settings: choose how Yapyard connects you. **Hidden from strangers** (recommended) connects you directly only to friends you trust; Direct works as before. Every option is explained there.', '**2FA:** adding a new device can also need the 6-digit code from Google Authenticator, with backup codes.', '**App lock:** a PIN for this device. While locked, notifications show no names or text.', '**Your chats are saved encrypted** on this device, with a key that Windows keeps for your user.', '**Disappearing messages:** a timer per chat (1 hour, 1 day or 7 days), counted from when a message is sent.', '**Appear offline:** click your name at the bottom left. Messages and calls still work.', '**Verify identity** in a member’s profile, and trust requests that need a yes from both people.'],
+    better: ['Clicking **Sharing** next to a name opens that stream, and joins the call first if you are not in it.', 'Photos you send lose their hidden details (like where they were taken). Risky file types are not downloaded by themselves.', 'The first start explains your security choices, and recommends a VPN.', 'Flood protection: a device that sends far more than normal is ignored for 10 minutes.'],
+    fixed: ['After someone left a server, their name and picture stayed in the member list.'] },
   { v: '1.0.19', d: '2026-12-20', t: 'What’s new, and tidier windows',
     new: ['**What’s new:** this page lists what every version brought. It opens with the megaphone at the bottom left, or in Settings. A blue dot on the megaphone means that a new version came since you last looked.'],
     better: ['We looked at every page, window and menu in many sizes, from a small window with 125% text to a large screen, and tidied what did not fit.'],

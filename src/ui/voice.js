@@ -54,7 +54,7 @@ const winMic = () => { const l = chain?.track?.label; return win && l ? win.mics
 
 /* ---- microphone ---- */
 async function cleanNode(kind, mine) {
-  const hop = KINDS[kind].hop, w = new Worker('clean.js', { type: 'module' }), pipe = new MessageChannel(), node = new AudioWorkletNode(ctx, 'clean', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { hop } });
+  const hop = KINDS[kind].hop, w = new Worker('clean.js', { type: 'module' }), pipe = new MessageChannel(), node = new AudioWorkletNode(ctx, 'clean', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { hop, phone: PHONE } });
   const stop = () => { w.terminate(); try { node.port.postMessage({ stop: true }); node.disconnect(); } catch {} };
   try {
     await new Promise((ok, no) => { w.onerror = (e) => no(new Error(e.message || 'worker')); w.onmessage = ({ data }) => data.ready ? ok() : no(new Error(data.bad)); setTimeout(() => no(new Error('slow')), 20000); w.postMessage({ kind, port: pipe.port1 }, [pipe.port1]); });
@@ -66,10 +66,18 @@ async function cleanNode(kind, mine) {
     // Twice in a row almost no time to spare: crackling would be worse than some noise.
     slow = data.load > 0.8 ? slow + 1 : 0; if (slow >= 2) lower(kind);
   };
+  // Phones only: gaps the others hear (the worklet first gives itself more margin). When they go on with the largest margin,
+  // more than two in two seconds twice in a row, the next lighter kind is used. A PC keeps the speed check above alone.
+  let choppy = 0; if (PHONE) node.port.onmessage = ({ data }) => { if (chain !== mine || data.gaps === undefined) return; now.gaps = (now.gaps ?? 0) + data.gaps; choppy = data.full && data.gaps > 2 ? choppy + 1 : 0; if (choppy >= 2) lower(kind); };
   return { node, stop };
 }
 let held = null; // what the PC could manage, when that is less than what was chosen
-const lower = (kind) => { held = kind === 'strong' ? 'light' : 'basic'; now.note = kind === 'strong' ? 'This PC is busy, so noise canceling was set to Light.' : 'This PC is busy, so simple noise canceling is used.'; restart(); };
+const PHONE = /Android/.test(navigator.userAgent), NOTE = PHONE ? { light: 'This phone is too slow for Strong, so noise canceling was set to Light.', basic: 'This phone is too slow for Light, so simple noise canceling is used.' }
+  : { light: 'This PC is busy, so noise canceling was set to Light.', basic: 'This PC is busy, so simple noise canceling is used.' };
+const noted = () => { now.note = held ? NOTE[held] : ''; };
+// A phone keeps what it managed for a week, so its next calls do not start choppy. Choosing again in Settings tries again.
+const kept = () => { try { const k = JSON.parse(localStorage.noiseHeld ?? 'null'); return PHONE && k && k.of === set.noise && Date.now() - k.at < 7 * 864e5 ? k.held : null; } catch { return null; } };
+const lower = (kind) => { held = kind === 'strong' ? 'light' : 'basic'; noted(); if (PHONE) localStorage.noiseHeld = JSON.stringify({ held, of: set.noise, at: Date.now() }); restart(); };
 
 async function build() {
   const want = set.noise === 'off' ? 'off' : held ?? set.noise, mine = { stop: [] }; chain = mine; await watchWin.first; await scan(); mine.from = keyOf(); const id = pickOf('mic');
@@ -168,7 +176,7 @@ export function sync(v) {
   const was = room; room = v ?? null; const same = was && room && was.srv === room.srv && was.ch === room.ch;
   if (!same) { hooks.gone?.(); if (room) sessionStorage.voice = JSON.stringify([room.srv, room.ch]); else if (was) delete sessionStorage.voice; }
   watchWin(); if (room && !timer) timer = setInterval(look, 90);
-  if (!was !== !room || (room && !chain && !same)) { held = null; now.note = ''; keys(); if (!room) { link(); for (const e of ears.values()) e.stop(); ears.clear(); } restart().then(() => room && !same && tone(true)); }
+  if (!was !== !room || (room && !chain && !same)) { held = kept(); noted(); keys(); if (!room) { link(); for (const e of ears.values()) e.stop(); ears.clear(); } restart().then(() => room && !same && tone(true)); }
   else if (same) { const a = new Set(was.people.map((p) => p.pub)), b = new Set(room.people.map((p) => p.pub)); if ([...b].some((p) => !a.has(p))) tone(true); else if ([...a].some((p) => !b.has(p))) tone(false); }
   if (room) { gate(); link(); } hooks.sync?.(room);
 }
@@ -185,7 +193,7 @@ export const silence = (pub, off) => volume(pub, off ? 0 : (before.get(pub) ?? 1
 export const volume = (pub, v) => { const was = set.vol[pub] ?? 1; if (was > 0) before.set(pub, was); if (v === 1) delete set.vol[pub]; else set.vol[pub] = v; keep(); link(); tell(); };
 /** Changes settings. Some need the microphone opened again. */
 export async function change(o) {
-  Object.assign(set, o); keep(); if ('noise' in o) { held = null; now.note = ''; }
+  Object.assign(set, o); keep(); if ('noise' in o) { held = null; now.note = ''; delete localStorage.noiseHeld; }
   if ('out' in o && ctx) await useSpeakers(ctx);
   if ('micVol' in o) chain?.level?.set(set.micVol); if ('outVol' in o) master?.set(set.outVol);
   if ('ptt' in o || 'key' in o) { keys(); gate(); } if (['mic', 'noise', 'echo', 'level'].some((k) => k in o) && (room || now.testing)) restart(); tell();

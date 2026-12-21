@@ -1,4 +1,4 @@
-// The quick intro: what Yapyard can do, in five pictures. New people see it once after they chose a name. It is also on the How to page.
+// The quick intro: what Yapyard can do, in six pictures; the last one asks to check the privacy settings. New people see it once after they chose a name. It is also on the How to page.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, COLORS, IB, Icon } from './base.jsx';
 
@@ -16,19 +16,22 @@ const Place = () => <div class="sc place"><div class="iside"><h4>Game Night</h4>
 const Pc = ({ n, t }) => <div class="ipc"><div><Face n={n} s={46} /></div><i /><b>{t}</b></div>;
 const Own = () => <div class="sc own"><div class="iline"><Pc n="Mara" t="Your PC" /><div class="iwire"><i /><i /><i /><span><Icon n="lock" s={16} /></span></div><Pc n="Theo" t="A friend’s PC" /></div><p class="inone">No company in between</p></div>;
 
+const Safe = () => <div class="sc own"><div class="iline"><Pc n="Mara" t="You" /><div class="iwire"><i /><i /><i /><span><Icon n="lock" s={16} /></span></div><Pc n="Theo" t="A friend you trust" /></div><p class="inone">Strangers cannot see where you are</p></div>;
+
 const PAGES = [
   ['Talk', 'Click a voice channel and you are in. No ringing, no waiting.', ['Up to 20 people in one call', 'Noise canceling takes out keyboards and fans', 'Every friend has their own volume', 'A soundboard, also with your own sounds'], Talk],
   ['Share your screen', 'Show a game, a window or the whole screen, up to 1440p at 60 fps.', ['With the sound of the game', 'Change what you share without stopping', 'Turn on your camera as well', 'See how many friends are watching'], Share],
   ['Chat', 'For everything that does not need a call.', ['Pictures, files and GIFs, just drag them in', 'Reactions, mentions and pinned messages', 'YouTube links play right in the chat', 'Private messages between two people'], Chat],
   ['Your own place', 'Make a server for your friends and set it up the way you like.', ['Text and voice channels with your own names', 'Private channels only some can see', 'Roles decide who may do what', 'Copies channels and roles from your Discord server'], Place],
   ['It stays between you', 'Yapyard connects your PCs directly and encrypted.', ['No email, no password, no tracking', 'Your messages are on your PCs, not with a company', 'One account on several PCs, added with a code', 'Friends reach you while Yapyard is open, also beside the clock'], Own],
+  ['Your security', 'Please check Settings, Privacy & Security now and choose what fits you.', ['Hidden from strangers: only friends you trust connect to you directly', '2FA: adding a new device needs a code from Google Authenticator on your phone', 'App lock: a PIN when Yapyard opens', 'We strongly recommend a VPN: it hides where you are from everyone'], Safe],
 ];
 export const askIntro = () => dispatchEvent(new Event('intro'));
-export function Intro({ done }) {
+export function Intro({ done, privacy }) {
   const [n, set] = useState(0), go = useRef(), last = n === PAGES.length - 1, [t, d, l, Scene] = PAGES[n], to = (i) => set(Math.max(0, Math.min(PAGES.length - 1, i)));
   useEffect(() => { go.current?.focus(); }, [n]);
   useEffect(() => { const k = (e) => { if (e.key === 'Escape') done(); else if (e.key === 'ArrowRight') set((x) => Math.min(x + 1, PAGES.length - 1)); else if (e.key === 'ArrowLeft') set((x) => Math.max(x - 1, 0)); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
-  return <section class="intro" aria-label="What Yapyard can do"><div class="icard"><div class="itext"><div key={n} aria-live="polite"><h1>{t}</h1><p>{d}</p><ul>{l.map((x) => <li key={x}><Icon n="ok" s={17} />{x}</li>)}</ul></div>
+  return <section class="intro" aria-label="What Yapyard can do"><div class="icard"><div class="itext"><div key={n} aria-live="polite"><h1>{t}</h1><p>{d}</p><ul>{l.map((x) => <li key={x}><Icon n="ok" s={17} />{x}</li>)}</ul>{last && privacy && <button class="btn" onClick={privacy}><Icon n="lock" s={16} />Open Privacy & Security</button>}</div>
     <div class="inav"><div class="dots">{PAGES.map(([p], i) => <button key={p} class={i === n ? 'on' : ''} aria-label={p} aria-current={i === n ? 'step' : undefined} onClick={() => to(i)} />)}</div>{n > 0 && <button class="btn" onClick={() => to(n - 1)}>Back</button>}<button class="btn pri" ref={go} onClick={() => last ? done() : to(n + 1)}>{last ? 'Start' : 'Next'}</button></div></div>
     <div class="iscene" key={t} aria-hidden="true"><Scene /></div><IB icon="x" label="Skip the intro" class="iskip" onClick={done} /></div></section>;
 }

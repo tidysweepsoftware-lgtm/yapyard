@@ -20,8 +20,8 @@ const clean = async (c) => { await c.js(`document.querySelectorAll('dialog[open]
 const show = async (c, topic, o) => { await clean(c); await c.click('How to'); await c.click('Show me: ' + topic); await follow(c, topic, o); };
 await finish([a, b], async () => {
   a.tour = true; await a.open(); await a.shot('01 welcome'); await a.type('.field input', 'Mara'); await a.click('Continue'); await a.until('!!document.querySelector(".intro")'); await wait(900);
-  for (let i = 1; i <= 5; i++) { await a.shot('01 intro ' + i); must(await a.js(`(()=>{const b=document.querySelector('.icard').getBoundingClientRect(),o=[...document.querySelectorAll('.itext,.iscene,.sc')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1);return !o.length&&b.bottom<=innerHeight})()`), 'the intro does not fit, page ' + i); await a.click(i < 5 ? 'Next' : 'Start'); await wait(700); }
-  step('the intro, five pages'); await a.until('!!document.querySelector(".starts")'); await a.shot('02 start'); step('welcome, then the start page');
+  for (let i = 1; i <= 6; i++) { await a.shot('01 intro ' + i); must(await a.js(`(()=>{const b=document.querySelector('.icard').getBoundingClientRect(),o=[...document.querySelectorAll('.itext,.iscene,.sc')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1);return !o.length&&b.bottom<=innerHeight})()`), 'the intro does not fit, page ' + i); await a.click(i < 6 ? 'Next' : 'Start'); await wait(700); }
+  step('the intro, six pages, the last about privacy'); await a.until('!!document.querySelector(".starts")'); await a.shot('02 start'); step('welcome, then the start page');
   await a.js(`[...document.querySelectorAll('.big')].find(b=>/Make a place/.test(b.textContent)).click()`); await a.type('dialog input', 'Game Night'); await a.enter(); await a.until('!!document.querySelector(".comp")'); await wait(400); await a.shot('03 new server');
   await show(a, 'Invite a friend', { pic: '04 invite' });
   await clean(a);

@@ -10,7 +10,7 @@ const worlds = []; class W extends World { constructor() { super(); worlds.push(
 after(() => { for (const w of worlds) for (const p of w.ever) { p.on = false; p.node.stop(); } });
 const TABLES = ['kv', 'servers', 'events'];
 /** What main.js does with a copy, without files: every table as JSON. */
-const copyOf = (p) => async () => { const db = p.store.db, o = { jwk: p.node.jwk }; for (const t of TABLES) o[t] = db.prepare(`SELECT * FROM ${t}`).all(); if (p.big) o.big = p.big; return pack([['all', Buffer.from(JSON.stringify(o))]]); };
+const copyOf = (p) => async () => { const db = (p.store.locked ? new Store(':memory:', { bytes: p.store.plainCopy() }) : p.store).db, o = { jwk: p.node.jwk }; for (const t of TABLES) o[t] = db.prepare(`SELECT * FROM ${t}`).all(); if (p.big) o.big = p.big; return pack([['all', Buffer.from(JSON.stringify(o))]]); };
 function put(o, pc) {
   const s = new Store(':memory:'); for (const t of TABLES) for (const r of o[t]) s.db.prepare(`INSERT INTO ${t}(${Object.keys(r)}) VALUES(${Object.keys(r).map(() => '?')})`).run(...Object.values(r));
   for (const i of s.servers()) s.putServer({ ...i, dev: 'd' + Math.random().toString(36).slice(2, 9).padEnd(7, '0') }); s.db.exec("DELETE FROM kv WHERE k='addpc'"); const d = s.get('devices', {}); s.set('devices', { ...d, on: true, id: pc.id, list: { ...d.list, [pc.id]: { name: pc.name, at: pc.at } } }); return s;

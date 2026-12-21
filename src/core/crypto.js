@@ -59,12 +59,14 @@ export function checkInvite(pub, srv, who, proof) {
 }
 
 /* ---- links: version, server id, meeting place, invite seed ---- */
-export const makeLink = (srv, topic, seed) => `yapyard://join/${b64(Buffer.concat([Buffer.from([1]), unb64(srv), unb64(topic), seed]))}`;
+// Since 1.0.20 the link also names the key of the person who made it, after a slash that older versions ignore. In Hidden
+// from strangers the joiner asks exactly that person, through the mailbox (privacy.js).
+export const makeLink = (srv, topic, seed, by) => `yapyard://join/${b64(Buffer.concat([Buffer.from([1]), unb64(srv), unb64(topic), seed]))}${by ? '/' + by : ''}`;
 export function readLink(text) {
-  const t = String(text).trim(), m = /(?:yapyard|p2pchat):\/\/join\/([A-Za-z0-9_-]{66})(?![\w-])/i.exec(t) ?? /([A-Za-z0-9_-]{66})\/?\s*$/.exec(t); // people paste the whole message they got
+  const t = String(text).trim(), m = /(?:yapyard|p2pchat):\/\/join\/([A-Za-z0-9_-]{66})(?:\/([A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}))?(?![\w.-])/i.exec(t) ?? /([A-Za-z0-9_-]{66})(?:\/([A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}))?\/?\s*$/.exec(t); // people paste the whole message they got
   const raw = m && unb64(m[1]);
   if (!raw || raw.length !== 49 || raw[0] !== 1) return null;
-  return { srv: b64(raw.subarray(1, 17)), topic: b64(raw.subarray(17, 33)), seed: b64(raw.subarray(33)) };
+  return { srv: b64(raw.subarray(1, 17)), topic: b64(raw.subarray(17, 33)), seed: b64(raw.subarray(33)), by: m[2] ?? null };
 }
 
 /* ---- private channels: one key per channel, locked for each reader ---- */

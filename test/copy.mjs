@@ -12,7 +12,8 @@ if (shots && shots !== '-') fs.mkdirSync(shots, { recursive: true });
 export class Copy {
   constructor(name, port, args = []) { this.args = args; this.name = name; this.port = port; this.log = []; }
   async open() {
-    const env = { ...process.env, P2PCHAT_HOME: path.join(tmp, this.name) }; fs.mkdirSync(env.P2PCHAT_HOME, { recursive: true });
+    // Older tests were written for Direct; a test of Hidden from strangers sets `mode`, or '' to see the first-start choice.
+    const env = { ...process.env, P2PCHAT_HOME: path.join(tmp, this.name), P2PCHAT_MODE: this.mode ?? process.env.P2PCHAT_MODE ?? 'direct' }; fs.mkdirSync(env.P2PCHAT_HOME, { recursive: true });
     this.p = spawn(exe ?? electron, [...(exe ? [] : ['.']), `--remote-debugging-port=${this.port}`, `--profile=t-${this.name}`, ...this.args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const s of [this.p.stdout, this.p.stderr]) s.on('data', (d) => this.log.push(String(d)));
     await this.attach();
@@ -33,7 +34,7 @@ export class Copy {
   async js(e) { const r = await this.cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(this.name + ': ' + JSON.stringify(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails)); return r.result?.result?.value; }
   async until(e, ms = 10000, what = e) { const t = Date.now(); while (Date.now() - t < ms) { if (await this.js(e)) return Date.now() - t; await wait(100); } throw new Error(`${this.name}: waited ${ms} ms for ${what}`); }
   async type(sel, text) { await this.until(`!!document.querySelector(${JSON.stringify(sel)})`); await this.js(`document.querySelector(${JSON.stringify(sel)}).focus()`); await this.js(`document.querySelector(${JSON.stringify(sel)}).select?.()`); await this.cmd('Input.insertText', { text }); await wait(60); }
-  async click(text) { const f = `[...document.querySelectorAll('button')].findLast(b=>(b.textContent.trim()===${JSON.stringify(text)}||b.ariaLabel===${JSON.stringify(text)})&&!b.disabled)`; await this.until(`!!${f}`, 10000, 'button ' + text); const fresh = text === 'Continue' && !this.tour && await this.js('!!document.querySelector(".hello")&&!document.querySelector("dialog[open]")'); await this.js(`${f}.click()`); await wait(120); if (fresh) { await this.until('!!document.querySelector(".intro")', 5000, 'the intro'); await this.click('Skip the intro'); } }
+  async click(text) { const f = `[...document.querySelectorAll('button')].findLast(b=>(b.textContent.trim()===${JSON.stringify(text)}||b.ariaLabel===${JSON.stringify(text)})&&!b.disabled)`; await this.until(`!!${f}`, 10000, 'button ' + text); const fresh = text === 'Continue' && !this.tour && await this.js('!!document.querySelector(".hello")&&!document.querySelector("dialog[open]")'); await this.js(`${f}.click()`); await wait(120); if (fresh) { await this.until('!!document.querySelector(".intro, .hello .modes")', 5000, 'the intro'); if (await this.js('!!document.querySelector(".intro")')) await this.click('Skip the intro'); } }
   async enter() { for (const type of ['keyDown', 'keyUp']) await this.cmd('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) }); await wait(60); }
   async say(t) { await this.type('.comp textarea', t); await this.enter(); }
   sees(t, ms) { return this.until(`[...document.querySelectorAll('.m p')].some(p=>p.textContent===${JSON.stringify(t)})`, ms, 'message ' + t); }

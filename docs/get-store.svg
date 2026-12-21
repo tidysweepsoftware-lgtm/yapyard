@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="64" viewBox="0 0 320 64" role="img" aria-label="Get it from Microsoft Store">
+  <rect width="320" height="64" rx="14" fill="#2f6fe4"/>
+  <g transform="translate(28 18)"><rect width="13" height="13" fill="#fff"/><rect x="15" width="13" height="13" fill="#fff"/><rect y="15" width="13" height="13" fill="#fff"/><rect x="15" y="15" width="13" height="13" fill="#fff"/></g>
+  <text x="72" y="39.500" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#fff">Get it from Microsoft</text>
+</svg>

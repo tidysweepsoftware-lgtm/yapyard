@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { attachmentWarning, photoDecision } from './protection.js';
 import { rid, sha } from './crypto.js';
 import { MAX_FILE, MAX_FILES, PIECE, cleanPhoto, fileId, fileName, pieces, readCard, readEntries, sniff } from './filekit.js';
 
@@ -52,12 +53,13 @@ export class Files {
   show(f, i) {
     if (!f) return null; if (f.g) return { i, ...f, fav: this.gifs().some((g) => g.id === f.g) }; if (!f.h) return { i, ...f };
     const row = this.here(f.h), j = this.jobs.get(f.h), t = row ? row.type : f.t;
-    return { i, n: f.n, s: f.s, t, fav: isGif(t) && this.gifs().some((g) => g.id === f.h), w: f.w, l: f.l, ...(f.u && { u: f.u, c: f.c, o: f.o }), id: f.h, st: row ? 'here' : !j ? 'none' : !j.src.size ? 'wait' : j.on ? 'get' : 'queue', part: j ? (f.s ? j.done / f.s : 1) : 0, rate: j?.on ? j.rate : 0, saved: !!row && !row.kept || !!row?.saved && fs.existsSync(row.saved), err: this.failed.get(f.h) ?? '' };
+    const warning = t === 'application/x-yapyard-program' ? 'program-content' : attachmentWarning(f.n);
+    return { i, n: f.n, s: f.s, t, ...(warning && { warning }), fav: isGif(t) && this.gifs().some((g) => g.id === f.h), w: f.w, l: f.l, ...(f.u && { u: f.u, c: f.c, o: f.o }), id: f.h, st: row ? 'here' : !j ? 'none' : !j.src.size ? 'wait' : j.on ? 'get' : 'queue', part: j ? (f.s ? j.done / f.s : 1) : 0, rate: j?.on ? j.rate : 0, saved: !!row && !row.kept || !!row?.saved && fs.existsSync(row.saved), err: this.failed.get(f.h) ?? '' };
   }
 
   /* ---- getting ready to send ---- */
   /** Takes a file from the disk, or bytes that were pasted. Small ones are copied, so the original can be moved later. */
-  async stage({ file, bytes, name }) {
+  async stage({ file, bytes, name, photo }) {
     let size, type, data = bytes && Buffer.from(bytes), st;
     if (!data) {
       try { st = await fsp.stat(file); } catch { throw oops('This file could not be opened.'); }
@@ -68,10 +70,16 @@ export class Files {
     const key = rid(6), tmp = path.join(this.dir, key + '.tmp'); let at = file, list;
     try {
       if (data || size <= COPY) {
-        data ??= await fsp.readFile(file); type = sniff(data); data = cleanPhoto(data, type); size = data.length;
+        data ??= await fsp.readFile(file); type = sniff(data); if (photo === 'check' && photoDecision(name, type, true) === 'confirm-original') return { needsOriginal: true };
+        if (photo !== 'original') data = cleanPhoto(data, type, photo === 'check');
+        if (!data) return { needsOriginal: true };
+        size = data.length;
         list = Buffer.concat(Array.from({ length: pieces(size) }, (_, n) => sha(data.subarray(n * PIECE, (n + 1) * PIECE))));
         await fsp.writeFile(tmp, data); at = tmp;
-      } else [type, list] = await this.measure(file, size);
+      } else {
+        [type, list] = await this.measure(file, size);
+        if (photo === 'check' && photoDecision(name, type, false) === 'confirm-original') return { needsOriginal: true };
+      }
     } catch (e) { await fsp.rm(tmp, { force: true }); throw e.shown ? e : oops(e.code === 'ENOSPC' ? 'There is not enough space on this PC.' : 'This file could not be read. Another program may be using it.'); }
     const id = fileId(size, list), have = this.here(id);
     if (!have) { if (at === tmp) await fsp.rename(tmp, at = path.join(this.dir, id)); this.put(id, { size, path: at, kept: at !== file, type, list }); } else if (at === tmp) await fsp.rm(tmp, { force: true });
@@ -125,7 +133,7 @@ export class Files {
   /** Gets files up to the chosen size by itself, so they stay available when the sender is offline. */
   want(s, r) {
     if (!this.dir || !this.auto() || !r.f || r.del || r.by === this.node.pub || !s.st.canSee(this.node.pub, r.ch) || (this.days() && r.ts < this.node.now() - this.days() * 864e5)) return;
-    (this.node.body(s, r)?.f ?? []).forEach((f, i) => { if (f?.h && f.s <= this.auto() && !this.jobs.has(f.h) && !this.skip.has(f.h) && !this.failed.has(f.h) && !this.here(f.h) && this.fits(f.s)) this.begin({ id: f.h, size: f.s, srv: s.info.id, m: r.id, i, name: f.n, to: '' }); });
+    (this.node.body(s, r)?.f ?? []).forEach((f, i) => { if (f?.h && !['program-or-shortcut', 'active-document'].includes(attachmentWarning(f.n)) && f.s <= this.auto() && !this.jobs.has(f.h) && !this.skip.has(f.h) && !this.failed.has(f.h) && !this.here(f.h) && this.fits(f.s)) this.begin({ id: f.h, size: f.s, srv: s.info.id, m: r.id, i, name: f.n, to: '' }); });
   }
   wantNew(s) { if (this.dir && this.auto()) for (const r of s.st.byId.values()) if (r.f && (r.o ? r.at : r.ts) > this.node.now() - WEEK) this.want(s, r); }
 
@@ -198,8 +206,18 @@ export class Files {
     if (j.ended || this.closed) return; j.ended = true;
     const list = j.list ?? Buffer.alloc(0); if (fileId(j.size, list) !== j.id) throw new Error('wrong file');
     const head = Buffer.alloc(64), { bytesRead } = await j.fh.read(head, 0, 64, 0); await j.fh.sync(); await j.fh.close(); j.fh = null;
-    const own = j.part.slice(0, -5), to = !j.to ? path.join(this.dir, j.id) : fs.existsSync(own) ? this.free(j.to, j.name) : own; await fsp.rename(j.part, to); if (j.to) await this.mark(to);
-    this.put(j.id, { size: j.size, path: to, kept: !j.to, type: sniff(head.subarray(0, bytesRead)), list });
+    const bytes = head.subarray(0, bytesRead);
+    const program = attachmentWarning('', bytes) === 'program-content';
+    // An unexpected program stays in the internal cache until explicitly saved.
+    const kept = !j.to || (program && !attachmentWarning(j.name));
+    const own = j.part.slice(0, -5), to = kept ? path.join(this.dir, j.id) : fs.existsSync(own) ? this.free(j.to, j.name) : own;
+    try { await fsp.rename(j.part, to); }
+    catch (e) {
+      if (e.code !== 'EXDEV' || !kept) throw e;
+      await fsp.copyFile(j.part, to); await fsp.rm(j.part);
+    }
+    if (!kept) await this.mark(to);
+    this.put(j.id, { size: j.size, path: to, kept, type: program ? 'application/x-yapyard-program' : sniff(bytes), list });
     this.jobs.delete(j.id); this.store.dropGet(j.id); this.node.onChange(j.srv); this.kick();
   }
   /** Windows then knows the file came from someone else and warns before running programs. */

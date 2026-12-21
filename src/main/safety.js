@@ -18,30 +18,35 @@ async function windows(way, bytes) {
   const a = await load(), out = {}; if (!a[way]({ n: bytes.length, p: bytes }, null, null, null, null, 1, out)) throw new Error('Windows refused to ' + way);
   try { return Buffer.from(a.k.decode(out.p, 'uint8_t', out.n)); } finally { a.free(out.p); }
 }
-export async function seal(parts) {
-  const key = crypto.randomBytes(32), own = await windows('lock', key), len = Buffer.alloc(2), iv = crypto.randomBytes(12); len.writeUInt16BE(own.length);
+const RING = Buffer.from('YAPYARD KEYRING 1\n');
+export async function seal(parts, ring) {
+  const key = crypto.randomBytes(32), own = ring ? Buffer.concat([RING, Buffer.from(await ring.protect(key.toString('base64')))]) : await windows('lock', key), len = Buffer.alloc(2), iv = crypto.randomBytes(12); len.writeUInt16BE(own.length);
   const top = Buffer.concat([MAGIC, len, own, iv]), c = crypto.createCipheriv('aes-256-gcm', key, iv).setAAD(top); return Buffer.concat([top, c.update(await pack(parts)), c.final(), c.getAuthTag()]);
 }
-export async function unseal(b) {
-  const m = MAGIC.length; if (b.length < m + 60 || !b.subarray(0, m).equals(MAGIC)) throw new Error('not a safety copy'); const at = m + 2 + b.readUInt16BE(m), key = await windows('open', b.subarray(m + 2, at));
+export const usesKeyring = b => b.subarray(MAGIC.length + 2, MAGIC.length + 2 + RING.length).equals(RING);
+export async function unseal(b, ring) {
+  const m = MAGIC.length; if (b.length < m + 60 || !b.subarray(0, m).equals(MAGIC)) throw new Error('not a safety copy'); const at = m + 2 + b.readUInt16BE(m), wrapped = b.subarray(m + 2, at);
+  const key = wrapped.subarray(0, RING.length).equals(RING)
+    ? Buffer.from(await ring.reveal(wrapped.subarray(RING.length).toString()), 'base64')
+    : await windows('open', wrapped);
   const d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(at, at + 12), { authTagLength: 16 }).setAAD(b.subarray(0, at + 12)); d.setAuthTag(b.subarray(-16)); return unpack(Buffer.concat([d.update(b.subarray(at + 12, -16)), d.final()]));
 }
 export class Safety {
   /** `about()` gives { name, color, pic, servers, sig } once there is an account, `parts()` the pieces to keep, `on()` whether the person wants it. */
-  constructor({ dir, also, about, parts, on }) { Object.assign(this, { dir, also, about, parts, on }); this.file = path.join(dir, 'account.safe'); this.was = { sig: '', at: 0 }; this.out = false; }
+  constructor({ dir, also, about, parts, on, keyring, protectedKey = () => false }) { Object.assign(this, { dir, also, about, parts, on, keyring, protectedKey }); this.file = path.join(dir, 'account.safe'); this.was = { sig: '', at: 0 }; this.out = false; }
   start(every = 20_000) { this.timer = setInterval(() => this.look(), every); this.timer.unref?.(); }
   /** Saves when the name, the picture or the servers changed, and once a day for the messages. */
   async look() {
     const a = this.about(); if (!a || !this.on() || this.out || this.busy || (a.sig === this.was.sig && Date.now() - this.was.at < DAY)) return;
     this.busy = true;
     try {
-      const { sig, ...me } = a, all = await seal([['about', Buffer.from(JSON.stringify(me))], ...this.parts()]); if (this.out || !this.on()) return;
+      const { sig, ...me } = a, all = await seal([['about', Buffer.from(JSON.stringify(me))], ...this.parts()], this.protectedKey() ? this.keyring : null); if (this.out || !this.on()) return;
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(this.dir, 'What is this.txt'), README); fs.writeFileSync(this.file + '.tmp', all, { mode: 0o600 }); fs.renameSync(this.file + '.tmp', this.file); this.was = { sig, at: Date.now() };
     } catch (e) { console.error('safety copy', e.message); this.was = { sig: a.sig, at: Date.now() - DAY + 600_000 }; } finally { this.busy = false; }
   }
   /** Whose account lies here, or null. A damaged copy, or one of another Windows user, counts as none. */
   async find() { return await this.open(this.file, false) ?? (this.also ? await this.open(path.join(this.also, 'account.safe'), true) : null); }
   /** `other`: the copy is of the version from the website. That one may stay on this PC, so both count as two PCs of one person. */
-  async open(file, other) { if (!fs.existsSync(file)) return null; try { this.found = await unseal(fs.readFileSync(file)); this.other = other; return JSON.parse(this.found.get('about').toString()); } catch (e) { console.warn('safety copy', e.message); this.found = null; return null; } }
+  async open(file, other) { if (!fs.existsSync(file)) return null; try { const bytes = fs.readFileSync(file); this.found = await unseal(bytes, this.keyring); this.foundProtected = usesKeyring(bytes); this.other = other; return JSON.parse(this.found.get('about').toString()); } catch (e) { console.warn('safety copy', e.message); this.found = null; return null; } }
   drop() { this.was = { sig: '', at: 0 }; for (const n of ['account.safe', 'account.safe.tmp', 'What is this.txt']) fs.rmSync(path.join(this.dir, n), { force: true }); try { fs.rmdirSync(this.dir); } catch {} }
 }

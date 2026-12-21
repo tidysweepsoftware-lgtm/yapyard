@@ -1,6 +1,7 @@
 // Files, pictures and GIFs in the chat.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Dialog, Form, Field, IB, Icon, Seg, call, host } from './base.jsx';
+import { stagePicked, allowAttachment, warningText } from './file-privacy.js';
 import { Pop } from './panels.jsx';
 import { links, player } from '../core/format.js';
 
@@ -14,7 +15,7 @@ const fit = (f, w = 400, h = 300) => { if (!f.w || !f.l) return {}; const k = Ma
 const trays = new Map(); let count = 0;
 const measure = (src, video) => new Promise((done) => { const t = setTimeout(() => done({}), 4000), end = (w, l) => { clearTimeout(t); done(w && l ? { w, l } : {}); }, e = video ? document.createElement('video') : new Image(); e.onerror = () => end(); if (video) e.onloadedmetadata = () => end(e.videoWidth, e.videoHeight); else e.onload = () => end(e.naturalWidth, e.naturalHeight); e.src = src; });
 async function ready(file) {
-  const f = await host.stage(file) ?? await host.stageBytes(new Uint8Array(await file.arrayBuffer()), file.name || 'picture.png');
+  const f = await stagePicked(host, file);
   return { ...f, ...(kind(f.type) === 'image' || kind(f.type) === 'video' ? await measure(url('s', f.key), kind(f.type) === 'video') : {}) };
 }
 /** The files waiting above the message box. Each channel keeps its own. */
@@ -65,8 +66,8 @@ function status(f) {
   return f.st === 'queue' ? 'Waiting for other downloads' : size(f.s);
 }
 function Row({ at, f, own, act }) {
-  const busy = f.st !== 'here' && f.st !== 'none', go = (name, ...a) => () => act(name, ...at, ...a);
-  return <div class="file"><Icon n="file" s={24} /><div><strong title={f.n}>{f.n}</strong><small class={f.err ? 'warn' : ''}>{own && f.st === 'none' && !f.err ? `${size(f.s)}, no longer on this PC` : status(f)}</small>{busy && <progress max="1" value={f.part} aria-label={`Download of ${f.n}`} />}</div>
+  const busy = f.st !== 'here' && f.st !== 'none', go = (name, ...a) => () => { if (name === 'cancelFile' || allowAttachment(f)) act(name, ...at, ...a); };
+  return <div class="file"><Icon n="file" s={24} /><div><strong title={f.n}>{f.n}</strong>{f.warning && <small class="warn">{warningText(f.warning)}</small>}<small class={f.err ? 'warn' : ''}>{own && f.st === 'none' && !f.err ? `${size(f.s)}, no longer on this PC` : status(f)}</small>{busy && <progress max="1" value={f.part} aria-label={`Download of ${f.n}`} />}</div>
     {busy ? <IB icon="x" label="Cancel download" onClick={go('cancelFile')} /> : f.st === 'none' ? <IB icon="get" label="Download" onClick={go('getFile', true)} /> : f.saved ? <IB icon="folder" label="Show in folder" onClick={go('showFile')} /> : <IB icon="get" label="Save to my folder" onClick={go('saveFile')} />}</div>;
 }
 function Online({ f, show }) {
@@ -79,7 +80,7 @@ export function Attached({ srv, m, own, act, zoom, online }) {
   return m.f.map((f) => {
     if (f.u) return <Card key={f.i} srv={srv} m={m} f={f} act={act} />;
     if (f.g) return <Online key={f.i} f={f} show={online} />;
-    const at = [m.id, f.i], k = broken[f.i] ? '' : kind(f.t), src = url('m', srv.id, m.id, f.i), bad = () => setBroken((b) => ({ ...b, [f.i]: true })), row = <Row at={at} f={f} own={own} act={act} />;
+    const at = [m.id, f.i], k = f.warning || broken[f.i] ? '' : kind(f.t), src = url('m', srv.id, m.id, f.i), bad = () => setBroken((b) => ({ ...b, [f.i]: true })), row = <Row at={at} f={f} own={own} act={act} />;
     if (k === 'image' && f.st === 'here') return <button key={f.i} type="button" class="pic" style={fit(f)} aria-label={`Open ${f.n}`} onClick={() => zoom({ m, i: f.i })}><img src={src} alt={f.n} onError={bad} /></button>;
     if (k === 'image' && f.w && !own) return <div key={f.i} class="pic none" style={fit(f)}><span title={f.n}>{status(f)}</span>{f.st === 'none' ? <button class="btn" onClick={() => act('getFile', ...at, false)}>Show picture</button> : <><progress max="1" value={f.part} aria-label={`Download of ${f.n}`} /><button class="btn" onClick={() => act('cancelFile', ...at)}>Cancel</button></>}</div>;
     if (f.st === 'here' && k === 'video') return <div key={f.i} class="media"><video src={src} controls preload="metadata" style={fit(f, 480, 320)} onError={bad} />{row}</div>;

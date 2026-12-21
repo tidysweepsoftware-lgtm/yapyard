@@ -47,7 +47,7 @@ test('a backup opens only with its password', async () => {
 });
 test('an account on two PCs after a backup: both can write and nothing clashes', async () => {
   const { w, a, b, id, gen } = await two(), dir = tmp(); a.node.say(id, gen, 'before'); await wait(60);
-  const file = path.join(dir, 'c.db'); b.store.db.prepare('VACUUM INTO ?').run(file); b.node.say(id, gen, 'after the backup'); await wait(80);
+  const file = path.join(dir, 'c.db'); if (b.store.locked) fs.writeFileSync(file, b.store.plainCopy()); else b.store.db.prepare('VACUUM INTO ?').run(file); /* like main.js everything() */ b.node.say(id, gen, 'after the backup'); await wait(80);
   const st = new Store(file); for (const i of st.servers()) st.putServer({ ...i, dev: rid(6) });
   const c = w.person('P1 new', { store: st, identity: b.node.jwk }); c.node.start(); await wait(400); assert.ok(texts(c, id, gen).includes('after the backup'), 'gets what came after'); c.node.say(id, gen, 'from the new PC'); await wait(150);
   for (const p of [a, b, c]) assert.deepEqual(texts(p, id, gen), ['before', 'after the backup', 'from the new PC']); b.node.say(id, gen, 'old PC again'); await wait(150); for (const p of [a, b, c]) assert.equal(texts(p, id, gen).at(-1), 'old PC again'); assert.equal(V(a, id).members.length, 2); st.close(); fs.rmSync(dir, { recursive: true });

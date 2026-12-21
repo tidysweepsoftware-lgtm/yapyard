@@ -1,9 +1,14 @@
-import { app, net as web, protocol, BrowserWindow, dialog, ipcMain, safeStorage, shell, clipboard, powerMonitor, session, desktopCapturer, Menu, Tray, Notification, nativeImage, screen } from 'electron';
+import { protectLocalAccount } from './local-account.js';
+import { desktopVault, encodeAccount, readAccount } from '../core/account.js';
+import { privateCopy, testClipboard } from './private-copy.js';
+import { safetyNumber } from '../core/protection.js';
+import { app, net as web, protocol, BrowserWindow, dialog, ipcMain, safeStorage, shell, clipboard, ClipboardItem, powerMonitor, session, desktopCapturer, Menu, Tray, Notification, nativeImage, screen } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Store } from '../core/store.js';
+import { LockedStore, Store } from '../core/store.js';
+import { fileIo, loadDbKey, saveDbKey } from '../core/db-key.js';
 import { Node, TAG } from '../core/node.js';
 import { readTemplate, templateCode } from '../core/discord.js';
 import { History } from '../core/history.js';
@@ -28,7 +33,22 @@ import { shareSound } from './linuxsound.js';
 import { MAIL, mailLink, reportText } from '../core/report.js';
 import { newIdentity, readLink, rid, userIdOf } from '../core/crypto.js';
 
-// On Linux the place for secrets changes with the desktop (KDE, GNOME, the game mode of Bazzite), and an account locked by one could not be opened in the other. So the key is a file that only its user can read, like the keys of SSH.
+// Linux keyrings vary across desktop and gaming sessions. Require opt-in with a verified portable backup.
+const accountVault = desktopVault(safeStorage, LINUX ? 'linux' : 'win32');
+const keyring = LINUX ? accountVault : null;
+let protectedKey = false;
+/** The chats on this PC are locked with a key that Windows keeps, or on Linux the keyring when the person chose it for the account. */
+const canLockChats = async (ring = protectedKey) => LINUX ? ring : !!safeStorage.isEncryptionAvailable();
+const chatKeyIo = (dir) => fileIo(fs, path.join(dir, 'chat.key'));
+/** Locks the chats now, when this PC can and they are not yet. They stay unlocked (and work) when it fails, and it is tried again next time. */
+async function lockChats(dir, s = store, ring) {
+  if (s.locked || !await canLockChats(ring)) return;
+  try {
+    const key = s.wanted ?? await saveDbKey(chatKeyIo(dir), accountVault);
+    let room = true; try { const st = fs.statfsSync(dir), size = fs.statSync(path.join(dir, 'chat.db')).size; room = st.bavail * st.bsize > size * 2 + 50e6; } catch {}
+    s.lock(key, { rebuild: room });
+  } catch (e) { console.warn('the chats stay unlocked for now:', e.message); }
+}
 const vault = LINUX ? { isEncryptionAvailable: () => false, decryptString: () => { throw new Error('locked on another system'); } } : safeStorage;
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..');
 // A second profile is a second person on the same PC, with its own account and chats.
@@ -59,15 +79,18 @@ function findLink(args) { const a = args.find((x) => /^(yapyard|p2pchat):\/\//i.
 const relayOn = testing ? !!process.env.P2PCHAT_HELP : RELAY; // tests can bring a relay of their own
 const tell = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
 
-function identity(dir) {
+async function identity(dir) {
   const file = path.join(dir, 'account.key');
   if (fs.existsSync(file)) {
     const raw = fs.readFileSync(file);
-    return JSON.parse(raw[0] === 123 ? raw.toString() : vault.decryptString(raw));
+    const result = await readAccount(raw, accountVault);
+    protectedKey = result.protected;
+    return result.key;
   }
-  const jwk = newIdentity(), text = JSON.stringify(jwk);
-  // Windows encrypts this for the signed-in user.
-  fs.writeFileSync(file + '.tmp', vault.isEncryptionAvailable() ? vault.encryptString(text) : text, { mode: 0o600 });
+  if (store.get('profile') || store.servers().length) throw Error('Missing account file');
+  const jwk = newIdentity();
+  fs.writeFileSync(file + '.tmp', LINUX ? JSON.stringify(jwk) : await encodeAccount(jwk, accountVault), { mode: 0o600, flush: true });
+  protectedKey = !LINUX;
   fs.renameSync(file + '.tmp', file);
   return jwk;
 }
@@ -87,7 +110,7 @@ const lock = (t) => vault.isEncryptionAvailable() ? 'e' + vault.encryptString(t)
 /* ---- how the app behaves on this PC ---- */
 const DAYS = [0, 30, 90, 365], ROOMS = [1, 5, 20, 100]; // how long files stay, and how many GB of them
 const ZOOMS = [0.9, 1, 1.1, 1.25];
-const look = () => ({ tray: !testing, quietly: true, notify: true, text: true, sound: true, ping: true, mute: [], zoom: 1, compact: false, updates: 'auto', safe: true, ...store.get('app', {}) });
+const look = () => ({ tray: !testing, quietly: true, privateScreen: false, notify: true, text: true, sound: true, ping: true, mute: [], zoom: 1, compact: false, updates: 'auto', safe: true, ...store.get('app', {}) });
 const probe = testing && process.env.P2PCHAT_START, auto = LINUX ? new Autostart(probe ? { name: probe, dir: path.join(base, 'autostart') } : {}) : null, atStart = { path: process.execPath, args: ['--hidden'], name: probe || 'Yapyard' }, canStart = !SHOP && (!!probe || (app.isPackaged && !profile && !testing));
 /** On means: Windows really starts it. Somebody may have switched it off in the Task Manager. */
 const boots = () => auto ? auto.on() : app.getLoginItemSettings({ path: atStart.path }).launchItems.some((x) => x.name === atStart.name && x.enabled && x.path.toLowerCase() === atStart.path.toLowerCase()); // openAtLogin is always false with arguments
@@ -95,13 +118,17 @@ const boots = () => auto ? auto.on() : app.getLoginItemSettings({ path: atStart.
 const setBoot = (on) => { if (auto) auto.set(on); else app.setLoginItemSettings({ ...atStart, openAtLogin: on }); store.set('boot', on ? SELF : ''); };
 const keepBoot = () => { if (canStart && store.get('boot', '') && store.get('boot', '') !== SELF) setBoot(true); };
 const showLook = () => ({ ...look(), boot: canStart && boots(), canBoot: canStart, gpu: !fs.existsSync(gpuFile), gpuNow: !noGpu, gpuWorks: /^enabled/.test(app.getGPUFeatureStatus().gpu_compositing) });
-const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'ping', 'compact', 'safe'];
+const SWITCH = ['tray', 'quietly', 'notify', 'text', 'sound', 'ping', 'compact', 'safe', 'privateScreen'];
 function setLook(o) {
   const p = look(), n = {}; for (const k of SWITCH) if (typeof o[k] === 'boolean') n[k] = o[k]; if (ZOOMS.includes(o.zoom)) n.zoom = o.zoom;
   if (typeof o.quiet === 'string') n.mute = p.mute.includes(o.quiet) ? p.mute.filter((x) => x !== o.quiet) : [...p.mute, o.quiet];
   if (['auto', 'ask', 'off'].includes(o.updates)) n.updates = o.updates;
   if (typeof o.gpu === 'boolean') { if (o.gpu) fs.rmSync(gpuFile, { force: true }); else fs.writeFileSync(gpuFile, ''); }
   if (typeof o.boot === 'boolean' && canStart) setBoot(o.boot);
+  if ('privateScreen' in n) {
+    if (!LINUX) win.setContentProtection(n.privateScreen);
+    if (n.privateScreen) for (const note of held) note.close();
+  }
   store.set('app', { ...store.get('app', {}), ...n }); if ('zoom' in n) zoom(); if ('tray' in n) setTray(); if (n.safe === false) safety.drop(); else if (n.safe) safety.look(); changed(); return showLook();
 }
 function zoom() { const z = look().zoom; win.webContents.setZoomFactor(z); win.setTitleBarOverlay({ height: Math.round(32 * z) }); }
@@ -112,6 +139,7 @@ function setTray() {
   try { tray = new Tray(nativeImage.createFromPath(path.join(root, 'dist-ui', 'tray.png'))); } catch (e) { return console.error('tray', e); }
   tray.setToolTip('Yapyard' + (profile ? ` (${profile})` : '')); tray.on('click', showWin); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Yapyard', click: showWin }, { type: 'separator' }, { label: 'Quit Yapyard', click: () => app.quit() }]));
 }
+const secrets = privateCopy(testing ? testClipboard() : clipboard, ClipboardItem);
 const opened = [], said = []; // what a test would have seen
 function notify(n) {
   if (testing) { said.push(n); return; } if (!Notification.isSupported()) return;
@@ -136,16 +164,27 @@ const keepCall = () => { const m = node.voice.me; store.set('rejoin', m ? { srv:
 function lastCall() { const r = store.get('rejoin', null); if (r) store.set('rejoin', null); const age = Date.now() - r?.at; return age >= 0 && age < 10 * 60_000 ? [r.srv, r.ch] : null; }
 
 /* ---- backup ---- */
-async function saveBackup(password) {
+async function saveBackup(password, protect = false) {
   if (String(password).length < 8) throw shown('Use a password with at least 8 characters.');
   const day = new Date().toLocaleDateString('sv'), r = testing ? { filePath: path.join(base, 'test.yapyard-backup') } : await dialog.showSaveDialog(win, { title: 'Save your backup', defaultPath: path.join(app.getPath('documents'), `Yapyard ${day}.yapyard-backup`), filters: [{ name: 'Yapyard backup', extensions: ['yapyard-backup'] }] });
   if (r.canceled || !r.filePath) return null;
-  fs.writeFileSync(r.filePath + '.tmp', await lockFile(everything(), String(password))); fs.renameSync(r.filePath + '.tmp', r.filePath); store.set('backup', Date.now()); return path.basename(r.filePath);
+  fs.writeFileSync(r.filePath + '.tmp', await lockFile(everything(), String(password))); fs.renameSync(r.filePath + '.tmp', r.filePath); store.set('backup', Date.now());
+  if (LINUX && protect === true && !protectedKey) {
+    try {
+      const check = await unlockFile(fs.readFileSync(r.filePath), String(password));
+      if (JSON.parse(check.get('account').toString()).d !== node.jwk.d || node.lock.shut) throw Error('Account changed');
+      await protectLocalAccount(path.join(app.getPath('userData'), 'account.key'), safety, keyring, node.jwk);
+      protectedKey = true;
+      changed();
+    } catch { throw shown('Backup saved. Keyring protection could not be confirmed. Keep the backup, unlock your desktop keyring and try again.'); }
+  }
+  return path.basename(r.filePath);
 }
 /** The account, the chats and the own sounds, as named pieces. */
 function everything() {
   const tmp = path.join(app.getPath('userData'), 'copy.tmp'); fs.rmSync(tmp, { force: true });
-  try { store.db.prepare('VACUUM INTO ?').run(tmp); return [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', fs.readFileSync(tmp)], ...sounds.list().map((x) => ['sound/' + x.id, Buffer.from(sounds.data(x.id))])]; } finally { fs.rmSync(tmp, { force: true }); }
+  // A locked database is copied unlocked in memory: the backup has its own password, and the device it goes to locks it again with its own key.
+  try { const chats = store.locked ? Buffer.from(store.plainCopy()) : (store.db.prepare('VACUUM INTO ?').run(tmp), fs.readFileSync(tmp)); return [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', chats], ...sounds.list().map((x) => ['sound/' + x.id, Buffer.from(sounds.data(x.id))])]; } finally { fs.rmSync(tmp, { force: true }); }
 }
 async function openBackup() {
   const r = testing ? { filePaths: [path.join(base, 'test.yapyard-backup')] } : await dialog.showOpenDialog(win, { title: 'Choose your backup', properties: ['openFile'], filters: [{ name: 'Yapyard backup', extensions: ['yapyard-backup'] }] });
@@ -154,18 +193,19 @@ async function openBackup() {
 /** Only on a fresh start, so an account on this PC can never be replaced by accident. The swap happens when the app opens again. */
 async function restore(password) {
   if (node.profile) throw shown('This PC already has an account.'); if (!backup) throw shown('Choose the backup file again.');
-  moveIn(await unlockFile(backup, String(password)));
+  return moveIn(await unlockFile(backup, String(password)));
 }
 /** Opens the app again after it ended. */
 const openAgain = (args) => LINUX && app.isPackaged ? reopen(args ?? process.argv.slice(1)) : app.relaunch(args ? { args } : undefined);
 /** Gets an account ready to take the place of the one here. `pc` is this PC's entry in the list of the person's PCs, when it comes from another one that stays in use. `same` means this very PC had the account before. */
-function moveIn(parts, pc, same) {
+async function moveIn(parts, pc, same, useRing = protectedKey) {
   const jwk = JSON.parse(parts.get('account').toString()), dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'sounds'), { recursive: true });
-  const text = JSON.stringify(jwk); fs.writeFileSync(path.join(dir, 'account.key'), vault.isEncryptionAvailable() ? vault.encryptString(text) : text, { mode: 0o600 }); fs.writeFileSync(path.join(dir, 'chat.db'), parts.get('chats'));
+  const bytes = LINUX && !useRing ? JSON.stringify(jwk) : await encodeAccount(jwk, accountVault);
+  fs.writeFileSync(path.join(dir, 'account.key'), bytes, { mode: 0o600, flush: true }); fs.writeFileSync(path.join(dir, 'chat.db'), parts.get('chats'));
   for (const [n, b] of parts) if (/^sound\/[\w-]{20}$/.test(n)) fs.writeFileSync(path.join(dir, 'sounds', n.slice(6)), b);
   const s = new Store(path.join(dir, 'chat.db'));
   // This PC starts its own list of events, so it never clashes with what the old PC wrote after the backup. Files are fetched again.
-  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup','boot','pass','addpc')"); const d = s.get('devices', {}); if (pc) Object.assign(d, { on: true, id: pc.id, list: { ...d.list, [pc.id]: { name: pc.name, at: pc.at } } }); else if (!same) delete d.id; s.set('devices', d); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
+  try { for (const i of s.servers()) s.putServer({ ...i, dev: rid(6) }); s.db.exec("DELETE FROM files; DELETE FROM gets; DELETE FROM kv WHERE k IN ('window','gifs','backup','boot','pass','addpc')"); const d = s.get('devices', {}); if (pc) Object.assign(d, { on: true, id: pc.id, list: { ...d.list, [pc.id]: { name: pc.name, at: pc.at } } }); else if (!same) delete d.id; s.set('devices', d); const f = s.get('files', {}); delete f.dir; delete f.key; s.set('files', f); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); await lockChats(dir, s, useRing); } finally { s.close(); }
   fs.writeFileSync(path.join(dir, 'ready'), ''); if (again) openAgain(); setTimeout(() => { quitting = true; app.quit(); }, pc ? 1500 : 300);
 }
 /** The pieces of the safety copy. Very long chats would block the app while they are copied: then only the account and the list of servers are kept, and the messages come from friends again. */
@@ -174,7 +214,7 @@ function safeParts() {
   if (fs.statSync(path.join(app.getPath('userData'), 'chat.db')).size <= SAFE_MOST) return everything();
   const tmp = path.join(app.getPath('userData'), 'safe.tmp'), clean = () => { for (const x of ['', '-wal', '-shm']) fs.rmSync(tmp + x, { force: true }); }; clean();
   try {
-    const s = new Store(tmp); try { for (const i of store.servers()) if (!i.dm) s.putServer({ ...i, pending: true }); for (const r of store.db.prepare("SELECT k,v FROM kv WHERE k NOT LIKE 'read:%' AND k NOT LIKE 'known:%'").all()) s.set(r.k, JSON.parse(r.v)); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
+    const s = new Store(tmp); try { for (const i of store.servers()) if (!i.dm) s.putServer({ ...i, pending: true }); for (const [k, v] of store.pairs((k) => k.startsWith('read:') || k.startsWith('known:'))) s.set(k, v); s.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE'); } finally { s.close(); }
     return [['account', Buffer.from(JSON.stringify(node.jwk))], ['chats', fs.readFileSync(tmp)]];
   } finally { clean(); }
 }
@@ -182,12 +222,12 @@ function safeParts() {
 const aboutMe = () => { const p = node.profile; if (!p) return null; const l = [...node.srv.values()].filter((s) => !s.info.dm); return { name: p.name, color: p.color, pub: node.pub, pic: p.pic ?? null, servers: l.length, sig: JSON.stringify([node.pub, p, [...node.srv.keys()]]) }; };
 const safeFound = async () => node.profile || node.srv.size ? null : safety.find();
 /** Only on a fresh start, like a backup. */
-function useSafe() { if (node.profile) throw shown('This PC already has an account.'); if (!safety.found) throw shown('The safety copy could not be opened.'); safety.out = true; moveIn(safety.found, null, !safety.other); }
+function useSafe() { if (node.profile) throw shown('This PC already has an account.'); if (!safety.found) throw shown('The safety copy could not be opened.'); safety.out = true; return moveIn(safety.found, null, !safety.other, safety.foundProtected || protectedKey); }
 /** Removes the account from this PC. What was saved to a folder of the person's choice stays. */
 function moveOut() { safety.out = true; safety.drop(); const dir = path.join(app.getPath('userData'), 'restore'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'ready'), ''); fs.writeFileSync(path.join(dir, 'empty'), ''); if (canStart && store.get('boot', '')) setBoot(false); if (again) openAgain(); setTimeout(() => { quitting = true; app.quit(); }, 300); }
 function finishRestore(dir) {
   const from = path.join(dir, 'restore'); if (!fs.existsSync(from)) return;
-  if (fs.existsSync(path.join(from, 'ready'))) { for (const f of ['account.key', 'chat.db', 'chat.db-wal', 'chat.db-shm', 'sounds']) { fs.rmSync(path.join(dir, f), { recursive: true, force: true }); if (fs.existsSync(path.join(from, f))) fs.renameSync(path.join(from, f), path.join(dir, f)); } }
+  if (fs.existsSync(path.join(from, 'ready'))) { for (const f of ['account.key', 'chat.key', 'chat.db', 'chat.db-wal', 'chat.db-shm', 'sounds']) { fs.rmSync(path.join(dir, f), { recursive: true, force: true }); if (fs.existsSync(path.join(from, f))) fs.renameSync(path.join(from, f), path.join(dir, f)); } }
   if (fs.existsSync(path.join(from, 'empty'))) fs.rmSync(path.join(dir, 'files'), { recursive: true, force: true });
   fs.rmSync(from, { recursive: true, force: true });
 }
@@ -203,11 +243,11 @@ const router = new Router(testing && process.env.P2PCHAT_ROUTER ? JSON.parse(pro
 const shown = (m) => Object.assign(new Error(m), { shown: true });
 const report = (o) => reportText(o && typeof o === 'object' ? { ...o, files: Array.isArray(o.files) ? o.files : [] } : {}, { version: app.getVersion() + (SHOP ? ' (Microsoft Store)' : ''), windows: LINUX ? linuxName() : `${os.version()} (${os.release()})` });
 const CALLS = {
-  view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, version: app.getVersion(), online: prefs().online, look: look(), update: updater.state }),
+  view: (id, ch, limit) => ({ ...node.view(id, ch, Math.min(Number(limit) || 100, 50_000)), profile, protectedKey, chatsLocked: store.locked, version: app.getVersion(), online: prefs().online, look: look(), update: updater.state }),
   // Pages of Windows that the version from the Store needs.
   windowsPage: (n) => { const u = { store: 'ms-windows-store://downloadsandupdates', start: 'ms-settings:startupapps' }[n]; if (!u) return; if (testing) opened.push(u); else shell.openExternal(u); },
   checkUpdate: () => updater.check(true), getUpdate: () => { updater.get(); }, installUpdate: () => updater.install(), updatePage: () => shell.openExternal('https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest'),
-  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
+  ...Object.fromEntries(['setProfile', 'setServerPic', 'picture', 'saveChannel', 'setTtl', 'removeChannel', 'renameServer', 'invite', 'stopInvites', 'join', 'say', 'leave', 'saveRole', 'moveRole', 'removeRole', 'setRoles', 'removePerson', 'erase', 'edit', 'pin', 'react', 'search', 'pins', 'back', 'hush'].map((m) => [m, (...a) => node[m](...a)])),
   unstage: (key) => node.files.unstage(key),
   getFile: (srv, m, i, save) => node.files.get(srv, m, i, !!save),
   cancelFile: (srv, m, i) => node.files.cancel(srv, m, i),
@@ -239,7 +279,11 @@ const CALLS = {
     if (!r.ok) throw shown('KLIPY has a problem. Try again later.'); return readGifs(await r.json().catch(() => null)).list;
   },
   openDm: (pub) => node.dm.open(pub), closeDm: (id) => node.dm.close(id), blockPerson: (pub, on) => node.dm.block(pub, on === true), allowDm: (on) => node.dm.put({ allow: on === true }), people: () => node.people(),
+  faStart: () => node.devices.faStart(), faConfirm: (c) => node.devices.faConfirm(c), faOff: (c) => node.devices.faOff(c), faBackups: (c) => node.devices.faBackups(c), answerPc: (c) => node.devices.answer(c),
+  lockView: () => node.lock.view(), setLock: (pin, old) => { node.lock.set(pin, old); node.onChange(); }, lockOff: (pin) => { node.lock.off(pin); node.onChange(); }, unlock: (pin) => { node.lock.open(pin); node.onChange(); }, lockNow: () => { secrets.onLock().catch(() => {}); for (const note of held) note.close(); node.lock.close(); node.onChange(); },
   createServer: (name) => node.createServer(name),
+  safetyNumber: (pub) => safetyNumber(node.pub, pub),
+  setHide: (on) => node.setHide(on === true), privacy: () => node.privacy.view(), setPrivacy: (o) => node.privacy.choose(o), trustPerson: (pub, on) => node.privacy.trust(pub, on === true), letIn: (pub, srv) => node.privacy.letIn(pub, srv), refuseJoin: (pub, srv) => node.privacy.refuse(pub, srv),
   joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), kickVoice: (srv, pub) => node.voice.kick(srv, pub), voiceState: (m, d) => node.voice.state(m, d),
   appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, safeFound, useSafe, lastBackup: () => store.get('backup', 0),
   addPc: () => node.devices.newCode(), stopAddPc: () => node.devices.stopCode(), usePc: (code, sure) => { if (node.srv.size && !sure) throw shown('This PC already has an account with servers.'); node.devices.use(code); }, dropPc: () => { node.devices.drop(); node.devices.take = null; changed(); }, removePc: (id) => node.devices.remove(id), namePc: (name) => node.devices.rename(name), leavePc: () => node.devices.leave(),
@@ -296,6 +340,7 @@ const CALLS = {
       has: (ch) => node.oldTimes(srv, ch), bare: (ch) => node.oldBare(srv, ch), picture: linkPic, drop: (key) => node.files.unstage(key), file: (bytes, name) => node.files.stage({ bytes, name }), save: (ch, l) => node.saveOld(srv, ch, l),
     }); past.srv = srv;
   },
+  copySecret: (text) => secrets.copy(text),
   copy: (text) => clipboard.writeText(String(text)),
   reportText: (o) => report(o),
   /** Opens the person's own email program with the report, or copies it. The app itself sends nothing. */
@@ -315,6 +360,7 @@ function createWindow() {
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#111214', symbolColor: '#a1a4ad', height: 32 },
     webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, devTools: testing || !app.isPackaged, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
+  if (!LINUX && look().privateScreen) win.setContentProtection(true);
   if (b.max) win.maximize();
   win.once('ready-to-show', () => { if (testing && process.env.P2PCHAT_UNSEEN) return; if (!process.argv.includes('--hidden') || !look().tray || !look().quietly) win.show(); });
   win.webContents.on('did-finish-load', zoom);
@@ -343,7 +389,7 @@ app.on('second-instance', (_e, args) => {
   const l = findLink(args); if (l) uiReady ? tell('link', l) : (waitingLink = l);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   // What the window may use: microphone, camera, speakers, a screen the person picked, and the full screen. Nothing else.
   // The YouTube player inside a message may only use the full screen.
@@ -359,22 +405,32 @@ app.whenReady().then(() => {
     cb(s ? { video: s, ...(pick.sound && req.audioRequested ? { audio: 'loopbackWithoutChrome' } : {}) } : {});
   });
   const dir = app.getPath('userData'); fs.mkdirSync(dir, { recursive: true });
-  finishRestore(dir); store = new Store(path.join(dir, 'chat.db')); sounds = new Sounds(store, path.join(dir, 'sounds'));
-  notes = new Notes({ prefs: look, away: () => !win?.isFocused(), show: notify });
-  let key;
-  try { key = identity(dir); } catch (e) {
+  finishRestore(dir);
+  // Locked chats open only with their key from the key store. When that is not possible now, nothing starts over them.
+  try { store = new Store(path.join(dir, 'chat.db'), { key: await loadDbKey(chatKeyIo(dir), accountVault) }); } catch (e) {
     console.error(e);
-    dialog.showErrorBox('Yapyard cannot open your account', 'The account file on this PC could not be read. This happens when it was copied from another PC or another user.\n\nYour chats were not changed. The file is:\n' + path.join(dir, 'account.key'));
+    dialog.showErrorBox('Yapyard cannot open your chats', e instanceof LockedStore ? 'The chats on this PC are locked, and the key for them is missing. Keep your files, and restore your password-protected backup in a fresh profile.' : LINUX ? 'Unlock your original desktop keyring and reopen Yapyard in the same Linux session. Keep your files.' : 'Windows could not open the key of your chats. Sign in to Windows as the same user and reopen Yapyard. Keep your files.');
+    return app.exit(1);
+  }
+  sounds = new Sounds(store, path.join(dir, 'sounds'));
+  notes = new Notes({ prefs: look, away: () => !win?.isFocused() || !!node?.lock.shut, show: (n) => notify(node?.lock.shut || look().privateScreen ? { ...n, title: 'Yapyard', body: 'New messages' } : n) }); // locked: no names, no text
+  let key;
+  try { key = await identity(dir); } catch (e) {
+    console.error(e);
+    dialog.showErrorBox('Yapyard cannot open your account', LINUX ? 'Unlock your original desktop keyring and reopen Yapyard in the same Linux session. Keep your files. If the keyring is lost, restore your password-protected backup in a fresh profile.' : 'The account file on this PC could not be read. This happens when it was copied from another PC or another user.\n\nYour chats were not changed. The file is:\n' + path.join(dir, 'account.key'));
     store.close(); return app.exit(1);
   }
+  await lockChats(dir);
   // Others ignore a connection id they saw leave for up to a minute. A reloaded window gets a new id, so coming back is quick.
   let sendings = 0; const sending = new Map();
   const left = new Set();
   const fresh = () => { left.clear(); uiReady = false; watchKey(0); watchShare(null); watchAudio(false); if (LINUX) shareSound(false); if (win && !win.isDestroyed()) win.webContents.reload(); };
-  const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, far: (srv, peer, m) => tell('net', { k: 'far', srv, peer, m }), send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
+  const net = { join: (o) => left.has(o.srv) ? setTimeout(fresh, 300) : tell('net', { k: 'join', ...o }), leave: (srv) => { left.add(srv); tell('net', { k: 'leave', srv }); }, far: (srv, peer, m) => tell('net', { k: 'far', srv, peer, m }), post: (tag, data) => tell('net', { k: 'post', tag, data }), listen: (tags) => tell('net', { k: 'listen', tags }), send: (srv, peer, m) => tell('net', { k: 'send', srv, peer, m }),
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
+  // Tests choose how a copy connects; a real install asks the person first (privacy.jsx).
+  if (testing && ['hidden', 'direct'].includes(process.env.P2PCHAT_MODE) && !store.get('privacy', {}).mode) store.set('privacy', { ...store.get('privacy', {}), mode: process.env.P2PCHAT_MODE });
   node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 },
-    devices: { name: testing ? profile || 'Test PC' : os.hostname(), copy: () => pack(everything()), adopt: async (b, pc) => moveIn(await unpack(b), pc), wipe: moveOut, added: (name) => notify({ title: 'A new PC uses your account', body: `${name} now has your servers and chats. Not yours? Remove it in Settings, My devices.` }) } });
+    devices: { name: testing ? profile || 'Test PC' : os.hostname(), copy: () => pack(everything()), adopt: async (b, pc) => moveIn(await unpack(b), pc), wipe: moveOut, added: (name) => notify(node.lock.shut || look().privateScreen || !look().text ? { title: 'Yapyard', body: 'Review My devices in Settings.' } : { title: 'A new PC uses your account', body: `${name} now has your servers and chats. Not yours? Remove it in Settings, My devices.` }) } });
   protocol.handle('yapfile', (req) => serve(node.files, req));
 
   const mine = (e) => e.sender === win?.webContents;
@@ -398,20 +454,20 @@ app.whenReady().then(() => {
   });
   ipcMain.on('net', (e, m) => {
     if (!mine(e)) return;
-    if (m.k === 'join') node.peerJoin(m.srv, m.peer, m.uid); else if (m.k === 'leave') node.peerLeave(m.srv, m.peer); else if (m.k === 'msg') node.receive(m.srv, m.peer, m.m); else if (m.k === 'data') node.data(m.srv, m.peer, m.r, m.data); else if (m.k === 'sent') { sending.get(m.id)?.(); sending.delete(m.id); }
+    if (m.k === 'box') node.privacy.letter(m.tag, m.data); else if (m.k === 'join') node.peerJoin(m.srv, m.peer, m.uid); else if (m.k === 'leave') node.peerLeave(m.srv, m.peer); else if (m.k === 'msg') node.receive(m.srv, m.peer, m.m); else if (m.k === 'data') node.data(m.srv, m.peer, m.r, m.data); else if (m.k === 'sent') { sending.get(m.id)?.(); sending.delete(m.id); }
   });
   // Nobody wants an open microphone on a PC that just woke up.
-  powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', fresh);
+  powerMonitor.on('suspend', () => { node.voice.leave(); tell('hangup'); }); powerMonitor.on('resume', () => { secrets.onResume().catch(() => {}); fresh(); });
   // Tests bring their own server and key. The normal app trusts only the built-in key.
   updater = new Updater({ version: app.getVersion(), dir: path.join(dir, 'update'), exe: SELF, linux: LINUX, mode: () => look().updates, fetch: (...a) => web.fetch(...a), onChange: changed, quit: () => { keepCall(); quitting = true; app.quit(); }, ...(testing && process.env.P2PCHAT_UPDATE ? JSON.parse(process.env.P2PCHAT_UPDATE) : {}) });
   // The pass is worth nothing after two days, and is locked for the Windows user like every other secret.
   help = new Help({ fetch: (...a) => web.fetch(...a), load: () => { try { return JSON.parse(unlock(store.get('pass', ''))); } catch { return null; } }, save: (p) => store.set('pass', lock(JSON.stringify(p))), ...(testing && process.env.P2PCHAT_HELP ? JSON.parse(process.env.P2PCHAT_HELP) : {}) });
   if (relayOn) help.start();
   const usual = path.join(LINUX ? share() : process.env.LOCALAPPDATA, 'TidySweep Software', 'Yapyard account' + tail);
-  safety = new Safety({ dir: testing ? path.join(base, 'Safety') : safeHome ? safeHome + tail : usual, also: !testing && safeHome && !trial ? usual : null, about: aboutMe, parts: safeParts, on: () => look().safe }); safety.start(testing ? 1000 : undefined);
+  safety = new Safety({ keyring, protectedKey: () => protectedKey, dir: testing ? path.join(base, 'Safety') : safeHome ? safeHome + tail : usual, also: !testing && safeHome && !trial ? usual : null, about: aboutMe, parts: safeParts, on: () => look().safe }); safety.start(testing ? 1000 : undefined);
   createWindow(); setTray(); keepBoot(); if (LINUX && !testing) { if (process.argv.includes('--hidden')) setTimeout(async () => { if (!win.isDestroyed() && !win.isVisible() && !await hasTray()) { win.showInactive(); win.minimize(); } }, 20_000); if (app.isPackaged && !profile) try { settle({ icon: iconFile }); } catch (e) { console.error('menu', e.message); } } if (!testing && app.isPackaged && !SHOP) updater.start();
 });
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; secrets.onLock().catch(() => {}); });
 // Paths in the router are closed before the app ends.
 app.on('will-quit', (e) => { if (router.open.size) { e.preventDefault(); router.shutAll().finally(() => app.quit()); } });
 app.on('window-all-closed', () => { node?.stop(); store?.close(); app.quit(); });

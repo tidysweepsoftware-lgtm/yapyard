@@ -1,8 +1,9 @@
+import { VerifyFriend } from './verify.jsx';
 // Everything that opens on top of the chat: emoji, pins, search, channels, people, roles, the Discord import.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import EMOJI from '../../dist-ui/emoji.json';
 import { Volume } from './call.jsx';
-import { Avatar, Check, Dialog, Field, Form, Head, IB, Icon, Seg, Text, call, dayName, time, tint, useTrail, writer } from './base.jsx';
+import { Avatar, Check, TTL, TTL_HELP, Dialog, Field, Form, Head, IB, Icon, Seg, Text, call, dayName, time, tint, useTrail, writer } from './base.jsx';
 
 /* ---- a small window next to the button that opened it ---- */
 export function Pop({ at, close, cls = '', label, children, over }) {
@@ -60,11 +61,12 @@ function Who({ label, value, set, roles, people, note, all = 'Everyone' }) {
 export function Channel({ srv, ch, gone, cat, kind, close, done }) {
   const [f, setF] = useState({ name: ch?.name ?? '', cat: ch?.cat ?? cat ?? '', topic: ch?.topic ?? '', see: ch?.see ?? null, talk: ch?.talk ?? null, kind: ch?.kind ?? kind ?? 'text' }), [sure, setSure] = useState(!!gone), put = (k) => (v) => setF((o) => ({ ...o, [k]: v }));
   if (sure) return <Dialog title={`Delete ${ch.kind === 'text' ? '#' : ''}${ch.name}?`} onClose={close}><Form danger button="Delete channel" go={async () => { await call('removeChannel', srv.id, ch.id); done(null); }}><p>The channel and its messages disappear for everyone. This cannot be undone.</p></Form></Dialog>;
-  const cats = [...new Set(srv.channels.map((c) => c.cat).filter(Boolean))], voice = f.kind === 'voice', people = srv.members.filter((m) => !m.owner && !m.me), host = srv.owner ? 'You are the host, so you always can.' : 'The host always can.';
-  return <Dialog title={ch ? 'Edit channel' : 'Create a channel'} onClose={close}><Form button={ch ? 'Save' : 'Create channel'} go={async () => done(await call('saveChannel', srv.id, { ch: ch?.id, ...f }), f.kind)}>
+  const [ttl, setTtl] = useState(ch?.ttl ?? 0), cats = [...new Set(srv.channels.map((c) => c.cat).filter(Boolean))], voice = f.kind === 'voice', people = srv.members.filter((m) => !m.owner && !m.me), host = srv.owner ? 'You are the host, so you always can.' : 'The host always can.';
+  return <Dialog title={ch ? 'Edit channel' : 'Create a channel'} onClose={close}><Form button={ch ? 'Save' : 'Create channel'} go={async () => { const id = await call('saveChannel', srv.id, { ch: ch?.id, ...f }); if (!voice && ttl !== (ch?.ttl ?? 0)) await call('setTtl', srv.id, ch?.id ?? id, ttl); done(id, f.kind); }}>
     {!ch && <Seg label="Kind of channel" value={f.kind} options={[['text', 'Text'], ['voice', 'Voice']]} set={put('kind')} />}
     <Field label="Channel name" value={f.name} maxlength={32} autofocus onInput={(e) => put('name')(e.target.value)} placeholder={voice ? 'Game room' : 'clips'} />
     {!voice && <Field label="Topic (optional)" value={f.topic} maxlength={300} onInput={(e) => put('topic')(e.target.value)} />}
+    {!voice && <div class="field"><span>Disappearing messages</span><Seg label="Disappearing messages" value={ttl} options={TTL} set={setTtl} /><small class="hint">{TTL_HELP}</small></div>}
     <Field label="Category (optional)" value={f.cat} maxlength={40} list="cats" onInput={(e) => put('cat')(e.target.value)} /><datalist id="cats">{cats.map((c) => <option value={c} />)}</datalist>
     <Who label={voice ? 'Who can see it' : 'Who can see and read it'} value={f.see} set={put('see')} roles={srv.roles} people={people} note={srv.owner ? host : 'You and the host always can.'} />
     {f.see && voice && <p class="note">Others do not see this channel or who is in it.</p>}{f.see && !voice && <p class="note">Others do not see this channel. Messages here are encrypted, so other members cannot open them.{ch && !ch.see ? ' Messages written before now were already sent to everyone.' : ''}</p>}
@@ -85,6 +87,7 @@ export function Person({ srv, pub, close, write, off, block, sure: ask }) {
   if (sure) return <Dialog title={`Remove ${m.name}?`} onClose={close}><Form danger button={`Remove ${m.name}`} go={async () => { await call('removePerson', srv.id, pub); close(); }}><p>{m.name} gets nothing new from this server, but keeps what is already on their PC.</p><p>All invite links stop working, so they cannot come back with an old one.</p></Form></Dialog>;
   const own = srv.roles.filter((r) => r.id !== 'all'), edit = srv.can.roles && (m.below || m.me), flip = async (id, on) => { setErr(''); try { await call('setRoles', srv.id, pub, on ? [...m.roles, id] : m.roles.filter((r) => r !== id)); } catch (e) { setErr(e.message); } };
   return <Dialog title={m.name} onClose={close}><div class="pers"><Avatar id={pub} color={m.color} s={64} /><div><strong>{srv.dm && !m.me ? m.name : m.owner ? 'Host' : m.me ? 'You' : 'Member'}</strong><small>{m.online ? 'Online' : 'Offline'}</small>{m.status && <p>{m.status}</p>}</div></div>{!m.me && <div class="pbtn">{!srv.dm && !off && <button class="btn pri" onClick={() => write(pub)}><Icon n="chat" s={18} />Send message</button>}<button class="btn" onClick={() => block(!off, m)}>{off ? 'Unblock private messages' : 'Block private messages'}</button></div>}
+    {!m.me && <VerifyFriend key={pub} pub={pub} />}
     {own.length > 0 && <fieldset class="who"><legend>Roles</legend><div class="checks">{(edit ? own : own.filter((r) => m.roles.includes(r.id))).map((r) => <Check key={r.id} on={m.roles.includes(r.id)} disabled={!edit || !r.below} set={(on) => flip(r.id, on)}><Dot c={r.color} />{r.name}</Check>)}{!edit && !m.roles.length && <p class="note">No roles.</p>}</div></fieldset>}
     {!m.me && <Volume pub={pub} />}{srv.can.mute && m.below && !m.me && <label class="row tog"><div><strong>Mute for everyone</strong><p>In all voice channels of this server.</p></div><input type="checkbox" role="switch" checked={m.hush} onChange={async (e) => { setErr(''); try { await call('hush', srv.id, pub, e.target.checked); } catch (x) { setErr(x.message); } }} /></label>}
     {err && <p class="err" role="alert">{err}</p>}{srv.can.remove && m.below && !m.me && <button class="lnk bad" onClick={() => setSure(true)}>Remove from server</button>}</Dialog>;

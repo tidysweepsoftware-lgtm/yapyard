@@ -4,7 +4,7 @@
 
 # Yapyard
 
-<a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Setup.exe"><img src="docs/download.svg" alt="Download for Windows" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-x86_64.AppImage"><img src="docs/download-linux.svg" alt="Download for Linux" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Android.apk"><img src="docs/download-android.svg" alt="Download for Android" width="290"></a>
+<a href="https://apps.microsoft.com/detail/9NB8XP0HVWM3"><img src="docs/get-store.svg" alt="Get it from Microsoft Store" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-x86_64.AppImage"><img src="docs/download-linux.svg" alt="Download for Linux" width="290"></a> <a href="https://github.com/tidysweepsoftware-lgtm/yapyard/releases/latest/download/Yapyard-Android.apk"><img src="docs/download-android.svg" alt="Download for Android" width="290"></a>
 
 **A free, open-source chat app for you and your friends. Your PCs connect directly, without a company in the middle.**
 
@@ -20,9 +20,10 @@ For Windows 10 and 11, Linux and Android · Free · No email or password · No a
 
 ### Windows
 
-1. Press **Download for Windows** above and open the file.
-2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. Yapyard is not code-signed yet.
-3. At the end, the setup asks for Windows Firewall. Choose **Yes**, so your friends can reach your PC.
+1. Press **Get it from Microsoft** above, then **Get** or **Install** in the Microsoft Store. The Store keeps Yapyard up to date.
+2. On the first call, Windows may ask about the firewall. Choose **Allow**, so your friends can reach your PC.
+
+Already using the setup from this page? It keeps updating itself. To move to the Store version, save a backup first (Settings, Profile, Save backup) and choose **I have a backup** on its first start, or add it as a new device with the code from Settings, My devices. `Yapyard-Setup.exe` stays in every release for people who need it.
 
 ### Linux
 
@@ -66,6 +67,22 @@ The Android app is new (version 0.9). It has chat, private messages, calls, watc
 - **What’s new:** a page in the app that lists what every version brought.
 - **Import from Discord:** channels, categories, roles and permissions from a server template link, and up to three months of messages with your own bot.
 
+## Privacy & Security
+
+Since 1.0.20, Yapyard has its own Privacy & Security page in Settings, and every option on it is explained in plain words.
+
+- **Hidden from strangers** (the default): only friends you trust connect to you directly, so people you don't know in a server never learn your IP address. Their messages still reach you through those friends. You choose on the first start, before anything connects; **Direct** connects everyone, as before. We also recommend a VPN.
+- **Trust and verify identity:** trust someone from their profile (they say yes too), and compare ten groups of digits to be sure it is really them.
+- **2FA:** adding a new device to your account can also need the 6-digit code from Google Authenticator or a similar app, with backup codes.
+- **App lock:** a PIN for this device. While it is locked, notifications show no names or text.
+- **Chats encrypted on your device:** messages, names, server settings and file names are saved encrypted (AES-256-GCM), with a key that Windows, your Linux keyring (when turned on) or Android Keystore keeps for you. A copy of the database alone shows nothing readable.
+- **Disappearing messages:** a timer per chat, 1 hour, 1 day or 7 days after sending. Text and files are erased on every device.
+- **Appear offline:** click your name at the bottom left. You still get messages and calls.
+- **Safer files and screens:** photos lose hidden details such as location before sending, risky file types are never downloaded by themselves, copied codes leave the clipboard after a minute, and the window can be hidden from screen capture.
+- **Flood protection:** a device that sends far more than normal is ignored for 10 minutes.
+
+What it cannot do: stop a screenshot, or make people on an older Yapyard hide you or delete disappearing messages.
+
 > **New app.** It is tested with up to ten copies on one PC, but not yet between many different homes and networks.
 > Please report what does not work.
 
@@ -73,11 +90,11 @@ The Android app is new (version 0.9). It has chat, private messages, calls, watc
 
 - **Online GIFs come from KLIPY.** It gets your IP address when a GIF loads, and the words you search for. You can turn online GIFs off in Settings, Files.
 - **Link previews** are made by the sender's PC, so the website you link to gets your IP address when you write a link. Friends who read your message do not contact it. You can turn this off in Settings, Files.
-- **Updates:** Yapyard asks GitHub for a new version when it starts and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn this off in Settings, General.
+- **Updates:** the Microsoft Store version is updated by the Store. The other versions ask GitHub for a new version when they start and then every 24 hours. GitHub gets your IP address, and nothing about you or your chats. You can turn this off in Settings, General.
 - **Your account is kept twice on your PC.** A locked second copy lies outside Yapyard's own folder, so a reinstall finds you again. Only your
   own user on this PC can open it. You can turn it off in Settings, Profile. To update by hand, run the new setup over the old version.
-- **IP addresses are hidden.** Yapyard never shows them. PCs still connect directly, so a person with special network tools
-  could find the address of someone they are connected to. Only join servers of people you trust.
+- **IP addresses are hidden.** Yapyard never shows them. With Hidden from strangers, only friends you trust connect to you directly.
+  In Direct mode, a person with special network tools could find the address of someone they are connected to. Only join servers of people you trust.
 - **Friends who are offline** get a message when they are online at the same time as someone who already has it.
 - **Some strict networks** do not allow direct connections. Yapyard has no servers to fall back on. In a call, two people who
   cannot connect hear and see each other through a friend in the same call who reaches both. That friend's PC gets both anyway.

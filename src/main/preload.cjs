@@ -5,8 +5,8 @@ contextBridge.exposeInMainWorld('host', {
   linux: process.platform === 'linux',
   call: async (name, ...args) => { const r = await ipcRenderer.invoke('call', name, args); if (r.error) throw new Error(r.error); return r.ok; },
   /** Null when the file has no place on the disk, like a pasted picture. */
-  stage: async (file) => { const p = webUtils.getPathForFile(file); return p ? stage({ file: p }) : null; },
-  stageBytes: (bytes, name) => stage({ bytes, name: String(name) }),
+  stage: async (file, photo = 'check') => { const p = webUtils.getPathForFile(file); return p ? stage({ file: p, photo }) : null; },
+  stageBytes: (bytes, name, photo = 'check') => stage({ bytes, photo, name: String(name) }),
   ready: () => ipcRenderer.invoke('ready'),
   sign: (bytes) => ipcRenderer.invoke('sign', bytes),
   net: (m) => ipcRenderer.send('net', m),

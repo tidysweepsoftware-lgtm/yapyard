@@ -13,7 +13,7 @@ export class Bridge {
   /** Tells everyone connected who else is connected here, shortly after it changed. */
   soon(s) { const now = [...s.peers].filter(([, p]) => p.ok).map(([id]) => id).join(); if (now !== s.nearBy) { s.nearBy = now; this.node.soon(s, 'near', 200, () => this.near(s)); } }
   near(s) {
-    const l = [...s.peers].filter(([, p]) => p.ok).map(([id, p]) => [id, p.pub]).slice(0, MOST);
+    const l = [...s.peers].filter(([, p]) => p.ok).map(([id, p]) => p.hide ? [id, p.pub, 1] : [id, p.pub]).slice(0, MOST);
     for (const [id, p] of s.peers) if (p.ok) { const m = l.filter((x) => x[0] !== id), key = JSON.stringify(m); if (p.nearTold !== key && (m.length || p.nearTold)) { p.nearTold = key; this.node.send(s, id, { k: 'near', l: m }); } }
   }
   /** A friend who can pass things on to this one. Somebody in the same call comes first, because only they have the voices.
@@ -33,8 +33,8 @@ export class Bridge {
     for (const p of s.peers.values()) if (p.ok) for (const [id, pub] of p.near ?? []) if (pub !== this.node.pub && !s.peers.get(id)?.ok && s.st.isMember(pub)) all.set(id, pub);
     for (const id of far.keys()) if (!all.has(id)) { far.delete(id); news = true; }
     for (const [id, pub] of all) {
-      const f = far.get(id), via = this.way(s, id, pub, f?.via, f?.busy); if (f) { f.via = via; continue; } if (!via) continue;
-      const n = { pub, via, ok: true, voice: null, told: '', last: 0, at: this.node.now() }; far.set(id, n); news = true; this.say(s, id, n, { k: 'hey' }); this.node.voice.tell(s, id);
+      const hide = [...s.peers.values()].some((p) => p.ok && p.hid?.has(id)), f = far.get(id), via = this.way(s, id, pub, f?.via, f?.busy); if (f) { f.via = via; if (f.hide !== hide) { f.hide = hide; news = true; } continue; } if (!via) continue;
+      const n = { pub, via, ok: true, hide, voice: null, told: '', last: 0, at: this.node.now() }; far.set(id, n); news = true; this.say(s, id, n, { k: 'hey' }); this.node.voice.tell(s, id);
     }
     this.bring(s); if (news) { this.node.voice.clock(s); this.node.onChange(s.info.id); }
   }
@@ -48,7 +48,9 @@ export class Bridge {
   }
   receive(s, peerId, peer, m) {
     if (s.info.dm) return;
-    if (m.k === 'near') { if (Array.isArray(m.l)) { peer.near = new Map(m.l.slice(0, MOST).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && ID.test(x[0]) && x[0] !== peerId && isPub(x[1]))); this.look(s); } return; }
+    if (m.k === 'near') { if (Array.isArray(m.l)) { const l = m.l.slice(0, MOST).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && ID.test(x[0]) && x[0] !== peerId && isPub(x[1])); peer.near = new Map(l.map((x) => [x[0], x[1]])); peer.hid = new Set(l.filter((x) => x[2] === 1).map((x) => x[0])); this.look(s); } return; }
+    // Passing on voices was turned off here (Settings, Privacy & Security, or a phone on mobile data): others ask someone else.
+    if (m.k === 'bring' && Array.isArray(m.l) && !this.willing()) { peer.bring = []; const l = m.l.filter((x) => typeof x === 'string').slice(0, ROOM); if (l.length) this.node.send(s, peerId, { k: 'busy', l }); return; }
     if (m.k === 'bring') { if (Array.isArray(m.l)) { peer.bring = [...new Set(m.l.filter((x) => typeof x === 'string'))].slice(0, ROOM); const all = this.carry(s), own = all.filter((x) => x.to === peerId).map((x) => x.from), over = Math.min(own.length, all.length - MANY); if (over > 0) this.node.send(s, peerId, { k: 'busy', l: own.slice(-over) }); this.node.onChange(s.info.id); } return; }
     if (m.k === 'busy') { if (Array.isArray(m.l)) { for (const id of m.l.slice(0, ROOM)) { const f = s.far.get(id); if (f?.via === peerId) (f.busy ??= new Set()).add(peerId); } this.look(s); } return; }
     if (typeof m.b !== 'string' || m.b.length > 6000) return;
@@ -65,9 +67,10 @@ export class Bridge {
     if (d.m.k === 'out') return this.node.voice.kicked(s, f.pub, d.m);
     if (d.m.k === 's' && f.voice && f.voice.ch === this.node.voice.me?.ch && s.info.id === this.node.voice.me?.srv) this.node.net.far?.(s.info.id, m.from, d.m.m);
   }
+  willing() { return this.node.privacy?.prefs.carry !== false && !this.node.metered; }
   /** Whose voices this PC passes on: [{ to, from }], only within the own call. */
   carry(s) {
-    const v = this.node.voice.me; if (v?.srv !== s.info.id) return []; const here = new Set(this.node.voice.people(s, v.ch).flatMap((p) => p.ids)), out = [];
+    const v = this.node.voice.me; if (v?.srv !== s.info.id || !this.willing()) return []; const here = new Set(this.node.voice.people(s, v.ch).flatMap((p) => p.ids)), out = [];
     for (const [to, p] of s.peers) if (p.ok && here.has(to)) for (const from of p.bring ?? []) if (from !== to && here.has(from) && s.peers.get(from)?.ok) out.push({ to, from });
     return out;
   }
