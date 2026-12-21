@@ -132,6 +132,7 @@ npm run linux       # Linux: makes the AppImage, the deb and the rpm
 | `src/ui` | The window, connections, voice and video |
 | `noise` | The two noise canceling models and their licenses |
 | `sounds` | The standard sounds of the soundboard |
+| `ios` | The iPhone app, in development and not ready to use yet |
 | `test` | `*.test.js` run with `npm test`. The `*.mjs` files start real copies of the app and let them talk to each other. |
 
 ## Help

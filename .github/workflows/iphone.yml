@@ -1,0 +1,43 @@
+# Builds Yapyard for iPhone on GitHub's Mac: runs the self-test and the real app in the simulator, takes pictures, and packs Yapyard.ipa (unsigned: Sideloadly signs it with the owner's Apple ID).
+name: iPhone
+on:
+  workflow_dispatch:
+  push: { branches: [main], paths: ['ios/**', .github/workflows/iphone.yml] }
+permissions: { contents: read }
+concurrency: { group: iphone, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults: { run: { working-directory: ios } }
+    env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj }
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
+      - name: Build for the simulator
+        run: |
+          set -o pipefail; mkdir -p out
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee out/build-simulator.log | grep -E "error:|warning: .*PhoneParts|BUILD" 
+      - name: Self-test and pictures
+        run: |
+          APP=dd/Build/Products/Release-iphonesimulator/App.app
+          cp -R "$APP" trial.app; rm -rf trial.app/public/*; cp trial/* trial.app/public/
+          for a in trial.app "$APP"; do node -e "const f=process.argv[1]+'/capacitor.config.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.loggingBehavior='production';fs.writeFileSync(f,JSON.stringify(c))" "$a"; codesign -f -s - --preserve-metadata=entitlements "$a"; done
+          PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().filter(x=>/^iPhone/.test(x.name));const p=d.find(x=>x.name==='iPhone 17e')??d[0];console.error(p.name);console.log(p.udid)")
+          xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b
+          run() { # name, app, seconds, text that ends it
+            xcrun simctl install "$PHONE" "$2"; xcrun simctl launch --console-pty "$PHONE" "$ID" > "out/$1.log" 2>&1 & L=$!
+            for i in $(seq 1 "$3"); do sleep 1; [ -n "$4" ] && grep -q "$4" "out/$1.log" && break; done
+            xcrun simctl io "$PHONE" screenshot "out/$1.png"; xcrun simctl terminate "$PHONE" "$ID" || true; kill $L 2>/dev/null || true; xcrun simctl uninstall "$PHONE" "$ID"
+          }
+          run trial trial.app 90 "TRIAL done"
+          run app "$APP" 20 ""
+          grep -o "TRIAL .*" out/trial.log | tee out/trial.txt; { echo '```'; cat out/trial.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build for the iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee out/build-iphone.log | grep -E "error:|BUILD"
+          mkdir Payload; cp -R dd/Build/Products/Release-iphoneos/App.app Payload/; zip -qry out/Yapyard.ipa Payload; ls -la out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: yapyard-iphone, path: ios/out, retention-days: 14 }

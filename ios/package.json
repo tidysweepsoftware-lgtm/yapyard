@@ -1,0 +1,8 @@
+{
+  "name": "yapyard-ios",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Yapyard for iPhone: the phone screens and core from ../android in an iOS app.",
+  "dependencies": { "@capacitor/core": "9.2.0", "@capacitor/ios": "9.2.0" },
+  "devDependencies": { "@capacitor/cli": "9.2.0" }
+}
