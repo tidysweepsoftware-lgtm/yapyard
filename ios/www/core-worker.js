@@ -36,17 +36,17 @@ var __toESM = (mod2, isNodeMode, target) => (target = mod2 != null ? __create(__
   mod2
 ));
 
-// ../android/core/process-global.js
+// android/core/process-global.js
 var process;
 var init_process_global = __esm({
-  "../android/core/process-global.js"() {
+  "android/core/process-global.js"() {
     process = { platform: "android", env: {}, versions: {}, nextTick: (f, ...a) => queueMicrotask(() => f(...a)) };
   }
 });
 
-// ../android/core/node_modules/base64-js/index.js
+// android/core/node_modules/base64-js/index.js
 var require_base64_js = __commonJS({
-  "../android/core/node_modules/base64-js/index.js"(exports) {
+  "android/core/node_modules/base64-js/index.js"(exports) {
     "use strict";
     init_buffer_global();
     init_process_global();
@@ -147,9 +147,9 @@ var require_base64_js = __commonJS({
   }
 });
 
-// ../android/core/node_modules/ieee754/index.js
+// android/core/node_modules/ieee754/index.js
 var require_ieee754 = __commonJS({
-  "../android/core/node_modules/ieee754/index.js"(exports) {
+  "android/core/node_modules/ieee754/index.js"(exports) {
     init_buffer_global();
     init_process_global();
     exports.read = function(buffer, offset, isLE3, mLen, nBytes) {
@@ -232,9 +232,9 @@ var require_ieee754 = __commonJS({
   }
 });
 
-// ../android/core/node_modules/buffer/index.js
+// android/core/node_modules/buffer/index.js
 var require_buffer = __commonJS({
-  "../android/core/node_modules/buffer/index.js"(exports) {
+  "android/core/node_modules/buffer/index.js"(exports) {
     "use strict";
     init_buffer_global();
     init_process_global();
@@ -1826,10 +1826,10 @@ var require_buffer = __commonJS({
   }
 });
 
-// ../android/core/buffer-global.js
+// android/core/buffer-global.js
 var import_buffer;
 var init_buffer_global = __esm({
-  "../android/core/buffer-global.js"() {
+  "android/core/buffer-global.js"() {
     import_buffer = __toESM(require_buffer(), 1);
     if (!import_buffer.Buffer.isEncoding("base64url")) {
       const toStd = (s) => String(s).replace(/-/g, "+").replace(/_/g, "/");
@@ -1854,11 +1854,11 @@ var init_buffer_global = __esm({
   }
 });
 
-// ../android/core/worker.js
+// android/core/worker.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/device-vault.js
+// android/core/device-vault.js
 init_buffer_global();
 init_process_global();
 var context = new TextEncoder().encode("Yapyard/local-account/v1");
@@ -1900,32 +1900,32 @@ function deviceVault(invoke) {
   };
 }
 
-// ../app/src/core/account.js
+// app/src/core/account.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/crypto.js
+// app/src/core/crypto.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/crypto.js
+// android/core/crypto.js
 init_buffer_global();
 init_process_global();
 init_buffer_global();
 
-// ../android/core/node_modules/@noble/curves/nist.js
+// android/core/node_modules/@noble/curves/nist.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/hashes/sha2.js
+// android/core/node_modules/@noble/hashes/sha2.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/hashes/_md.js
+// android/core/node_modules/@noble/hashes/_md.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/hashes/_u64.js
+// android/core/node_modules/@noble/hashes/_u64.js
 init_buffer_global();
 init_process_global();
 var fromNumH = (n) => n / 2 ** 32 | 0;
@@ -1937,7 +1937,7 @@ function setU64FromNum(view, byteOffset, n, isLE3) {
   view.setUint32(byteOffset + 4, isLE3 ? h : l, isLE3);
 }
 
-// ../android/core/node_modules/@noble/hashes/utils.js
+// android/core/node_modules/@noble/hashes/utils.js
 init_buffer_global();
 init_process_global();
 function isBytes(a) {
@@ -2217,7 +2217,7 @@ var oidNist = (suffix2) => ({
   oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix2])
 });
 
-// ../android/core/node_modules/@noble/hashes/_md.js
+// android/core/node_modules/@noble/hashes/_md.js
 var HashMD = class {
   blockLen;
   outputLen;
@@ -2376,7 +2376,7 @@ var SHA512_IV = /* @__PURE__ */ Uint32Array.from([
   327033209
 ]);
 
-// ../android/core/node_modules/@noble/hashes/sha2.js
+// android/core/node_modules/@noble/hashes/sha2.js
 var SHA256_K = /* @__PURE__ */ _primeRoots(
   /* @__PURE__ */ new Int32Array(64),
   Math.cbrt,
@@ -2729,7 +2729,7 @@ var sha512 = /* @__PURE__ */ sha512Wrap(
   SHA512_IV
 );
 
-// ../android/core/node_modules/@noble/curves/utils.js
+// android/core/node_modules/@noble/curves/utils.js
 init_buffer_global();
 init_process_global();
 function aarray(item, title, inner = () => {
@@ -2935,11 +2935,11 @@ function validateObject(object, fields = {}, optFields = {}, title = "object") {
   iter(optFields, true);
 }
 
-// ../android/core/node_modules/@noble/curves/abstract/curve.js
+// android/core/node_modules/@noble/curves/abstract/curve.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/curves/abstract/modular.js
+// android/core/node_modules/@noble/curves/abstract/modular.js
 init_buffer_global();
 init_process_global();
 var _0n2 = /* @__PURE__ */ BigInt(0);
@@ -3416,7 +3416,7 @@ function mapHashToField(key, fieldOrder, isLE3 = false) {
   return isLE3 ? numberToBytesLE(reduced, fieldLen) : numberToBytesBE(reduced, fieldLen);
 }
 
-// ../android/core/node_modules/@noble/curves/abstract/curve.js
+// android/core/node_modules/@noble/curves/abstract/curve.js
 var _0n3 = /* @__PURE__ */ BigInt(0);
 var _1n3 = /* @__PURE__ */ BigInt(1);
 var _4n2 = /* @__PURE__ */ BigInt(4);
@@ -3809,11 +3809,11 @@ function createKeygen(randomSecretKey, getPublicKey) {
   };
 }
 
-// ../android/core/node_modules/@noble/curves/abstract/weierstrass.js
+// android/core/node_modules/@noble/curves/abstract/weierstrass.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/hashes/hmac.js
+// android/core/node_modules/@noble/hashes/hmac.js
 init_buffer_global();
 init_process_global();
 var _HMAC = class {
@@ -3912,7 +3912,7 @@ var hmac = /* @__PURE__ */ (() => {
   return hmac_;
 })();
 
-// ../android/core/node_modules/@noble/curves/abstract/der.js
+// android/core/node_modules/@noble/curves/abstract/der.js
 init_buffer_global();
 init_process_global();
 var _0n4 = /* @__PURE__ */ BigInt(0);
@@ -4041,7 +4041,7 @@ var DER = /* @__PURE__ */ (() => {
   return Object.freeze(_DER);
 })();
 
-// ../android/core/node_modules/@noble/curves/abstract/weierstrass.js
+// android/core/node_modules/@noble/curves/abstract/weierstrass.js
 var divNearest = (num2, den) => (num2 + (num2 >= 0 ? den : -den) / _2n2) / den;
 function _splitEndoScalar(k2, basis, n) {
   aInRange("scalar", k2, _0n5, n);
@@ -5000,7 +5000,7 @@ function ecdsa(Point, hash, ecdsaOpts = {}) {
   });
 }
 
-// ../android/core/node_modules/@noble/curves/nist.js
+// android/core/node_modules/@noble/curves/nist.js
 var p256_CURVE = /* @__PURE__ */ (() => ({
   p: BigInt("0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff"),
   n: BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"),
@@ -5013,11 +5013,11 @@ var p256_CURVE = /* @__PURE__ */ (() => ({
 var p256_Point = /* @__PURE__ */ weierstrass(p256_CURVE);
 var p256 = /* @__PURE__ */ ecdsa(p256_Point, sha256);
 
-// ../android/core/node_modules/@noble/curves/ed25519.js
+// android/core/node_modules/@noble/curves/ed25519.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/curves/abstract/edwards.js
+// android/core/node_modules/@noble/curves/abstract/edwards.js
 init_buffer_global();
 init_process_global();
 var _0n6 = /* @__PURE__ */ BigInt(0);
@@ -5487,7 +5487,7 @@ function eddsa(Point, cHash, eddsaOpts = {}) {
   });
 }
 
-// ../android/core/node_modules/@noble/curves/ed25519.js
+// android/core/node_modules/@noble/curves/ed25519.js
 var _1n6 = /* @__PURE__ */ BigInt(1);
 var _2n4 = /* @__PURE__ */ BigInt(2);
 var _5n2 = /* @__PURE__ */ BigInt(5);
@@ -5562,7 +5562,7 @@ function ed(opts) {
 }
 var ed25519 = /* @__PURE__ */ ed({});
 
-// ../android/core/node_modules/@noble/hashes/legacy.js
+// android/core/node_modules/@noble/hashes/legacy.js
 init_buffer_global();
 init_process_global();
 var SHA1_IV = /* @__PURE__ */ Uint32Array.from([
@@ -5716,7 +5716,7 @@ var _SHA1 = class extends HashMD {
 };
 var sha1 = /* @__PURE__ */ _createHasher(() => new _SHA1());
 
-// ../android/core/node_modules/@noble/hashes/hkdf.js
+// android/core/node_modules/@noble/hashes/hkdf.js
 init_buffer_global();
 init_process_global();
 var HKDF_COUNTER = /* @__PURE__ */ Uint8Array.of(0);
@@ -5780,7 +5780,7 @@ var hkdf = (hash, ikm, salt, info, length) => {
   return expand(hash, HMAC.digest(), info, length, HMAC);
 };
 
-// ../android/core/node_modules/@noble/hashes/scrypt.js
+// android/core/node_modules/@noble/hashes/scrypt.js
 init_buffer_global();
 init_process_global();
 var swapWordsIfBE = swap32IfBE;
@@ -6150,15 +6150,15 @@ function scrypt(password, salt, opts) {
   return scryptOutput(pwd, dkLen, B, V, tmp);
 }
 
-// ../android/core/node_modules/@noble/ciphers/aes.js
+// android/core/node_modules/@noble/ciphers/aes.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/ciphers/_polyval.js
+// android/core/node_modules/@noble/ciphers/_polyval.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@noble/ciphers/utils.js
+// android/core/node_modules/@noble/ciphers/utils.js
 init_buffer_global();
 init_process_global();
 function isBytes3(a) {
@@ -6267,7 +6267,7 @@ function copyBytes3(bytes2) {
   return res;
 }
 
-// ../android/core/node_modules/@noble/ciphers/_polyval.js
+// android/core/node_modules/@noble/ciphers/_polyval.js
 var BLOCK_SIZE = 16;
 var BIG_THRESHOLD = 512;
 var R8 = /* @__PURE__ */ (() => {
@@ -6546,7 +6546,7 @@ function _ghashScratchWipe(wipeLen) {
   W3.fill(0, 0, wipeLen);
 }
 
-// ../android/core/node_modules/@noble/ciphers/aes.js
+// android/core/node_modules/@noble/ciphers/aes.js
 var BLOCK_SIZE2 = 16;
 var POLY = 283;
 function validateKeyLength(key) {
@@ -7003,7 +7003,7 @@ var gcm = /* @__PURE__ */ wrapCipher({ blockSize: 16, nonceLength: 12, tagLength
   };
 });
 
-// ../android/core/crypto.js
+// android/core/crypto.js
 var bytes = (d) => typeof d === "string" ? import_buffer.Buffer.from(d, "utf8") : d instanceof Uint8Array ? d : import_buffer.Buffer.from(d);
 var out = (u82, enc) => {
   const b = import_buffer.Buffer.from(u82.buffer, u82.byteOffset, u82.byteLength);
@@ -7178,7 +7178,7 @@ function createDecipheriv(alg, key, iv, { authTagLength = 16 } = {}) {
 }
 var crypto_default = { randomBytes: randomBytes3, timingSafeEqual, createHash, createHmac, hkdfSync, scryptSync, createPrivateKey, createPublicKey, generateKeyPairSync, diffieHellman, sign, verify, createCipheriv, createDecipheriv };
 
-// ../app/src/core/crypto.js
+// app/src/core/crypto.js
 var b64 = (buf) => import_buffer.Buffer.from(buf).toString("base64url");
 var unb64 = (s) => import_buffer.Buffer.from(String(s), "base64url");
 var sha = (data) => crypto_default.createHash("sha256").update(data).digest();
@@ -7267,7 +7267,7 @@ function pairKeys(jwk) {
   };
 }
 
-// ../app/src/core/account.js
+// app/src/core/account.js
 var prefix = "yapyard-account-v1|";
 var providers = ["linux-keyring", "android-keystore", "windows"];
 function validate(text) {
@@ -7309,11 +7309,11 @@ async function encodeAccount(key, vault) {
   return result;
 }
 
-// ../app/src/core/protection.js
+// app/src/core/protection.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/filekit.js
+// app/src/core/filekit.js
 init_buffer_global();
 init_process_global();
 var PIECE = 1 << 20;
@@ -7466,7 +7466,7 @@ function readGifs(j) {
   }).filter(Boolean) };
 }
 
-// ../app/src/core/protection.js
+// app/src/core/protection.js
 function safetyNumber(mine, theirs) {
   if (!isPub(mine) || !isPub(theirs) || mine === theirs) throw Error("Two different account keys required");
   const pair = [mine, theirs].sort().join("|");
@@ -7510,12 +7510,12 @@ function photoDecision(name, detected, canClean) {
   return "ordinary";
 }
 
-// ../android/core/fs.js
+// android/core/fs.js
 init_buffer_global();
 init_process_global();
 init_buffer_global();
 
-// ../android/core/path.js
+// android/core/path.js
 init_buffer_global();
 init_process_global();
 var norm = (p) => {
@@ -7569,7 +7569,7 @@ var path = { sep, resolve, join, dirname, basename, extname, normalize, isAbsolu
 path.posix = path;
 var path_default = path;
 
-// ../android/core/fs.js
+// android/core/fs.js
 var tree = /* @__PURE__ */ new Map([["/", { dir: true }]]);
 var base;
 var space = { quota: 0, usage: 0 };
@@ -7930,21 +7930,21 @@ async function access(p) {
 var promises = { open: open2, readFile, writeFile, copyFile, rename, rm, mkdir, stat, statfs, readdir, access };
 var fs_default = { existsSync, statSync, readdirSync, mkdirSync, rmSync, writeFileSync, statfsSync, promises };
 
-// ../android/core/fs-promises.js
+// android/core/fs-promises.js
 init_buffer_global();
 init_process_global();
 var { open: open3, readFile: readFile2, writeFile: writeFile2, copyFile: copyFile2, rename: rename2, rm: rm2, mkdir: mkdir2, stat: stat2, statfs: statfs2, readdir: readdir2, access: access2 } = promises;
 var fs_promises_default = promises;
 
-// ../android/core/sqlite.js
+// android/core/sqlite.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs
+// android/core/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs
 init_buffer_global();
 init_process_global();
 
-// ../android/core/node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3-bundler-friendly-CKJF5XEn.mjs
+// android/core/node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3-bundler-friendly-CKJF5XEn.mjs
 init_buffer_global();
 init_process_global();
 async function sqlite3InitModule(moduleArg = {}) {
@@ -20861,10 +20861,10 @@ var sqlite3_bundler_friendly_default = (function() {
   return sIM;
 })();
 
-// ../android/core/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs
+// android/core/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs
 var sqlite3InitModule2 = sqlite3_bundler_friendly_default;
 
-// ../android/core/sqlite.js
+// android/core/sqlite.js
 init_buffer_global();
 var sqlite3;
 var pool;
@@ -20971,7 +20971,7 @@ var DatabaseSync = class {
   }
 };
 
-// ../android/core/pack.js
+// android/core/pack.js
 init_buffer_global();
 init_process_global();
 var squeeze = async (bytes2, how) => new Uint8Array(await new Response(new Blob([bytes2]).stream().pipeThrough(how)).arrayBuffer());
@@ -20996,11 +20996,11 @@ async function unpack(plain3) {
   return out2;
 }
 
-// ../android/core/sounds.js
+// android/core/sounds.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/main/sounds.js
+// app/src/main/sounds.js
 init_buffer_global();
 init_process_global();
 var oops = (m) => Object.assign(new Error(m), { shown: true });
@@ -21045,18 +21045,18 @@ var Sounds = class {
   }
 };
 
-// ../android/core/sounds.js
+// android/core/sounds.js
 var Sounds2 = class extends Sounds {
   async data(id) {
     return new Uint8Array(await fs_promises_default.readFile(this.file(id)));
   }
 };
 
-// ../app/src/core/store.js
+// app/src/core/store.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/at-rest.js
+// app/src/core/at-rest.js
 init_buffer_global();
 init_process_global();
 var MARK = "y1:";
@@ -21090,7 +21090,7 @@ function atRest(key) {
 }
 var plain = { text: (s) => s, untext: (s) => s, blob: (b) => b, unblob: (v2) => v2, name: (s) => s };
 
-// ../app/src/core/store.js
+// app/src/core/store.js
 var LockedStore = class extends Error {
 };
 var CHECK = "rest:check";
@@ -21320,7 +21320,7 @@ var Store = class _Store {
   }
 };
 
-// ../app/src/core/db-key.js
+// app/src/core/db-key.js
 init_buffer_global();
 init_process_global();
 var decode = (text) => {
@@ -21339,11 +21339,11 @@ async function saveDbKey(io, vault, key = newDbKey()) {
   return key;
 }
 
-// ../app/src/core/node.js
+// app/src/core/node.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/format.js
+// app/src/core/format.js
 init_buffer_global();
 init_process_global();
 var ESC = /(?:[\x1b\u241b]|\\e|\\u001b|\\x1b|\\033)\[([\d;]{0,40})m/g;
@@ -21455,7 +21455,7 @@ function youtube(url) {
   return /^[\w-]{11}$/.test(id ?? "") ? id : "";
 }
 
-// ../app/src/core/files.js
+// app/src/core/files.js
 init_buffer_global();
 init_process_global();
 var MB = 2 ** 20;
@@ -22088,7 +22088,7 @@ var Files = class {
   }
 };
 
-// ../app/src/core/private.js
+// app/src/core/private.js
 init_buffer_global();
 init_process_global();
 var DM = "dm";
@@ -22246,11 +22246,11 @@ var Private = class {
   }
 };
 
-// ../app/src/core/bridge.js
+// app/src/core/bridge.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/voice.js
+// app/src/core/voice.js
 init_buffer_global();
 init_process_global();
 var ROOM = 20;
@@ -22438,7 +22438,7 @@ var Voice = class {
   }
 };
 
-// ../app/src/core/bridge.js
+// app/src/core/bridge.js
 var ID = /^[\w-]{1,64}$/;
 var MOST = 100;
 var LATE = 6e3;
@@ -22628,11 +22628,11 @@ var Bridge = class {
   }
 };
 
-// ../app/src/core/privacy.js
+// app/src/core/privacy.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/server-state.js
+// app/src/core/server-state.js
 init_buffer_global();
 init_process_global();
 var LIMIT = { msg: 4e3, name: 40, channel: 32, topic: 300, status: 60, roles: 250, emoji: 20 };
@@ -23022,7 +23022,7 @@ var ServerState = class {
   }
 };
 
-// ../app/src/core/privacy.js
+// app/src/core/privacy.js
 var ABOUT = "yapyard-box-1";
 var WEEK2 = 7 * 864e5;
 var AGAIN = 6e4;
@@ -23300,7 +23300,7 @@ var Privacy = class {
   }
 };
 
-// ../app/src/core/lock.js
+// app/src/core/lock.js
 init_buffer_global();
 init_process_global();
 var oops6 = (m) => Object.assign(new Error(m), { shown: true });
@@ -23361,11 +23361,11 @@ var Lock = class {
   }
 };
 
-// ../app/src/core/devices.js
+// app/src/core/devices.js
 init_buffer_global();
 init_process_global();
 
-// ../app/src/core/totp.js
+// app/src/core/totp.js
 init_buffer_global();
 init_process_global();
 var B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -23422,7 +23422,7 @@ function findBackup(kept, text) {
   return kept.findIndex((x) => eq(x, h));
 }
 
-// ../app/src/core/devices.js
+// app/src/core/devices.js
 var DAY = 24 * 36e5;
 var PIECE2 = 256 * 1024;
 var HOME = "my-devices";
@@ -24016,7 +24016,7 @@ var Devices = class {
   }
 };
 
-// ../app/src/core/picture.js
+// app/src/core/picture.js
 init_buffer_global();
 init_process_global();
 var PIC = { size: 256, max: 24e3 };
@@ -24028,7 +24028,7 @@ function isPicture(raw) {
   return w > 0 && h > 0 && w <= 512 && h <= 512;
 }
 
-// ../app/src/core/node.js
+// app/src/core/node.js
 var MAX_EVENT = 24e3;
 var CHUNK = 200;
 var TAG = "p2pchat-event-1\n";
@@ -25061,11 +25061,11 @@ var Node = class {
   }
 };
 
-// ../app/src/core/links.js
+// app/src/core/links.js
 init_buffer_global();
 init_process_global();
 
-// ../android/core/dns.js
+// android/core/dns.js
 init_buffer_global();
 init_process_global();
 async function lookup() {
@@ -25073,7 +25073,7 @@ async function lookup() {
 }
 var dns_default = { lookup };
 
-// ../android/core/net.js
+// android/core/net.js
 init_buffer_global();
 init_process_global();
 var V4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
@@ -25116,7 +25116,7 @@ var BlockList = class {
 };
 var net_default = { isIP, isIPv4, isIPv6, BlockList };
 
-// ../app/src/core/links.js
+// app/src/core/links.js
 var inside = new net_default.BlockList();
 for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 3]]) inside.addSubnet(a, n, "ipv4");
 for (const [a, n] of [["::", 127], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]]) inside.addSubnet(a, n, "ipv6");
@@ -25205,7 +25205,7 @@ async function readLink2(url, o = {}) {
   }
 }
 
-// ../android/core/web.js
+// android/core/web.js
 init_buffer_global();
 init_process_global();
 function webFor(call) {
@@ -25223,7 +25223,7 @@ function webFor(call) {
   };
 }
 
-// ../app/src/main/help.js
+// app/src/main/help.js
 init_buffer_global();
 init_process_global();
 var HOUR = 36e5;
@@ -25293,7 +25293,7 @@ var Help = class {
   }
 };
 
-// ../android/core/worker.js
+// android/core/worker.js
 var VERSION = "0.1.0";
 var post = (m, transfer) => self.postMessage(m, transfer ?? []);
 var tell = (ch, ...a) => post({ t: "ev", ch, a });

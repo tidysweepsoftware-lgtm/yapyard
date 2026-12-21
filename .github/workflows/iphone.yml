@@ -6,19 +6,21 @@ on:
 permissions: { contents: read }
 concurrency: { group: iphone, cancel-in-progress: true }
 jobs:
-  build:
+  simulator:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 25
     defaults: { run: { working-directory: ios } }
     env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj }
     steps:
       - uses: actions/checkout@v4
       - run: mkdir -p www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
       - name: Build for the simulator
+        timeout-minutes: 8
         run: |
           set -o pipefail; mkdir -p out
-          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee out/build-simulator.log | grep -E "error:|PhoneParts.swift.*warning:|BUILD" 
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-simulator.log | grep -E "error:|PhoneParts.swift.*warning:|BUILD" 
       - name: Self-test and pictures
+        timeout-minutes: 12
         run: |
           APP=dd/Build/Products/Release-iphonesimulator/App.app
           cp -R "$APP" trial.app; rm -rf trial.app/public/*; cp trial/* trial.app/public/
@@ -33,11 +35,23 @@ jobs:
           run trial trial.app 90 "TRIAL done"
           run app "$APP" 20 ""
           grep -o "TRIAL .*" out/trial.log | tee out/trial.txt; { echo '```'; cat out/trial.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: simulator, path: ios/out, retention-days: 14 }
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    defaults: { run: { working-directory: ios } }
+    env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj }
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
       - name: Build for the iPhone
+        timeout-minutes: 10
         run: |
-          set -o pipefail
-          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee out/build-iphone.log | grep -E "error:|BUILD"
+          set -o pipefail; mkdir -p out
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-iphone.log | grep --line-buffered -E "error:|BUILD"
           mkdir Payload; cp -R dd/Build/Products/Release-iphoneos/App.app Payload/; zip -qry out/Yapyard.ipa Payload; ls -la out
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: yapyard-iphone, path: ios/out, retention-days: 14 }
+        with: { name: iphone, path: ios/out, retention-days: 14 }

@@ -1,5 +1,5 @@
 (() => {
-  // kit/trial.js
+  // ios/kit/trial.js
   var lines = [];
   var P = () => window.Capacitor?.Plugins ?? {};
   var late = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + " took too long")), ms))]);
