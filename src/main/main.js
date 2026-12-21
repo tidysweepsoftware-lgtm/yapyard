@@ -16,6 +16,7 @@ import { MAX_FILE, readGifs, sniff } from '../core/filekit.js';
 import { serve } from './serve.js';
 import { watchKey } from './key.js';
 import { service, watchShare, windows } from './protect.js';
+import { noFrame } from './frame.js';
 import { watchAudio } from './audio.js';
 import { fixFirewall, look as netLook, outside } from './netcheck.js';
 import { Router } from './router.js';
@@ -283,7 +284,7 @@ const CALLS = {
   lockView: () => node.lock.view(), setLock: (pin, old) => { node.lock.set(pin, old); node.onChange(); }, lockOff: (pin) => { node.lock.off(pin); node.onChange(); }, unlock: (pin) => { node.lock.open(pin); node.onChange(); }, lockNow: () => { secrets.onLock().catch(() => {}); for (const note of held) note.close(); node.lock.close(); node.onChange(); },
   createServer: (name) => node.createServer(name),
   safetyNumber: (pub) => safetyNumber(node.pub, pub),
-  setHide: (on) => node.setHide(on === true), privacy: () => node.privacy.view(), setPrivacy: (o) => node.privacy.choose(o), trustPerson: (pub, on) => node.privacy.trust(pub, on === true), friendServer: (id) => node.privacy.friendServer(id), acceptAll: () => node.privacy.acceptAll(), letIn: (pub, srv) => node.privacy.letIn(pub, srv), refuseJoin: (pub, srv) => node.privacy.refuse(pub, srv),
+  setHide: (on) => node.setHide(on === true), setPresence: (mode) => node.setPresence(mode), privacy: () => node.privacy.view(), setPrivacy: (o) => node.privacy.choose(o), trustPerson: (pub, on) => node.privacy.trust(pub, on === true), friendServer: (id) => node.privacy.friendServer(id), acceptAll: () => node.privacy.acceptAll(), letIn: (pub, srv) => node.privacy.letIn(pub, srv), refuseJoin: (pub, srv) => node.privacy.refuse(pub, srv),
   joinVoice: (srv, ch, o) => node.voice.join(srv, ch, o ?? {}), leaveVoice: () => node.voice.leave(), kickVoice: (srv, pub) => node.voice.kick(srv, pub), voiceState: (m, d) => node.voice.state(m, d),
   appSettings: showLook, setAppSettings: setLook, saveBackup, openBackup, restoreBackup: restore, safeFound, useSafe, lastBackup: () => store.get('backup', 0),
   addPc: () => node.devices.newCode(), stopAddPc: () => node.devices.stopCode(), usePc: (code, sure) => { if (node.srv.size && !sure) throw shown('This PC already has an account with servers.'); node.devices.use(code); }, dropPc: () => { node.devices.drop(); node.devices.take = null; changed(); }, removePc: (id) => node.devices.remove(id), namePc: (name) => node.devices.rename(name), leavePc: () => node.devices.leave(),
@@ -297,6 +298,7 @@ const CALLS = {
   sources: async () => {
     if (testing && process.env.P2PCHAT_SOURCES) return JSON.parse(process.env.P2PCHAT_SOURCES); // made-up screens, so a test never captures the real ones
     if (WAYLAND) return [{ id: 'portal', portal: true, black: '', screen: true, name: 'What you chose', pic: '', icon: '' }];
+    if (family) await noFrame();
     const l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }), own = win.getMediaSourceId(), screens = l.filter((x) => x.id.startsWith('screen')), films = new Map((await windows()).map((w) => [w.id, service(w.title, w.kind)]));
     return l.filter((x) => x.id !== own && x.name !== 'NVIDIA GeForce Overlay' && (x.id.startsWith('screen') || !x.thumbnail.isEmpty())).map((x) => { const n = screens.indexOf(x); const black = n < 0 ? films.get(Number(x.id.split(':')[1])) ?? '' : ''; return { id: x.id, black, screen: n >= 0, name: n < 0 ? x.name : screens.length > 1 ? `Screen ${n + 1}` : 'Whole screen', pic: black || x.thumbnail.isEmpty() ? '' : 'data:image/jpeg;base64,' + x.thumbnail.toJPEG(82).toString('base64'), icon: n < 0 && x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }; });
   },
@@ -401,6 +403,7 @@ app.whenReady().then(async () => {
   // Only what was picked in the app's own list is captured, once. The sound is everything this PC plays, without Yapyard itself, so friends never hear themselves.
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     const pick = source; source = null; if (!pick || req.frame !== win?.webContents.mainFrame) return cb({});
+    if (family) await noFrame();
     const s = (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } }).catch(() => [])).find((x) => x.id === pick.id || pick.id === 'portal');
     cb(s ? { video: s, ...(pick.sound && req.audioRequested ? { audio: 'loopbackWithoutChrome' } : {}) } : {});
   });
@@ -413,7 +416,7 @@ app.whenReady().then(async () => {
     return app.exit(1);
   }
   sounds = new Sounds(store, path.join(dir, 'sounds'));
-  notes = new Notes({ prefs: look, away: () => !win?.isFocused() || !!node?.lock.shut, show: (n) => notify(node?.lock.shut || look().privateScreen ? { ...n, title: 'Yapyard', body: 'New messages' } : n) }); // locked: no names, no text
+  notes = new Notes({ prefs: () => node?.presence === 'dnd' ? { ...look(), notify: false } : look(), away: () => !win?.isFocused() || !!node?.lock.shut, show: (n) => notify(node?.lock.shut || look().privateScreen ? { ...n, title: 'Yapyard', body: 'New messages' } : n) }); // locked: no names, no text
   let key;
   try { key = await identity(dir); } catch (e) {
     console.error(e);
@@ -429,7 +432,7 @@ app.whenReady().then(async () => {
     data: (srv, peer, r, data) => new Promise((done) => { const id = ++sendings; sending.set(id, done); tell('net', { k: 'data', srv, peer, r, data, id }); }) };
   // Tests choose how a copy connects; a real install asks the person first (privacy.jsx).
   if (testing && ['hidden', 'direct'].includes(process.env.P2PCHAT_MODE) && !store.get('privacy', {}).mode) store.set('privacy', { ...store.get('privacy', {}), mode: process.env.P2PCHAT_MODE });
-  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 },
+  node = new Node({ store, net, onChange: changed, onNews: (srv, name, l) => { notes.add(srv, name, l); const p = look(); if (node.presence !== 'dnd' && l.some((m) => m.dm) && p.sound && p.ping && !p.mute.includes(srv)) tell('chime', srv); }, identity: key, files: { dir: path.join(dir, 'files'), saveDir: () => prefs().dir, auto: () => prefs().auto, days: () => prefs().days, room: () => prefs().room * 2 ** 30 },
     devices: { name: testing ? profile || 'Test PC' : os.hostname(), copy: () => pack(everything()), adopt: async (b, pc) => moveIn(await unpack(b), pc), wipe: moveOut, added: (name) => notify(node.lock.shut || look().privateScreen || !look().text ? { title: 'Yapyard', body: 'Review My devices in Settings.' } : { title: 'A new PC uses your account', body: `${name} now has your servers and chats. Not yours? Remove it in Settings, My devices.` }) } });
   protocol.handle('yapfile', (req) => serve(node.files, req));
 

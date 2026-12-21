@@ -83,5 +83,18 @@ export function cut(b, from = 0) {
 export async function add(buf, name, emoji) { const bytes = await pack(buf); await call('addSound', { name, emoji }, bytes); await load(); }
 export const change = async (id, o) => { await call('changeSound', id, o); await load(); };
 export const drop = async (id) => { await call('dropSound', id); ready.delete(id); await load(); };
+/** The name of a sound, from its file. */
+export const nameOf = (f) => [...f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ')].slice(0, LIMIT.name).join('');
+let count = 0;
+/** Reads several files, one after the other. Only the ten seconds that are used stay in memory. `had` is how many wait already. */
+export async function readMany(files, had = 0, step = () => {}) {
+  const room = Math.max(0, LIMIT.own - now.own.length - had), list = [], bad = [];
+  for (const [i, file] of files.slice(0, room).entries()) { step(i + 1, Math.min(files.length, room)); try { const b = await read(file); list.push({ n: ++count, file, name: nameOf(file), emoji: '🔊', all: b.duration, from: 0, buf: cut(b), err: '' }); } catch (e) { bad.push(`${file.name}: ${e.message}`); } }
+  if (files.length > room) bad.push(`There is room for ${LIMIT.own} sounds, so ${files.length - room} ${files.length - room === 1 ? 'file was' : 'files were'} left out.`); return { list, bad };
+}
+/** The same sound from another start. */
+export const from = async (x, at) => ({ ...x, from: at, buf: cut(await read(x.file), at) });
+/** Adds them all. Returns the ones that did not work, each with its reason. */
+export async function addMany(list) { const left = []; for (const x of list) try { await add(x.buf, x.name, x.emoji); } catch (e) { left.push({ ...x, err: e.message }); } return left; }
 /** For the tests. */
 window.board = { OLD, read, now, set, live, ready, BASIC, play, preview, pack, unpack, sound };

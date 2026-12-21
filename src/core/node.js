@@ -27,6 +27,7 @@ const safeInt = (n) => Number.isSafeInteger(n) && n > 0;
 export const FLOOD = { span: 10_000, most: 1500, joins: 30, rest: 600_000 };
 const oops = (m) => Object.assign(new Error(m), { shown: true });
 
+const STATES = ['away', 'dnd'], stateNo = (x) => x === 1 || x === 2 ? x : 0;
 export class Node {
   constructor({ store, net, onChange = () => {}, onNews = () => {}, now = Date.now, identity, files = {}, devices }) {
     Object.assign(this, { store, net, onNews, now }); this.onChange = (id) => { onChange(id); this.devices?.soon(); };
@@ -109,12 +110,18 @@ export class Node {
 
   /* ---- things the person does ---- */
   /** Appear offline: the people connected to this account are asked not to show it as online. The same on all its devices. */
-  get hide() { return this.store.get('presence', {}).hide === true; }
-  setHide(on) {
-    on = on === true; if (on === this.hide) return; this.store.set('presence', { hide: on });
-    for (const s of this.srv.values()) { for (const [pid, p] of s.peers) if (p.pub) this.send(s, pid, { k: 'seen', hide: on ? 1 : 0 }); }
+  get hide() { return this.presence === 'off'; }
+  setHide(on) { if ((on === true) !== this.hide) this.setPresence(on === true ? 'off' : 'on'); }
+  /** 'on', 'away', 'dnd' (do not disturb: this account's devices stay quiet) or 'off' (appear offline). An older Yapyard shows away and dnd as online. */
+  get presence() { const p = this.store.get('presence', {}); return p.hide === true ? 'off' : STATES.includes(p.mode) ? p.mode : 'on'; }
+  setPresence(mode) {
+    if (!['on', 'off', ...STATES].includes(mode) || mode === this.presence) return; this.store.set('presence', { hide: mode === 'off', ...(STATES.includes(mode) ? { mode } : {}) });
+    for (const s of this.srv.values()) { for (const [pid, p] of s.peers) if (p.pub) this.send(s, pid, { k: 'seen', ...this.seenAs() }); }
     this.onChange();
   }
+  seenAs() { const st = STATES.indexOf(this.presence) + 1; return { hide: this.hide ? 1 : 0, ...(st ? { st } : {}) }; }
+  /** '', 'away' or 'dnd' of a person, from all their devices that are connected in these servers. */
+  stateOf(pub, l) { for (const s of l) for (const x of [s.peers, s.far]) for (const p of x?.values() ?? []) if (p.ok && !p.hide && p.pub === pub && p.st) return STATES[p.st - 1]; return ''; }
   /** `pic` is a new picture, null to take it away, or left out to keep the one there is. */
   setProfile({ name, color, status, pic }) {
     name = cleanName(name); if (!name) throw oops('Enter a name.');
@@ -427,7 +434,7 @@ export class Node {
   /* ---- talking to other copies ---- */
   send(s, peerId, m) { this.net.send(s.info.id, peerId, m); }
   hello(s, peerId) {
-    const m = { k: 'hi', pub: this.pub }; if (this.hide) m.hide = 1;
+    const m = { k: 'hi', pub: this.pub }, as = this.seenAs(); if (as.hide) m.hide = 1; if (as.st) m.st = as.st;
     if (s.info.seed) m.proof = inviteProof(unb64(s.info.seed), s.info.id, this.pub);
     this.send(s, peerId, m);
   }
@@ -457,7 +464,7 @@ export class Node {
     if (m.k === 'hi') {
       // The connection already proved who owns `uid`; the key must match it.
       if (!isPub(m.pub) || userIdOf(m.pub) !== peer.uid) return;
-      peer.pub = m.pub; peer.proof = typeof m.proof === 'string' ? m.proof : null; peer.hide = m.hide === 1;
+      peer.pub = m.pub; peer.proof = typeof m.proof === 'string' ? m.proof : null; peer.hide = m.hide === 1; peer.st = stateNo(m.st);
       return this.greet(s, peerId, peer);
     }
     if (m.k === 'no') {
@@ -479,7 +486,7 @@ export class Node {
     if (m.k === 'dm') return void (peer.ok && !s.info.dm && this.dm.asked(peer.pub));
     if (m.k === 'v') return void (peer.ok && this.voice.receive(s, peer, m));
     if (m.k === 'out') return void (peer.ok && this.voice.kicked(s, peer.pub, m));
-    if (m.k === 'seen') { const h = m.hide === 1; if (peer.hide !== h) { peer.hide = h; s.nearBy = null; this.bridge.soon(s); this.onChange(id); } return; }
+    if (m.k === 'seen') { const h = m.hide === 1, st = stateNo(m.st); if (peer.hide !== h || (peer.st ?? 0) !== st) { peer.hide = h; peer.st = st; s.nearBy = null; this.bridge.soon(s); this.onChange(id); } return; }
     if (m.k === 'near' || m.k === 'pass' || m.k === 'bring' || m.k === 'busy') return void (peer.ok && this.bridge.receive(s, peerId, peer, m));
     if (m.k === 'want' && peer.ok && Array.isArray(m.l)) {
       const l = m.l.slice(0, CHUNK).map((i) => s.st.byId.get(i)).filter((x) => x?.raw).map((x) => [x.id, x.raw]);
@@ -576,7 +583,7 @@ export class Node {
     // Locked: only what the lock screen needs. Messages still arrive and calls go on behind it.
     if (this.lock.shut) return { locked: true, lock: this.lock.view(), me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: '', pic: '' }, ready: !!this.profile, servers: [], dms: [], dm: null, server: null, voice: null, devices: null, privacy: null };
     const servers = [...this.srv.values()].filter((s) => !s.info.dm).map((s) => ({ id: s.info.id, name: s.st.name || s.info.name, pic: picOf(s.st.pic), pending: !!s.info.pending, asking: !!(s.info.pending && s.info.via && this.privacy.mode === 'hidden' && !this.privacy.mutual(s.info.via)), alone: this.privacy.alone(s), unread: s.info.pending ? 0 : [...s.st.channels.values()].reduce((n, c) => n + (this.visible(s, c.id) ? this.unread(s, c.id) : 0), 0) }));
-    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', hide: this.hide, pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), devices: this.devices.view(), privacy: this.privacy.view(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
+    const out = { me: { pub: this.pub, name: this.profile?.name ?? '', color: this.profile?.color ?? 0, status: this.profile?.status ?? '', hide: this.hide, mode: this.presence, state: STATES.includes(this.presence) ? this.presence : '', pic: this.profile?.pic ? idOf(this.profile.pic) : '' }, ready: !!this.profile, servers, dms: this.dm.list(picOf), dm: this.dm.show(), devices: this.devices.view(), privacy: this.privacy.view(), server: null, voice: this.voice.view(), voiceWhy: this.voice.why };
     const s = this.srv.get(id); if (!s || s.info.off) return out; const dm = s.info.dm ? this.dm.who(s) : null;
     const online = new Set([...(this.hide ? [] : [this.pub]), ...[...s.peers.values(), ...s.far.values()].filter((p) => p.ok && !p.hide).map((p) => p.pub)]);
     const channels = [...s.st.channels.values()].filter((c) => this.visible(s, c.id)).sort((a, b) => a.pos - b.pos).map((c) => ({ id: c.id, name: c.name, kind: c.kind, cat: c.cat, topic: c.topic, see: c.see, talk: c.talk, ttl: c.ttl ?? 0, write: s.st.canTalk(this.pub, c.id), unread: this.unread(s, c.id), pings: this.unreadPings(s, c.id), ...(c.kind === 'voice' ? { join: this.voice.may(s, this.pub, c.id), people: this.voice.show(s, c.id), from: this.voice.since(s, c.id) } : {}) }));
@@ -584,13 +591,13 @@ export class Node {
     const list = cur ? (s.st.messages.get(cur.id) ?? []).filter((m) => !m.del) : [];
     for (const m of list.slice(-Math.min(limit, 100))) if (m.f) this.files.want(s, m);
     const rank = s.st.rank(this.pub), tint = (pub) => pub === s.st.owner ? '#f0a868' : s.st.rolesOf(pub).find((r) => r.color)?.color ?? '';
-    const members = [...s.st.members].filter(([, m]) => m.active).map(([pub, m]) => ({ pub, key: personKey(pub), status: m.status ?? '', pic: picOf(m.pic), name: m.name, color: m.color, tint: tint(pub), roles: s.st.rolesOf(pub).map((r) => r.id), below: pub !== s.st.owner && s.st.rank(pub) < rank, owner: pub === s.st.owner, online: online.has(pub), hush: !!m.hush, me: pub === this.pub }))
+    const members = [...s.st.members].filter(([, m]) => m.active).map(([pub, m]) => ({ pub, key: personKey(pub), status: m.status ?? '', pic: picOf(m.pic), name: m.name, color: m.color, tint: tint(pub), roles: s.st.rolesOf(pub).map((r) => r.id), below: pub !== s.st.owner && s.st.rank(pub) < rank, owner: pub === s.st.owner, online: online.has(pub), state: !online.has(pub) ? '' : pub === this.pub ? STATES.includes(this.presence) ? this.presence : '' : this.stateOf(pub, [s]), hush: !!m.hush, me: pub === this.pub }))
       .sort((a, b) => b.owner - a.owner || a.name.localeCompare(b.name));
     const who = {}; for (const [pub, m] of s.st.members) who[pub] = { name: m.name, color: m.color, pic: picOf(m.pic), tint: tint(pub), gone: !m.active };
-    if (dm) { const w = who[dm.pub], m = members.find((x) => x.pub === dm.pub), o = { name: dm.name, color: dm.color, pic: picOf(dm.pic) }; Object.assign(w, o); Object.assign(m, o, { online: dm.online }); }
+    if (dm) { const w = who[dm.pub], m = members.find((x) => x.pub === dm.pub), o = { name: dm.name, color: dm.color, pic: picOf(dm.pic) }; Object.assign(w, o); Object.assign(m, o, { online: dm.online, state: dm.state }); }
     const readers = cur ? members.filter((m) => !m.me && s.st.canSee(m.pub, cur.id)) : [];
     const mine = list.findLast((m) => m.by === this.pub && m.feed === s.feed && !m.o);
-    out.server = { id: s.info.id, name: dm?.name ?? (s.st.name || s.info.name), dm: dm && { pub: dm.pub, name: dm.name, color: dm.color, status: dm.status, online: dm.online }, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, asking: !!(s.info.pending && s.info.via && this.privacy.mode === 'hidden' && !this.privacy.mutual(s.info.via)), alone: this.privacy.alone(s), problem: s.problem, out: this.isOut(s),
+    out.server = { id: s.info.id, name: dm?.name ?? (s.st.name || s.info.name), dm: dm && { pub: dm.pub, name: dm.name, color: dm.color, status: dm.status, online: dm.online, state: dm.state }, pic: picOf(s.st.pic), owner: s.st.owner === this.pub, pending: !!s.info.pending, asking: !!(s.info.pending && s.info.via && this.privacy.mode === 'hidden' && !this.privacy.mutual(s.info.via)), alone: this.privacy.alone(s), problem: s.problem, out: this.isOut(s),
       can: Object.fromEntries(PERMS.map((p) => [p, s.st.can(this.pub, p)])),
       roles: [...s.st.roles.values()].sort((a, b) => b.pos - a.pos).map((r) => ({ id: r.id, name: r.name, color: r.color, perms: [...r.perms], below: r.pos < rank, n: members.filter((m) => r.id === 'all' || m.roles.includes(r.id)).length })), far: new Set([...s.far.values()].map((f) => f.pub)).size, peers: [...s.peers].map(([pid, p]) => ({ id: pid, pub: p.pub, ok: p.ok })),
       channels, channel: cur ?? null, members, who, total: list.length, messages: list.slice(-limit).map((m) => this.show(s, m)),

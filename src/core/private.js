@@ -22,6 +22,8 @@ export class Private {
   face(pub) { let f = null; for (const s of this.servers()) { const m = s.st.members.get(pub); if (m && m.name !== '?' && (!f || (m.active && !f.active))) f = m; } return f; }
   online(pub) { return [...this.node.srv.values()].some((s) => [...s.peers.values()].some((p) => p.ok && !p.hide && p.pub === pub)); }
 
+  state(pub) { return this.node.stateOf(pub, this.node.srv.values()); }
+
   /** The chat with this person, made when there is none yet. */
   ensure(pub) {
     const n = this.node, id = this.idWith(pub), have = n.srv.get(id); if (have) return have;
@@ -57,7 +59,7 @@ export class Private {
   asked(pub) { if (pub === this.node.pub || this.blocked(pub) || (!this.prefs.allow && !this.node.srv.has(this.idWith(pub)))) return; this.ensure(pub); }
 
   /* ---- what the window shows ---- */
-  who(s) { const pub = this.other(s), m = s.st.members.get(pub), f = this.face(pub), known = m && m.name !== '?' && m.said; const x = known ? m : f ?? m; return { pub, name: x?.name && x.name !== '?' ? x.name : s.info.peer?.name || 'Someone', color: x?.color ?? 0, status: x?.status ?? '', pic: m?.pic ?? f?.pic ?? null, online: this.online(pub) }; }
+  who(s) { const pub = this.other(s), m = s.st.members.get(pub), f = this.face(pub), known = m && m.name !== '?' && m.said; const x = known ? m : f ?? m; return { pub, name: x?.name && x.name !== '?' ? x.name : s.info.peer?.name || 'Someone', color: x?.color ?? 0, status: x?.status ?? '', pic: m?.pic ?? f?.pic ?? null, online: this.online(pub), state: this.state(pub) }; }
   list(pic) {
     const n = this.node, out = [];
     for (const s of n.srv.values()) if (s.info.dm && !s.info.off) {
@@ -69,7 +71,7 @@ export class Private {
   }
   /** Everyone who can be written to, for "New message". */
   people(pic) {
-    const all = new Map(); for (const s of this.servers()) for (const [pub, m] of s.st.members) if (m.active && pub !== this.node.pub && !all.has(pub) && !this.blocked(pub)) { const f = this.face(pub); all.set(pub, { pub, name: f?.name ?? m.name, color: f?.color ?? m.color, pic: pic(f?.pic), online: this.online(pub), servers: [] }); }
+    const all = new Map(); for (const s of this.servers()) for (const [pub, m] of s.st.members) if (m.active && pub !== this.node.pub && !all.has(pub) && !this.blocked(pub)) { const f = this.face(pub); all.set(pub, { pub, name: f?.name ?? m.name, color: f?.color ?? m.color, pic: pic(f?.pic), online: this.online(pub), state: this.state(pub), servers: [] }); }
     for (const s of this.servers()) for (const [pub, m] of s.st.members) if (m.active) all.get(pub)?.servers.push(s.st.name || s.info.name);
     return [...all.values()].sort((a, b) => b.online - a.online || a.name.localeCompare(b.name));
   }

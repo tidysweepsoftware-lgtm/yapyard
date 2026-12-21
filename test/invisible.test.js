@@ -24,3 +24,10 @@ test('appear offline holds for someone who connects later', async () => {
   const e = w.person('P4'); e.node.join(a.node.invite(id, 0)); for (let i = 0; i < 80 && V(e, id)?.members.length !== 5; i++) await wait(50); await wait(400);
   assert.equal(on(e, id, 'P3'), false); assert.equal(on(e, id, 'P0'), true);
 });
+test('away and do not disturb: seen directly, through a friend, by someone who connects later, and gone again', async () => {
+  const { w, all: [a, , c, d], id } = await four(), st = (p) => { const m = V(p, id).members.find((x) => x.name === 'P3'); return [m.online, m.state]; };
+  for (const mode of ['away', 'dnd']) { d.node.setPresence(mode); await wait(600); assert.deepEqual(st(a), [true, mode], 'direct'); assert.deepEqual(st(c), [true, mode], 'through a friend'); assert.deepEqual(st(d), [true, mode], 'itself'); assert.equal(d.node.view(id).me.mode, mode); }
+  const e = w.person('P4'); e.node.join(a.node.invite(id, 0)); for (let i = 0; i < 80 && V(e, id)?.members.length !== 5; i++) await wait(50); await wait(400); assert.deepEqual(st(e), [true, 'dnd'], 'later');
+  d.node.setPresence('off'); await wait(600); assert.deepEqual(st(a), [false, '']); assert.deepEqual(st(c), [false, '']); d.node.setPresence('nonsense'); assert.equal(d.node.presence, 'off');
+  d.node.setPresence('on'); await wait(600); assert.deepEqual(st(a), [true, '']); assert.deepEqual(st(c), [true, '']);
+});

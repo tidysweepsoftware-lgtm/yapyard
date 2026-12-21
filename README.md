@@ -60,7 +60,7 @@ The Android app is new (version 0.9). It has chat, private messages, calls, watc
 - **Screen sharing** at 720p, 1080p or 1440p, 30 or 60 fps, with computer sound. Everyone chooses which streams to watch, also several at once. Cameras too. On Windows, paid streaming services like Netflix are black for viewers.
 - **Roles, permissions and private channels.** Private text and voice channels are for the roles and people you choose.
 - **Your own look:** a profile picture, a status and a picture for each server.
-- **Soundboard** with 14 sounds, and room for your own.
+- **Soundboard** with 14 sounds, and room for your own. Add several files at once.
 - **Several PCs, one account:** your PC shows a code that works once and for 24 hours. Type it on the other PC, and your servers,
   private chats, messages and what you have read stay the same on both. They sync directly, whenever both are on.
 - **Reports and community rules:** report a message, a person, a server or a problem. You read the whole report first and send it as your own email. Yapyard keeps no logs. Everybody agrees to the [community rules](https://tidysweepsoftware.com/rules/yapyard) and the [terms of use](https://tidysweepsoftware.com/terms/yapyard) before the first start.
@@ -78,7 +78,7 @@ Since 1.0.20, Yapyard has its own Privacy & Security page in Settings, and every
 - **App lock:** a PIN for this device. While it is locked, notifications show no names or text.
 - **Chats encrypted on your device:** messages, names, server settings and file names are saved encrypted (AES-256-GCM), with a key that Windows, your Linux keyring (when turned on) or Android Keystore keeps for you. A copy of the database alone shows nothing readable.
 - **Disappearing messages:** a timer per chat, 1 hour, 1 day or 7 days after sending. Text and files are erased on every device.
-- **Appear offline:** click your name at the bottom left. You still get messages and calls.
+- **Away, Do not disturb or Appear offline:** click your name at the bottom left. Do not disturb stops notifications and sounds of messages; when you appear offline, you still get messages and calls.
 - **Safer files and screens:** photos lose hidden details such as location before sending, risky file types are never downloaded by themselves, copied codes leave the clipboard after a minute, and the window can be hidden from screen capture.
 - **Flood protection:** a device that sends far more than normal is ignored for 10 minutes.
 

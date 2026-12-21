@@ -4,6 +4,9 @@
 // { x, web: true } is a line that is not true in the version from the Microsoft Store; { x, store: true } one only for it.
 export const KINDS = [['new', 'New'], ['better', 'Better'], ['fixed', 'Fixed']];
 export const NEWS = [
+  { v: '1.0.23', d: '2026-12-21', t: 'Away and Do not disturb, several sounds at once',
+    new: ['**Away and Do not disturb:** click your name at the bottom left. Do not disturb stops notifications and the message sound; unread numbers still count. Friends on an older Yapyard see both as online.', '**Soundboard:** add several sound files at once. Each gets its own name, emoji and Listen button.'],
+    fixed: [{ x: 'A yellow frame appeared around the screen while you shared it. Windows asks once whether Yapyard may turn it off: choose **Yes**.', store: true }, 'In Settings, Soundboard, the names of your sounds stood in the middle of the row.'] },
   { v: '1.0.22', d: '2026-12-21', t: 'Streams between friends work again',
     fixed: ['Between friends on 1.0.20 or 1.0.21, a shared screen or camera stayed black. Voices were not affected.', 'In Privacy & Security, a friend’s profile picture was stretched across the row.'] },
   { v: '1.0.21', d: '2026-12-21', t: 'Friends: one click instead of many trust requests',

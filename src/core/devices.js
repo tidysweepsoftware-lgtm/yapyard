@@ -91,7 +91,7 @@ export class Devices {
   /* ---- the new PC: using a code ---- */
   use(text) {
     const code = readCode(text); if (!code) throw oops('This code is not complete. It has 16 letters and numbers.');
-    this.drop(); this.take = { keys: codeKeys(code), st: 'look', part: 0, n: rid(12) }; this.node.net.join({ srv: this.take.keys.room, topic: this.take.keys.topic });
+    this.drop(); this.take = { code, keys: codeKeys(code), st: 'look', part: 0, n: rid(12) }; this.node.net.join({ srv: this.take.keys.room, topic: this.take.keys.topic });
     this.slow = setTimeout(() => { if (this.take?.st === 'look') { this.take.late = true; this.node.onChange(); } }, SLOW); this.slow.unref?.(); this.node.onChange();
   }
   /** The other device asks for the authenticator code. */
@@ -176,7 +176,7 @@ export class Devices {
     for (const [id, o] of Object.entries(m.srv).slice(0, 2000)) if (/^[\w-]{22}$/.test(id) && obj(o) && num(o.t) && o.t > (me.srv[id]?.t ?? 0) && o.t < this.now() + DAY) { this.follow(id, o); news = true; }
     for (const k of ['profile', 'private', 'trust', 'presence']) if (obj(m[k]) && num(m.t?.[k]) && m.t[k] > (me.t[k]?.t ?? 0) && m.t[k] < this.now() + DAY) try {
       // Whom this account trusts is the same on all its devices: the private meeting places follow at once.
-      if (k === 'profile') n.setProfile(m.profile); else if (k === 'presence') n.setHide(m.presence.hide === true); else if (k === 'trust') { n.store.set('trust', cleanTrust(m.trust)); n.privacy.meetAll(); } else this.follow2(m.private); const v = k === 'profile' ? n.profile : n.store.get(k, null); me.t[k] = { h: idOf(JSON.stringify(v)), t: m.t[k] }; news = true;
+      if (k === 'profile') n.setProfile(m.profile); else if (k === 'presence') n.setPresence(m.presence.hide === true ? 'off' : ['away', 'dnd'].includes(m.presence.mode) ? m.presence.mode : 'on'); else if (k === 'trust') { n.store.set('trust', cleanTrust(m.trust)); n.privacy.meetAll(); } else this.follow2(m.private); const v = k === 'profile' ? n.profile : n.store.get(k, null); me.t[k] = { h: idOf(JSON.stringify(v)), t: m.t[k] }; news = true;
     } catch (e) { console.warn('from my other PC', e.message); }
     if (this.faLearn(m.twofa, m.t?.twofa)) news = true;
     this.save();
