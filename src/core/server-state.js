@@ -121,8 +121,8 @@ export class ServerState {
     }
     if (e.t === 'admit') {
       if (!this.isMember(by) || !isPub(b.who) || !this.inviteOk(b.invite, e.ts) || !this.proofOk(b.invite, b.who, b.proof)) return;
-      const m = this.members.get(b.who);
-      if (m) m.active = true; else this.members.set(b.who, { name: '?', color: 0, active: true, since: e.ts, roles: new Set() });
+      const m = this.members.get(b.who), via = this.invites.get(b.invite).by; // whose invite they came with: the two become friends (core/privacy.js)
+      if (m) { m.active = true; m.via ??= via; } else this.members.set(b.who, { name: '?', color: 0, active: true, since: e.ts, roles: new Set(), via });
       return;
     }
     if (!this.isMember(by)) return;

@@ -4,6 +4,8 @@
 //   'direct': the shared place of each server, as before, plus the private places (so hidden friends still reach us).
 // Until the person has chosen (first start, or the first start after the update), nothing connects at all.
 //
+// Trust (shown as "friends") is mutual and asked for first. Joining with someone's invite makes the two friends: in Hidden
+// after the inviter's yes, in Direct at once. A whole server can be asked at once (trustMany), and all requests accepted at once.
 // Trust is mutual and asked for first. A request never opens a connection: it goes as a locked letter through the public
 // helpers that already help devices find each other (a "mailbox"). Only the person it is for can open it, the sender is
 // proved inside, and the helpers see neither. A connection starts only after both said yes. See SECURITY-PLAN.md.
@@ -75,7 +77,7 @@ export class Privacy {
   /** A letter stays in the outbox, sent again every minute, until the other side says it got it, or for a week. */
   post(to, body) {
     const out = this.node.store.get('outbox', []).filter((x) => x.until > this.node.now() && !(x.to === to && x.body.t === body.t && x.body.srv === body.srv));
-    out.push({ to, body: { ...body, id: rid(8), at: this.node.now() }, until: this.node.now() + WEEK }); this.node.store.set('outbox', out.slice(-MOST)); this.flush();
+    out.push({ to, body: { ...body, id: rid(8), at: this.node.now() }, until: this.node.now() + WEEK }); this.node.store.set('outbox', out.slice(-MOST * 5)); this.flush();
   }
   flush() {
     const now = this.node.now(), out = this.node.store.get('outbox', []).filter((x) => x.until > now); this.node.store.set('outbox', out);
@@ -104,6 +106,32 @@ export class Privacy {
     const l = this.list, t = l[pub] ?? { them: false }; l[pub] = { ...t, me: !!on, at: this.node.now(), name: t.name || this.nameOf(pub) }; if (!on && !t.them) delete l[pub]; this.keep(l);
     this.post(pub, { t: 'trust', on: !!on, name: this.node.profile?.name ?? '', ...(srv ? { srv } : {}) }); this.meetAll(); this.node.onChange();
   }
+  /** Friend requests to many at once (a whole server): one save, one reconnect. Gives how many were asked. */
+  trustMany(pubs) {
+    const l = this.list, me = this.node.pub, name = this.node.profile?.name ?? '', asked = [];
+    for (const pub of new Set(pubs)) { if (!isPub(pub) || pub === me || l[pub]?.me || this.node.dm.blocked(pub)) continue; const t = l[pub] ?? { them: false }; l[pub] = { ...t, me: true, at: this.node.now(), name: t.name || this.nameOf(pub) }; asked.push(pub); }
+    if (!asked.length) return 0; this.keep(l); const now = this.node.now(), out = this.node.store.get('outbox', []).filter((x) => !(asked.includes(x.to) && x.body.t === 'trust'));
+    for (const pub of asked) out.push({ to: pub, body: { t: 'trust', on: true, name, id: rid(8), at: now }, until: now + WEEK });
+    this.node.store.set('outbox', out.slice(-MOST * 5)); this.flush(); this.meetAll(); this.node.onChange(); return asked.length;
+  }
+  /** Friend requests to everyone in a server who is not a friend yet. */
+  friendServer(id) { const s = this.node.srv.get(id); if (!s || s.info.dm) return 0; return this.trustMany([...s.st.members].filter(([, m]) => m.active).map(([pub]) => pub)); }
+  /** Joining with someone's invite makes the two friends, also for joins from before this rule (1.0.21): each side reads
+   *  from the server's history whose invite a member came with, and sends the friend request itself. Once per person,
+   *  so a friend removed later stays removed. Nothing happens before the first-start choice. */
+  inviteFriends(s) {
+    if (!this.mode || s.info.dm || s.info.pending) return 0; const me = this.node.pub, l = this.list, mine = s.st.members.get(me), add = [];
+    if (!mine?.active) return 0; this.done ??= new Set(this.node.store.get('invited', []));
+    for (const [pub, m] of s.st.members) {
+      const other = pub === me ? m.via : m.via === me ? pub : null;
+      if (!other || other === me || this.done.has(other) || !s.st.members.get(other)?.active) continue;
+      this.done.add(other); if (!l[other]?.me) add.push(other);
+    }
+    if (this.done.size !== (this.saved ?? -1)) { this.saved = this.done.size; this.node.store.set('invited', [...this.done].slice(-5000)); }
+    return add.length ? this.trustMany(add) : 0;
+  }
+  /** Says yes to every friend request that waits. */
+  acceptAll() { return this.trustMany(Object.entries(this.list).filter(([, t]) => t.them && !t.me).map(([pub]) => pub)); }
   told(from, on, name) {
     const l = this.list, t = l[from] ?? { me: false }; if (!on && !t.me) { delete l[from]; this.keep(l); this.meetAll(); return this.node.onChange(); }
     l[from] = { ...t, them: on, at: this.node.now(), name: this.nameOf(from) || name || t.name || 'Someone' }; this.keep(l); this.meetAll(); this.node.onChange();
@@ -116,6 +144,8 @@ export class Privacy {
   /** The inviter: a join request waits for a yes. Only a request with a valid, current invite of this device shows. */
   joinAsked(from, b) {
     const s = this.node.srv.get(b.srv); if (!s || s.info.dm || typeof b.proof !== 'string' || !this.node.inviteFits(s, from, b.proof)) return;
+    // Direct: they are already in, and they came with a link of yours, so you become friends without a question.
+    if (this.mode !== 'hidden') { const asks = this.node.store.get('asks', {}); asks[from + '|' + b.srv] = { pub: from, srv: b.srv, name: cleanName(b.name) || 'Someone', at: this.node.now() }; this.node.store.set('asks', asks); return this.letIn(from, b.srv); }
     const asks = this.node.store.get('asks', {}); asks[from + '|' + b.srv] = { pub: from, srv: b.srv, name: cleanName(b.name) || 'Someone', at: this.node.now() }; this.node.store.set('asks', asks); this.node.onChange();
   }
   /** The inviter says yes: both trust each other, and the joiner's place stays open for a day while it is let in. */

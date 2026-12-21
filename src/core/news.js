@@ -1,9 +1,13 @@
 // What every version brought, newest first. The page What's new shows this list, and release.mjs makes the notes for GitHub from its first entry.
 // Write the entry of a version before building it: a test stops a version that has none. Old entries stay for good.
 // An entry: v version, d day, t one line for the folded list, note (optional) and the three lists. A line is text, with **bold** as in the chat.
-// { x, web: true } is a line that is not true in the version from the Microsoft Store.
+// { x, web: true } is a line that is not true in the version from the Microsoft Store; { x, store: true } one only for it.
 export const KINDS = [['new', 'New'], ['better', 'Better'], ['fixed', 'Fixed']];
 export const NEWS = [
+  { v: '1.0.21', d: '2026-12-21', t: 'Friends: one click instead of many trust requests',
+    new: ['**Friends:** trust is now a friends list. Send a friend request with **Add friend** on a name or a profile. When it is accepted, you connect directly, also in Hidden from strangers.', '**Add everyone as friends** in a server’s menu sends a friend request to every member at once.', '**Accept all:** when several friend requests wait, one click accepts them all.', 'A **Friends** page at the top of your private messages shows requests, friends and the requests you sent.'],
+    better: ['People who join a server with your invite become your friends: in Hidden from strangers when you let them in, in Direct right away.', 'This also counts for everyone who joined with your invite before: after the update you become friends by themselves, once. A friend you remove stays removed.'],
+    fixed: [{ x: 'The icon of the Microsoft Store version looked wrong on the taskbar, the desktop and in Start.', store: true }] },
   { v: '1.0.20', d: '2026-12-21', t: 'Privacy & Security: hidden from strangers, 2FA, app lock, encrypted chats',
     new: ['**Privacy & Security** in Settings: choose how Yapyard connects you. **Hidden from strangers** (recommended) connects you directly only to friends you trust; Direct works as before. Every option is explained there.', '**2FA:** adding a new device can also need the 6-digit code from Google Authenticator, with backup codes.', '**App lock:** a PIN for this device. While locked, notifications show no names or text.', '**Your chats are saved encrypted** on this device, with a key that Windows keeps for your user.', '**Disappearing messages:** a timer per chat (1 hour, 1 day or 7 days), counted from when a message is sent.', '**Appear offline:** click your name at the bottom left. Messages and calls still work.', '**Verify identity** in a member’s profile, and trust requests that need a yes from both people.'],
     better: ['Clicking **Sharing** next to a name opens that stream, and joins the call first if you are not in it.', 'Photos you send lose their hidden details (like where they were taken). Risky file types are not downloaded by themselves.', 'The first start explains your security choices, and recommends a VPN.', 'Flood protection: a device that sends far more than normal is ignored for 10 minutes.'],
@@ -59,7 +63,7 @@ export const NEWS = [
     new: ['Text channels, voice channels, cameras, and screen sharing up to 1440p at 60 fps.', 'Files, GIFs, a soundboard, editing, text styles and colors.', 'Roles, private channels, profile and server pictures, and volume for everything you hear.', 'A connection check that fixes common problems by itself, account backup, and the import of a Discord layout.'] },
 ];
 /** The list as this version shows it. `shop`: the version from the Microsoft Store. */
-export const newsFor = (shop) => NEWS.map((e) => ({ ...e, ...Object.fromEntries(KINDS.map(([k]) => [k, (e[k] ?? []).filter((x) => !(shop && x.web)).map((x) => x.x ?? x)])) })).filter((e) => KINDS.some(([k]) => e[k].length));
+export const newsFor = (shop) => NEWS.map((e) => ({ ...e, ...Object.fromEntries(KINDS.map(([k]) => [k, (e[k] ?? []).filter((x) => !(shop && x.web) && !(!shop && x.store)).map((x) => x.x ?? x)])) })).filter((e) => KINDS.some(([k]) => e[k].length));
 /** The notes of one version for its GitHub page. */
 export function notesFor(v) {
   const e = newsFor(false).find((x) => x.v === v); if (!e) return null;

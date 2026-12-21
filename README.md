@@ -71,8 +71,9 @@ The Android app is new (version 0.9). It has chat, private messages, calls, watc
 
 Since 1.0.20, Yapyard has its own Privacy & Security page in Settings, and every option on it is explained in plain words.
 
-- **Hidden from strangers** (the default): only friends you trust connect to you directly, so people you don't know in a server never learn your IP address. Their messages still reach you through those friends. You choose on the first start, before anything connects; **Direct** connects everyone, as before. We also recommend a VPN.
-- **Trust and verify identity:** trust someone from their profile (they say yes too), and compare ten groups of digits to be sure it is really them.
+- **Hidden from strangers** (the default): only your friends connect to you directly, so people you don't know in a server never learn your IP address. Their messages still reach you through your friends. You choose on the first start, before anything connects; **Direct** connects everyone, as before. We also recommend a VPN.
+- **Friends:** add a friend from their name or profile; once they accept, you connect directly. **Add everyone as friends** asks a whole server at once, **Accept all** answers many requests in one click, and people who join with your invite become your friends.
+- **Verify identity:** compare ten groups of digits with a friend to be sure it is really them.
 - **2FA:** adding a new device to your account can also need the 6-digit code from Google Authenticator or a similar app, with backup codes.
 - **App lock:** a PIN for this device. While it is locked, notifications show no names or text.
 - **Chats encrypted on your device:** messages, names, server settings and file names are saved encrypted (AES-256-GCM), with a key that Windows, your Linux keyring (when turned on) or Android Keystore keeps for you. A copy of the database alone shows nothing readable.

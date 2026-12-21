@@ -14,7 +14,8 @@ export function Rail({ v, on, go, menu }) {
     {v.dms.filter((d) => d.unread > 0).slice(0, 5).map((d) => <button key={d.id} class="srv pm" title={d.name} aria-label={`${d.name}, ${d.unread} unread`} onClick={() => go(d.id)} onContextMenu={(e) => menu(e, d)}><Avatar id={d.pub} color={d.color} s={44} /><em>{many(d.unread)}</em></button>)}<hr /></>;
 }
 export function Chats({ v, open, go, menu, shut }) {
-  return <div class="chans dms">{v.dms.map((d) => <div key={d.id} class={`dm ${d.id === open ? 'on' : ''} ${d.unread ? 'un' : ''}`} onContextMenu={(e) => menu(e, d)}><button onClick={() => go(d.id)}><Face p={d} s={36} /><span><b>{d.name}</b><small>{d.last || (d.online ? d.status || 'Online' : 'Offline')}</small></span>{d.unread > 0 ? <em>{many(d.unread)}</em> : <time>{when(d.ts)}</time>}</button><IB icon="x" size={14} label={`Close the chat with ${d.name}`} onClick={() => shut(d)} /></div>)}
+  const req = (v.privacy?.people ?? []).filter((x) => x.them && !x.me).length + (v.privacy?.asks.length ?? 0);
+  return <div class="chans dms"><div class={`dm fr ${!open || open === HOME ? 'on' : ''}`}><button onClick={() => go(HOME)}><span class="fic"><Icon n="friends" s={22} /></span><span><b>Friends</b></span>{req > 0 && <em class="cnt">{many(req)}</em>}</button></div>{v.dms.map((d) => <div key={d.id} class={`dm ${d.id === open ? 'on' : ''} ${d.unread ? 'un' : ''}`} onContextMenu={(e) => menu(e, d)}><button onClick={() => go(d.id)}><Face p={d} s={36} /><span><b>{d.name}</b><small>{d.last || (d.online ? d.status || 'Online' : 'Offline')}</small></span>{d.unread > 0 ? <em>{many(d.unread)}</em> : <time>{when(d.ts)}</time>}</button><IB icon="x" size={14} label={`Close the chat with ${d.name}`} onClick={() => shut(d)} /></div>)}
     {!v.dms.length && <p class="note">No private chats yet.</p>}</div>;
 }
 export function NewMessage({ close, write }) {

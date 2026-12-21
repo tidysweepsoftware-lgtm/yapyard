@@ -191,3 +191,7 @@ code.key{user-select:all;word-break:break-all;font-size:13px}.backup{display:gri
 .inv .shr{cursor:pointer}.inv .shr:hover{text-decoration:underline}
 .ttlb{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border:0;border-radius:6px;background:none;color:var(--mut,#9aa0a6);font:inherit;font-size:12px;cursor:pointer}.ttlb:hover{background:#ffffff12}.ttlb.on{color:#f0a868}
 .field small.hint{display:block;margin-top:6px;opacity:.75;line-height:1.4}
+/* Friends: the first row of private messages, and its page. */
+.dm.fr .fic{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--b3);color:var(--tx);flex:none}.dm.fr b{align-self:center}.dm .cnt{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e5484d;color:#fff;font:700 12px/20px inherit;font-style:normal;text-align:center}
+.main.friends{overflow-y:auto;padding:20px 28px 32px;gap:4px}.friends>*{flex-shrink:0}.fhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.fhead h1{display:flex;align-items:center;gap:10px;margin:0;font-size:22px}
+.friends>.note{color:var(--mu);max-width:72ch;margin:8px 0 6px}.friends h3.sub{display:flex;align-items:center;gap:12px;margin-top:18px}.friends .row.pc{max-width:760px}.friends .row.pc .pbtn{margin:0;flex-wrap:nowrap}.btn.sm{padding:4px 12px;font-size:13px;min-height:0}

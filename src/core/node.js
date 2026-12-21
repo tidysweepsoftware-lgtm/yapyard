@@ -51,7 +51,7 @@ export class Node {
   }
   /** Which meeting places of each server are joined is decided in privacy.js, and nothing before the person chose how. */
   // A new renderer has no rooms, even when the previous page had the same privacy policy.
-  start() { this.privacy.met.clear(); this.privacy.meetAll(); this.privacy.start(); this.devices.start(); this.byes(); clearInterval(this.ttlTimer); this.ttlTimer = setInterval(() => this.expire(), 15_000); this.ttlTimer.unref?.(); this.expire(); }
+  start() { this.privacy.met.clear(); for (const s of this.srv.values()) this.privacy.inviteFriends(s); this.privacy.meetAll(); this.privacy.start(); this.devices.start(); this.byes(); clearInterval(this.ttlTimer); this.ttlTimer = setInterval(() => this.expire(), 15_000); this.ttlTimer.unref?.(); this.expire(); }
   /** Disappearing messages whose time is up are erased here and from the file. */
   expire() { for (const s of this.srv.values()) if (s.st.expire() || s.st.erased.length) { for (const gone of s.st.erased.splice(0)) { this.store.setText(s.info.id, gone, null); this.files?.sweepSoon(); } this.onChange(s.info.id); } }
   /** Disappearing messages for a text channel or a private chat: 0 (off) or one of TTLS, in seconds. Messages already written keep their time. */
@@ -563,7 +563,7 @@ export class Node {
     this.changed(s);
   }
   changed(s) {
-    this.privacy.meet(s); // who is a member decides the private meeting places
+    this.privacy.inviteFriends(s); this.privacy.meet(s); // who is a member decides the private meeting places
     for (const [id, p] of s.peers) if (p.ok && !s.st.isMember(p.pub)) { p.ok = false; p.voice = null; p.told = ''; this.send(s, id, { k: 'no', why: 'out' }); }
     this.bridge.look(s); this.voice.check(s); if (this.voice.me?.srv === s.info.id) this.voice.tell(s);
     if (s.st.keys.size) this.soon(s, 'keys', 200 + Math.random() * 1500, () => this.shareKeys(s));

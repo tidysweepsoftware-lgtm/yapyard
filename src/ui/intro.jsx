@@ -24,7 +24,7 @@ const PAGES = [
   ['Chat', 'For everything that does not need a call.', ['Pictures, files and GIFs, just drag them in', 'Reactions, mentions and pinned messages', 'YouTube links play right in the chat', 'Private messages between two people'], Chat],
   ['Your own place', 'Make a server for your friends and set it up the way you like.', ['Text and voice channels with your own names', 'Private channels only some can see', 'Roles decide who may do what', 'Copies channels and roles from your Discord server'], Place],
   ['It stays between you', 'Yapyard connects your PCs directly and encrypted.', ['No email, no password, no tracking', 'Your messages are on your PCs, not with a company', 'One account on several PCs, added with a code', 'Friends reach you while Yapyard is open, also beside the clock'], Own],
-  ['Your security', 'Please check Settings, Privacy & Security now and choose what fits you.', ['Hidden from strangers: only friends you trust connect to you directly', '2FA: adding a new device needs a code from Google Authenticator on your phone', 'App lock: a PIN when Yapyard opens', 'We strongly recommend a VPN: it hides where you are from everyone'], Safe],
+  ['Your security', 'Please check Settings, Privacy & Security now and choose what fits you.', ['Hidden from strangers: only your friends connect to you directly', '2FA: adding a new device needs a code from Google Authenticator on your phone', 'App lock: a PIN when Yapyard opens', 'We strongly recommend a VPN: it hides where you are from everyone'], Safe],
 ];
 export const askIntro = () => dispatchEvent(new Event('intro'));
 export function Intro({ done, privacy }) {
