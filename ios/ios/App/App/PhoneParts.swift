@@ -14,7 +14,7 @@ class PhoneController: CAPBridgeViewController {
     }
 }
 
-private func method(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name: name, returnType: CAPPluginReturnPromise) }
+private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name: name, returnType: CAPPluginReturnPromise) }
 
 /* ---- calls ---- */
 /// start({ mic }) puts the phone's sound in call mode, so a call goes on with the screen locked (with "audio" in
@@ -23,7 +23,7 @@ private func method(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name: n
 @objc(CallPlugin)
 class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CallPlugin", jsName = "Call"
-    let pluginMethods = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(method)
+    let pluginMethods: [CAPPluginMethod] = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(promised)
     private var inCall = false, chosen: String?
     private var audio: AVAudioSession { .sharedInstance() }
 
@@ -127,7 +127,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
 @objc(StreamPlugin)
 class StreamPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "StreamPlugin", jsName = "Stream"
-    let pluginMethods = ["network", "pip", "full"].map(method)
+    let pluginMethods: [CAPPluginMethod] = ["network", "pip", "full"].map(promised)
     private let watch = NWPathMonitor()
 
     override func load() {
@@ -153,7 +153,7 @@ class StreamPlugin: CAPPlugin, CAPBridgedPlugin {
 @objc(WebPlugin)
 class WebPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "WebPlugin", jsName = "Web"
-    let pluginMethods = ["lookup", "get"].map(method)
+    let pluginMethods: [CAPPluginMethod] = ["lookup", "get"].map(promised)
     private let pool = DispatchQueue(label: "yapyard.web", attributes: .concurrent)
 
     @objc func lookup(_ call: CAPPluginCall) {
@@ -212,7 +212,7 @@ private final class PageReader: NSObject, URLSessionDataDelegate {
 @objc(DeviceKeyPlugin)
 class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "DeviceKeyPlugin", jsName = "DeviceKey"
-    let pluginMethods = ["create", "open"].map(method)
+    let pluginMethods: [CAPPluginMethod] = ["create", "open"].map(promised)
     private static let name = "yapyard.account.wrap.v1"
     private struct Fault: Error {}
 
@@ -249,7 +249,7 @@ class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin {
 @objc(PrivateCopyPlugin)
 class PrivateCopyPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "PrivateCopyPlugin", jsName = "PrivateCopy"
-    let pluginMethods = ["copy"].map(method)
+    let pluginMethods: [CAPPluginMethod] = ["copy"].map(promised)
     @objc func copy(_ call: CAPPluginCall) {
         guard let t = call.getString("text"), !t.isEmpty, t.count <= 16384 else { call.reject("Cannot copy this text."); return }
         DispatchQueue.main.async {
