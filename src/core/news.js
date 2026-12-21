@@ -4,6 +4,8 @@
 // { x, web: true } is a line that is not true in the version from the Microsoft Store; { x, store: true } one only for it.
 export const KINDS = [['new', 'New'], ['better', 'Better'], ['fixed', 'Fixed']];
 export const NEWS = [
+  { v: '1.0.22', d: '2026-12-21', t: 'Streams between friends work again',
+    fixed: ['Between friends on 1.0.20 or 1.0.21, a shared screen or camera stayed black. Voices were not affected.', 'In Privacy & Security, a friend’s profile picture was stretched across the row.'] },
   { v: '1.0.21', d: '2026-12-21', t: 'Friends: one click instead of many trust requests',
     new: ['**Friends:** trust is now a friends list. Send a friend request with **Add friend** on a name or a profile. When it is accepted, you connect directly, also in Hidden from strangers.', '**Add everyone as friends** in a server’s menu sends a friend request to every member at once.', '**Accept all:** when several friend requests wait, one click accepts them all.', 'A **Friends** page at the top of your private messages shows requests, friends and the requests you sent.'],
     better: ['People who join a server with your invite become your friends: in Hidden from strangers when you let them in, in Direct right away.', 'This also counts for everyone who joined with your invite before: after the update you become friends by themselves, once. A friend you remove stays removed.'],

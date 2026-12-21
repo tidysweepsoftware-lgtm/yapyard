@@ -76,7 +76,9 @@ async function join({ srv, topic, pairs = [] }) {
     const subOf = (peer) => [...r.subs.values()].find((x) => x.room?.getPeers()[peer]);
     const via = (n) => ({ send: (m, o = {}) => { const x = subOf(o.target); return x ? x[n].send(m, o) : Promise.resolve(); } });
     r.room = {
-      getPeers: () => Object.assign({}, ...[...r.subs.values()].filter((x) => x.room).map((x) => x.room.getPeers())),
+      // The same device can be in two places (the shared one and a private one): the first place it is in counts everywhere,
+      // for sending (subOf) and for the connection (pcOf), so the quality of a stream is set on the line that carries it.
+      getPeers: () => { const o = {}; for (const x of r.subs.values()) if (x.room) for (const [id, p] of Object.entries(x.room.getPeers())) o[id] ??= p; return o; },
       addStream: (st, o) => subOf(o.target)?.room.addStream(st, o) ?? Promise.reject(new Error('no line')),
       removeStream: (st, o) => subOf(o.target)?.room.removeStream(st, o),
       replaceTrack: (a, b, o) => subOf(o.target)?.room.replaceTrack(a, b, o),
