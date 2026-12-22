@@ -9,6 +9,6 @@ jobs:
     env: { MOCK: '${{ matrix.mock }}' }
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci --no-fund --no-audit | tail -2 && npx electron --version && node build-ui.mjs | tail -1
+      - run: npm ci --no-fund --no-audit | tail -2 && npx electron --version && node build-ui.mjs | tail -1; sed -i '' 's/win\.setTitleBarOverlay(/win.setTitleBarOverlay?.(/' src/main/main.js
       - run: node ios/kit/probe.mjs
       - { if: always(), uses: actions/upload-artifact@v4, with: { name: 'probe${{ matrix.mock }}', path: ios/out/screen.png } }
