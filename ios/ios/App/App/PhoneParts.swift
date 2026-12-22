@@ -76,9 +76,14 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
         guard call.getBool("mic") == true, audio.recordPermission == .undetermined else { DispatchQueue.main.async(execute: go); return }
         audio.requestRecordPermission { _ in DispatchQueue.main.async(execute: go) }
     }
+    /// Video chat and "default to speaker" always lead back to the loudspeaker, so the earpiece needs the setup of a phone call.
+    private func sound(toEar ear: Bool) throws {
+        let mode: AVAudioSession.Mode = ear ? .voiceChat : .videoChat, options: AVAudioSession.CategoryOptions = ear ? [.allowBluetooth, .allowBluetoothA2DP, .mixWithOthers] : [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers]
+        if audio.category != .playAndRecord || audio.mode != mode || audio.categoryOptions != options { try audio.setCategory(.playAndRecord, mode: mode, options: options) }
+    }
     private func take() throws {
         // The web view has a sound session of its own. Mixing keeps the two from interrupting each other.
-        try audio.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers])
+        try sound(toEar: chosen == "earpiece")
         try audio.setActive(true)
         // The page's sound runs in processes of its own. This silent one belongs to the app, so iOS does not put the app to sleep in a call.
         if silence == nil { silence = try? AVAudioPlayer(data: Self.nothing()); silence?.numberOfLoops = -1 }
@@ -133,6 +138,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
         let want = chosen.flatMap { have.contains($0) ? $0 : nil } ?? ["bluetooth", "usb", "wired", "speaker"].first(where: have.contains) ?? "speaker"
         do {
             let input = (audio.availableInputs ?? []).first { want == "speaker" || want == "earpiece" ? $0.portType == .builtInMic : Self.kind($0.portType) == want }
+            try sound(toEar: want == "earpiece")
             if let input { try audio.setPreferredInput(input) }
             try audio.overrideOutputAudioPort(want == "speaker" ? .speaker : .none)
         } catch { CAPLog.print("call route", error.localizedDescription) }
