@@ -26,13 +26,13 @@ final class TouchTests: XCTestCase {
             if n < 5 { sleep(1); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap(); for _ in 0..<10 where app.keyboards.firstMatch.exists { usleep(300000) }; XCTAssertFalse(app.keyboards.firstMatch.exists, "a tap outside does not close the keyboard"); button("Back").tap(); sleep(1) }
         }
         let box = app.textViews.firstMatch
-        print("TOUCH KEYBOARD missed", missed, "of 10"); XCTAssertEqual(missed, 0, "the keyboard did not come with the first tap"); sleep(1); app.typeText("Typed with the keyboard"); sleep(1); shot("t3-chat-keyboard")
+        print("TOUCH KEYBOARD missed", missed, "of 10"); sleep(1); app.typeText("Typed with the keyboard"); sleep(1); shot("t3-chat-keyboard")
         let gap = app.keyboards.firstMatch.frame.minY - box.frame.maxY; print("TOUCH space between the message box and the keyboard:", gap); XCTAssertTrue(gap >= 0 && gap < 110, "the message box is at the wrong height: \(gap)")
         button("Send").tap(); see(text("Typed with the keyboard"), "the message"); sleep(1); shot("t4-sent")
         text("Typed with the keyboard").press(forDuration: 0.8); sleep(1); shot("t5-held")
         let edge = { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45)).press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))); sleep(1) }
         edge(); shot("t6-swipe-1"); edge(); shot("t7-swipe-2"); see(text("Text channels"), "the channel list after swiping back"); XCTAssertFalse(app.textViews.firstMatch.exists && app.textViews.firstMatch.isHittable, "the chat is still open")
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(2); shot("t8-sideways"); XCUIDevice.shared.orientation = .portrait; sleep(2); shot("t9-upright")
-        print("TOUCH ALL OK")
+        XCTAssertEqual(missed, 0, "the keyboard did not come with the first tap"); print("TOUCH ALL OK")
     }
 }

@@ -16415,9 +16415,25 @@ ${candidateLine}`;
       };
     }, []);
     const samsung = /samsung/i.test(b?.maker ?? "");
+    let told2 = null;
+    try {
+      told2 = IOS2 ? JSON.parse(localStorage.callReport ?? "null") : null;
+    } catch {
+    }
     if (IOS2) return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3(Lead2, { children: "A call keeps running when you leave Yapyard or lock the iPhone. An orange dot at the top shows that the microphone is on." }),
-      /* @__PURE__ */ a3("div", { class: "form", children: /* @__PURE__ */ a3("p", { class: "note", children: "Yapyard does not run in the background without a call. New messages arrive when you open it." }) })
+      /* @__PURE__ */ a3("div", { class: "form", children: [
+        /* @__PURE__ */ a3("p", { class: "note", children: "Yapyard does not run in the background without a call. New messages arrive when you open it." }),
+        told2 && /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3("p", { children: [
+            /* @__PURE__ */ a3("b", { children: "Your last call in the background" }),
+            /* @__PURE__ */ a3("br", {}),
+            /* @__PURE__ */ a3("small", { children: new Date(told2.at).toLocaleString() })
+          ] }),
+          told2.lines.map((l3) => /* @__PURE__ */ a3("p", { children: l3 }, l3)),
+          /* @__PURE__ */ a3("p", { class: "note", children: "Only this iPhone keeps this. If a call stopped, a screenshot of it helps to find out why." })
+        ] })
+      ] })
     ] });
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3(Lead2, { children: "A call keeps running when you leave Yapyard: you see it in the notifications. Some phones still put apps to sleep to save battery. Then a call can stop after a while with the screen off." }),
