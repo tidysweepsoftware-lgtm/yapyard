@@ -58,6 +58,10 @@ jobs:
       - name: Wait for the build
         timeout-minutes: 9
         run: until gh run download ${{ github.run_id }} -R ${{ github.repository }} -n apps 2>/dev/null; do sleep 5; done; tar xzf apps.tgz
+      - name: Make the app that plays sound beside a call
+        if: matrix.part == 'pc'
+        timeout-minutes: 3
+        run: bash kit/music/build.sh
       - name: Self-test
         if: matrix.part == 'pc'
         timeout-minutes: 4
