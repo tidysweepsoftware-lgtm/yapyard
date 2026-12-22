@@ -26,6 +26,9 @@ await part('a call both ways', async () => {
   const now = async () => JSON.stringify(await js('({ problem: yap.voice.now.problem, noise: yap.voice.now.noise, talking: [...yap.voice.now.talking].length, mic: window.fakeMic?.state, outs: yap.calls.outputs?.() })'));
   try { await until(async () => await pc.js(`[...sound.now.talking].includes(${JSON.stringify(ph)})`) && await js(`[...yap.voice.now.talking].includes(${JSON.stringify(me)})`), 30000, 'both to hear each other'); } catch (e) { throw new Error(`${e.message}; phone ${await now()}; PC hears ${await pc.js('sound.now.talking.size')}`); } say('     ', await now());
 });
+await part('speaker and earpiece', async () => {
+  const use = async (kind) => { const r = await js(`Capacitor.nativePromise('Call', 'use', { kind: '${kind}' })`); await sleep(500); return [kind, r.now, (await js(`Capacitor.nativePromise('Call', 'outputs', {})`)).now]; }, got = [await use('earpiece'), await use('speaker')]; say('      chosen, answered, now:', JSON.stringify(got)); for (const [want, , now] of got) assert.equal(now, want);
+});
 await part('watch a stream', async () => {
   await pc.js(`navigator.mediaDevices.getDisplayMedia = async () => { const c = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }), g = c.getContext('2d'); let n = 0; setInterval(() => { n++; g.fillStyle = 'hsl(' + (n * 3 % 360) + ',60%,35%)'; g.fillRect(0, 0, 1920, 1080); g.fillStyle = '#fff'; g.font = '160px sans-serif'; g.fillText('Test picture ' + n, 200, 600); }, 33); return c.captureStream(30); }`);
   await pc.js(`video.share({ id: 'window:999999:0', name: 'Test picture' }, { h: 1080, fps: 30, sound: false })`); await sees('LIVE', 30000); await sleep(500); shot('07-live'); await tap("Watch PC Tester's screen");
@@ -33,7 +36,7 @@ await part('watch a stream', async () => {
 });
 await part('the call goes on behind another app', async () => {
   // Apple's own microphone recording cannot go on in the simulator: its sound process lacks the right to show the microphone sign there (a real iPhone's has it). A stand-in microphone checks all the rest.
-  const tone = `navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(), o = c.createOscillator(), to = c.createMediaStreamDestination(); o.frequency.value = 330; o.connect(to); o.start(); return to.stream; }; sound.restart(); 1`; // a page in the background looks only about once a second and would miss the PC's short beeps
+  const tone = `{ const c = sound.ctx(), o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.3; o.frequency.value = 330; o.connect(g); g.connect(sound.chain().dest); o.start(); } 1`; // a page in the background looks only about once a second and would miss the PC's short beeps
   await js('t.fake()'); await js('yap.voice.restart()'); await pc.js(tone); const heard = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { if (await f().catch(() => false)) return true; await sleep(200); } return false; };
   const ph = (await host('view')).me.pub, both = async () => [await heard(() => pc.js(`[...sound.now.talking].includes(${JSON.stringify(ph)})`), 5000), await heard(() => js(`[...yap.voice.now.talking].includes(${JSON.stringify(me)})`, 3000), 5000)], health = () => js('yap.voice.health()', 5000);
   await sleep(2000); say('      in front [PC hears phone, phone hears PC]', await both(), JSON.stringify(await health())); sim('launch', PHONE, 'com.apple.Preferences'); await until(() => js(`document.hidden`, 3000), 40000, 'the page to be hidden'); await sleep(25000); shot('09-behind');
@@ -49,5 +52,6 @@ await part('take the account from the PC with 2FA', async () => {
   await put(code); await sleep(300); await tap('Continue'); await sees('Your account has 2FA on', 120000); await sleep(300); shot('16-asks-2fa'); await put(codeAt(key, step() + 1)); await sleep(200); await tap('Continue');
   await until(async () => { await help(); return (await host('view')).me.pub === me; }, 60000, 'the account'); await sees('Night Gamers', 30000).catch(() => {}); await sleep(1000); shot('17-account-here'); say('     ', await js(`yap.call('view').then((v) => v.me.name + ', ' + v.servers.map((s) => s.name))`));
 });
+await part('save a file', async () => { await js(`(Capacitor.nativePromise('SaveFile', 'save', { name: 'Holiday notes.txt', data: btoa('Hello from Yapyard') }).then((v) => { window.saved = JSON.stringify(v ?? null); }, (e) => { window.saved = 'error ' + (e.message ?? e); }), 1)`); await sleep(4000); shot('18-save'); const r = await js('window.saved ?? "sheet open"'); say('     ', r); assert.ok(!r.startsWith('error'), r); });
 try { say('page log:', (await js('testLog.join(" || ")')).slice(0, 1500)); } catch {}
 console.log(bad ? `FAILED: ${bad} parts` : 'ALL OK'); process.exitCode = bad ? 1 : 0; stop(); try { pc.kill(); } catch {} setTimeout(() => process.exit(), 1500);

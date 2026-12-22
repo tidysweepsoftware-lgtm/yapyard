@@ -22,5 +22,14 @@ EVERY 7 DAYS, AND FOR EVERY NEW TEST VERSION
 Do "Install Yapyard" again with the same Apple ID, over the old one.
 Your chats stay. Do not delete Yapyard first: that deletes its chats too.
 
+WHAT TO TRY FIRST
+1. In a call, lock the iPhone for a minute. Can both sides still hear each other?
+   Then try it with another app open.
+   Settings > Calls in the background shows how that call went.
+   Send a picture of that page if the call stopped.
+2. Take your account over from the PC, with your 2FA code.
+3. Speaker, earpiece and headphones in a call.
+4. Watch a stream. Send and save a picture.
+
 IF YAPYARD CLOSES RIGHT AFTER OPENING, OR ILOADER SHOWS AN ERROR
 Send a picture of it. There is a second program we can use then.
