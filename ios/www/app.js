@@ -13238,6 +13238,19 @@ ${candidateLine}`;
   // android/ui/parts.jsx
   var IOS = window.Capacitor?.getPlatform?.() === "ios";
   var KEEPER = IOS ? "The iPhone\u2019s Keychain" : "Android Keystore";
+  var saveFile = async (src, name2) => {
+    if (!IOS) {
+      Object.assign(document.createElement("a"), { href: src, download: name2 }).click();
+      return;
+    }
+    const b = await (await fetch(src)).blob(), data = await new Promise((ok, no) => {
+      const r3 = new FileReader();
+      r3.onload = () => ok(r3.result.slice(r3.result.indexOf(",") + 1));
+      r3.onerror = () => no(r3.error);
+      r3.readAsDataURL(b);
+    });
+    await window.Capacitor.Plugins.SaveFile.save({ name: name2, data });
+  };
   var privateCopy = (text2) => window.Capacitor.Plugins.PrivateCopy.copy({ text: text2 });
   var call2 = (...a4) => host.call(...a4);
   var Ic = ({ n: n3, s: s3 = 22 }) => /* @__PURE__ */ a3("svg", { class: "ic", width: s3, height: s3, viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ a3("path", { d: P4[n3] }) });
@@ -16521,10 +16534,8 @@ ${candidateLine}`;
     const src = useBlob(f4.st === "here" ? `${srv}/${m3.id}/${f4.i}/f` : "", () => call2("fileBytes", "m", srv, m3.id, f4.i));
     const open5 = () => {
       if (!allowAttachment(f4)) return;
-      if (src) {
-        const a4 = Object.assign(document.createElement("a"), { href: src, download: f4.n });
-        a4.click();
-      } else if (f4.st === "none") tryIt(() => call2("getFile", srv, m3.id, f4.i, false))();
+      if (src) tryIt(() => saveFile(src, f4.n))();
+      else if (f4.st === "none") tryIt(() => call2("getFile", srv, m3.id, f4.i, false))();
     };
     if (!f4.warning && f4.st === "here" && src && kind(f4.t) === "video") return /* @__PURE__ */ a3("video", { class: "pic", style: { aspectRatio: f4.w && f4.l ? `${f4.w}/${f4.l}` : "16/9" }, src, controls: true, preload: "metadata" });
     if (!f4.warning && f4.st === "here" && src && kind(f4.t) === "audio") return /* @__PURE__ */ a3("audio", { src, controls: true, preload: "metadata", style: { marginTop: "6px", width: "100%" } });

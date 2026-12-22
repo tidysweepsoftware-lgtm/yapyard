@@ -9,8 +9,8 @@ await Promise.all([
   build({ entryPoints: [path.join(ui, 'app.jsx')], bundle: true, format: 'iife', platform: 'browser', target, outfile: path.join(www, 'app.js'), define: { SHOP: 'false' }, nodePaths: [path.join(app, 'node_modules')], jsx: 'automatic', jsxImportSource: 'preact', logLevel: 'warning' }),
   build({ entryPoints: [path.join(here, 'kit/trial.js')], bundle: true, format: 'iife', platform: 'browser', target, outfile: path.join(trial, 'trial.js'), logLevel: 'warning' }),
 ]);
-fs.copyFileSync(path.join(ui, 'phone.css'), path.join(www, 'app.css'));
-fs.writeFileSync(path.join(www, 'index.html'), page('<title>Yapyard</title><link rel="stylesheet" href="app.css"></head><body><script src="app.js"></script></body>'));
+fs.writeFileSync(path.join(www, 'app.css'), fs.readFileSync(path.join(ui, 'phone.css'), 'utf8') + '\n' + fs.readFileSync(path.join(here, 'kit/iphone.css'), 'utf8'));
+fs.writeFileSync(path.join(www, 'index.html'), page('<title>Yapyard</title><link rel="stylesheet" href="app.css"></head><body><script>addEventListener("touchstart",()=>{},{passive:true})</script><script src="app.js"></script></body>'));
 fs.copyFileSync(path.join(core, 'node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm'), path.join(www, 'sqlite3.wasm'));
 execFileSync(process.execPath, ['build-ui.mjs'], { cwd: app, stdio: 'ignore' });
 for (const f of ['worklet.js', 'clean.js', 'noise', 'sounds']) fs.cpSync(path.join(app, 'dist-ui', f), path.join(www, f), { recursive: true });

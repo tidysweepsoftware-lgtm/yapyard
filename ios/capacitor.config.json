@@ -2,6 +2,6 @@
   "appId": "com.tidysweepsoftware.yapyard",
   "appName": "Yapyard",
   "webDir": "www",
-  "ios": { "contentInset": "never", "backgroundColor": "#17181c", "limitsNavigationsToAppBoundDomains": false },
+  "ios": { "contentInset": "never", "backgroundColor": "#17181c", "limitsNavigationsToAppBoundDomains": false, "scrollEnabled": false },
   "plugins": { "SystemBars": { "insetsHandling": "css", "style": "DARK" } }
 }

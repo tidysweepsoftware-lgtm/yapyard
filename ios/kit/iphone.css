@@ -1,0 +1,9 @@
+/* Only on the iPhone, after ../android/ui/phone.css. */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;font-family:-apple-system,system-ui,sans-serif}
+*{-webkit-touch-callout:none}
+/* the iPhone zooms the whole page when a field with smaller text gets the cursor */
+input,textarea,select{-webkit-user-select:text;font-size:16px!important}
+/* holding a message opens its menu (Copy is there); the iPhone's own text selection would come at the same moment */
+.m p,.m pre{-webkit-user-select:none;user-select:none}
+.backup code{-webkit-user-select:all}

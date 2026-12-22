@@ -8,7 +8,7 @@ struct CapacitorApp: App {
     var body: some Scene {
         WindowGroup {
             CapacitorView()
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container) // the page goes behind the clock and the home bar, but makes room for the keyboard
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

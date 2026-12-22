@@ -8,10 +8,17 @@ import Security
 import UIKit
 
 /// The page's own controller: Capacitor's, with these parts added.
-class PhoneController: CAPBridgeViewController {
+class PhoneController: CAPBridgeViewController, UIGestureRecognizerDelegate {
     override func capacitorDidLoad() {
-        for p in [CallPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
+        for p in [CallPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin(), SaveFilePlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedBack)); edge.edges = .left; edge.delegate = self; webView?.addGestureRecognizer(edge)
     }
+    /// A swipe from the left edge goes one step back, like Android's back gesture.
+    @objc private func swipedBack(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard g.state == .ended, g.translation(in: view).x > 60 || g.velocity(in: view).x > 500 else { return }
+        webView?.evaluateJavaScript("window.yapBack && window.yapBack()", completionHandler: nil)
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name: name, returnType: CAPPluginReturnPromise) }
@@ -24,12 +31,20 @@ private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name:
 class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CallPlugin", jsName = "Call"
     let pluginMethods: [CAPPluginMethod] = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(promised)
-    private var inCall = false, chosen: String?
+    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0
     private var audio: AVAudioSession { .sharedInstance() }
 
     override func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(leftScreen), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        // The web view may mute the microphone once the app is behind another one or the screen is locked. A call wants it on: asked again a few times.
+        micWatch = webView?.observe(\.microphoneCaptureState, options: [.new]) { [weak self] _, _ in DispatchQueue.main.async { self?.keepMic() } }
+    }
+    @objc private func leftScreen() { tries = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.keepMic() } }
+    private func keepMic() {
+        guard inCall, tries < 5, UIApplication.shared.applicationState == .background, let w = webView, w.microphoneCaptureState == .muted else { return }
+        tries += 1; CAPLog.print("call: the microphone was muted in the background, turning it on again"); w.setMicrophoneCaptureState(.active)
     }
 
     @objc func start(_ call: CAPPluginCall) {
@@ -241,6 +256,27 @@ class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin {
             let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: d), using: Self.key(make: false), authenticating: Data(Self.name.utf8))
             call.resolve(["key": String(decoding: plain, as: UTF8.self)])
         } catch { call.reject("This iPhone could not open this account.") }
+    }
+}
+
+/* ---- received files ---- */
+/// save({ name, data }) opens the iPhone's share sheet for a file: into Files, Photos or another app. The copy for the sheet is removed after it.
+@objc(SaveFilePlugin)
+class SaveFilePlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "SaveFilePlugin", jsName = "SaveFile"
+    let pluginMethods: [CAPPluginMethod] = ["save"].map(promised)
+    @objc func save(_ call: CAPPluginCall) {
+        let name = (call.getString("name") ?? "").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\0", with: "")
+        guard !name.isEmpty, name != ".", name != "..", let d = Data(base64Encoded: call.getString("data") ?? "") else { call.reject("Cannot save this file."); return }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true), file = dir.appendingPathComponent(name)
+        do { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try d.write(to: file, options: .completeFileProtection) } catch { call.reject("Cannot save this file."); return }
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.reject("Cannot save this file."); return }
+            let s = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            s.popoverPresentationController?.sourceView = vc.view; s.popoverPresentationController?.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.maxY - 40, width: 1, height: 1)
+            s.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: dir) }
+            vc.present(s, animated: true) { call.resolve() }
+        }
     }
 }
 

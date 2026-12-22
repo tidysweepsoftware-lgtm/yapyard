@@ -249,3 +249,13 @@ input[type=range]{width:100%;accent-color:var(--ac);margin-top:8px}
 .many{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;padding:10px;background:var(--b2);border-radius:12px}.many>.btn{font-size:22px;padding:0;height:48px}.many>input{min-width:0;width:100%}.many .ib{width:40px;height:40px}.many small{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--mu)}.many small input{flex:1;min-width:0;height:28px;padding:0}.many .err{grid-column:1/-1}
 .dot.away{background:#e0a93b}.av .dot.away{background:#e0a93b}.av .dot.dnd,.pres .dot.dnd{background:#e5484d}.dot.dnd::after{content:'';position:absolute;left:1px;right:1px;top:calc(50% - 1px);height:2px;border-radius:1px;background:#fff}.pres .dot{position:relative;width:12px;height:12px;border-radius:50%;background:var(--gn);flex:none;margin:0 6px}.pres .dot.away{background:#e0a93b}.pres .dot.off{background:#82838c}.pres input{width:22px;height:22px;accent-color:var(--ac);flex:none}.me>button.t{text-align:left;min-width:0}
 .form label.row.pres{flex-direction:row;align-items:center;gap:12px;padding:12px 14px;font-size:inherit;font-weight:400;color:var(--tx)}.pres .t{flex:1;min-width:0;text-align:left}.pres .t small{white-space:normal;overflow:visible}.form>.group{margin:0}.form>.sect{padding:8px 0 0}.form>.note{padding:0!important}.form .pres input{height:22px;padding:0;border:0;background:none}
+
+/* Only on the iPhone, after ../android/ui/phone.css. */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;font-family:-apple-system,system-ui,sans-serif}
+*{-webkit-touch-callout:none}
+/* the iPhone zooms the whole page when a field with smaller text gets the cursor */
+input,textarea,select{-webkit-user-select:text;font-size:16px!important}
+/* holding a message opens its menu (Copy is there); the iPhone's own text selection would come at the same moment */
+.m p,.m pre{-webkit-user-select:none;user-select:none}
+.backup code{-webkit-user-select:all}
