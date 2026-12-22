@@ -4,7 +4,8 @@ on: { workflow_dispatch: {}, push: { branches: [main], paths: ['ios/kit/loop/**'
 permissions: { contents: read }
 jobs:
   loop:
-    runs-on: macos-26
+    runs-on: ${{ matrix.mac }}
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15] } } # whichever is free
     timeout-minutes: 25
     defaults: { run: { working-directory: ios } }
     steps:
@@ -24,4 +25,4 @@ jobs:
         run: xcrun simctl bootstatus "$PHONE" -b | tail -1; bash kit/loop/run.sh 2>&1 | tee out/loop.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: loop, path: ios/out, retention-days: 14 }
+        with: { name: 'loop-${{ matrix.mac }}', path: ios/out, retention-days: 14 }
