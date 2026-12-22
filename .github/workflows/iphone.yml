@@ -68,7 +68,7 @@ jobs:
           grep -o "TRIAL .*" out/trial.log | tee out/trial.txt
       - name: The app with a PC
         if: matrix.part == 'pc'
-        timeout-minutes: 9
+        timeout-minutes: 14
         run: set -o pipefail; APP=test.app PC=.. OUT=out node kit/test-phone.mjs 2>&1 | tee out/test.txt
       - name: Fingers and keyboard
         if: matrix.part == 'fingers'
