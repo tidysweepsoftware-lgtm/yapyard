@@ -14,27 +14,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mkdir -p www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
+      - name: Start the simulator and get the PC app, side by side with the build
+        run: |
+          mkdir -p out
+          PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().filter(x=>/^iPhone/.test(x.name));const p=d.find(x=>x.name==='iPhone 18 Pro Max')??d[0];console.error(p.name);console.log(p.udid)")
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+          (date +%T; xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b; date +%T; touch out/booted) > out/boot.log 2>&1 &
+          (cd .. && npm ci --no-fund --no-audit && node build-ui.mjs && touch ios/out/pc-ready) > out/pc.log 2>&1 &
       - name: Build for the simulator
         timeout-minutes: 8
         run: |
-          set -o pipefail; mkdir -p out
-          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-simulator.log | grep -E "error:|PhoneParts.swift.*warning:|BUILD" 
-      - name: Self-test and pictures
-        timeout-minutes: 12
-        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-simulator.log | grep -E "error:|PhoneParts.swift.*warning:|BUILD"
           APP=dd/Build/Products/Release-iphonesimulator/App.app
           cp -R "$APP" trial.app; rm -rf trial.app/public/*; cp trial/* trial.app/public/
-          for a in trial.app "$APP"; do node -e "const f=process.argv[1]+'/capacitor.config.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.loggingBehavior='production';fs.writeFileSync(f,JSON.stringify(c))" "$a"; codesign -f -s - --preserve-metadata=entitlements "$a"; done
-          PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().filter(x=>/^iPhone/.test(x.name));const p=d.find(x=>x.name==='iPhone 18 Pro Max')??d[0];console.error(p.name);console.log(p.udid)")
-          xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b
-          run() { # name, app, seconds, text that ends it
-            xcrun simctl install "$PHONE" "$2"; xcrun simctl launch --console-pty "$PHONE" "$ID" > "out/$1.log" 2>&1 & L=$!
-            for i in $(seq 1 "$3"); do sleep 1; [ -n "$4" ] && grep -q "$4" "out/$1.log" && break; done
-            xcrun simctl io "$PHONE" screenshot "out/$1.png"; xcrun simctl terminate "$PHONE" "$ID" || true; kill $L 2>/dev/null || true; xcrun simctl uninstall "$PHONE" "$ID"
-          }
-          run trial trial.app 90 "TRIAL done"
-          run app "$APP" 20 ""
-          grep -o "TRIAL .*" out/trial.log | tee out/trial.txt; { echo '```'; cat out/trial.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp -R "$APP" test.app; cp kit/drive-page.js test.app/public/; sed -i '' 's#<body>#<body><script src="drive-page.js"></script>#' test.app/public/index.html
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' test.app/Info.plist
+          for a in trial.app test.app; do node -e "const f=process.argv[1]+'/capacitor.config.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.loggingBehavior='production';fs.writeFileSync(f,JSON.stringify(c))" "$a"; codesign -f -s - --preserve-metadata=entitlements "$a"; done
+      - name: Wait for the simulator and the PC app
+        timeout-minutes: 10
+        run: until [ -f out/booted ] && [ -f out/pc-ready ]; do sleep 2; done; cat out/boot.log; tail -3 out/pc.log
+      - name: Self-test
+        timeout-minutes: 4
+        run: |
+          xcrun simctl install "$PHONE" trial.app; xcrun simctl launch --console-pty "$PHONE" "$ID" > out/trial.log 2>&1 < /dev/null & L=$!
+          for i in $(seq 1 90); do sleep 1; grep -q "TRIAL done" out/trial.log && break; done
+          xcrun simctl io "$PHONE" screenshot out/trial.png; xcrun simctl terminate "$PHONE" "$ID" || true; kill $L 2>/dev/null || true; xcrun simctl uninstall "$PHONE" "$ID"
+          grep -o "TRIAL .*" out/trial.log | tee out/trial.txt
+      - name: The app with a PC
+        timeout-minutes: 9
+        run: set -o pipefail; APP=test.app PC=.. OUT=out node kit/test-phone.mjs 2>&1 | tee out/test.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: simulator, path: ios/out, retention-days: 14 }
