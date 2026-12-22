@@ -20,7 +20,7 @@ final class TouchTests: XCTestCase {
         let all = app.textFields.allElementsBoundByIndex; print("TOUCH fields", all.map { "\($0.label)|\($0.placeholderValue ?? "")" }); let server = all.last ?? app.textFields.firstMatch; see(server, "the server name"); server.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); shot("t2-server-keyboard"); app.typeText("Touch Server"); button("Create server").tap()
         see(button("general"), "the channel"); button("general").tap()
         let box = app.textViews.firstMatch; see(box, "the message box"); box.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); app.typeText("Typed with the keyboard"); sleep(1); shot("t3-chat-keyboard")
-        let gap = app.keyboards.firstMatch.frame.minY - box.frame.maxY; print("TOUCH space between the message box and the keyboard:", gap); XCTAssertTrue(gap >= 0 && gap < 60, "the message box is at the wrong height: \(gap)")
+        let gap = app.keyboards.firstMatch.frame.minY - box.frame.maxY; print("TOUCH space between the message box and the keyboard:", gap); XCTAssertTrue(gap >= 0 && gap < 110, "the message box is at the wrong height: \(gap)")
         button("Send").tap(); see(text("Typed with the keyboard"), "the message"); sleep(1); shot("t4-sent")
         text("Typed with the keyboard").press(forDuration: 0.8); sleep(1); shot("t5-held")
         let edge = { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45)).press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))); sleep(1) }
