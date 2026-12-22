@@ -53,7 +53,7 @@ jobs:
       - name: Get the PC app
         if: matrix.part == 'pc'
         timeout-minutes: 5
-        run: cd .. && npm ci --no-fund --no-audit | tail -2 && node build-ui.mjs | tail -1
+        run: cd .. && npm ci --no-fund --no-audit | tail -2 && npx electron --version && node build-ui.mjs | tail -1
       - name: Wait for the build
         timeout-minutes: 9
         run: until gh run download ${{ github.run_id }} -R ${{ github.repository }} -n apps 2>/dev/null; do sleep 5; done; tar xzf apps.tgz

@@ -15,6 +15,7 @@ final class TouchTests: XCTestCase {
         let name = app.textFields.firstMatch; see(name, "the name field", 60); name.tap()
         see(app.keyboards.firstMatch, "the keyboard"); sleep(1); shot("t1-name-keyboard"); app.typeText("Touch Tester")
         let go = button("Continue"); see(go, "Continue"); XCTAssertTrue(go.isHittable, "Continue is behind the keyboard"); go.tap()
+        see(text("How should Yapyard connect you?"), "the choice how to connect"); sleep(1); let on = button("Continue"); for _ in 0..<4 where !on.isHittable { app.swipeUp() }; on.tap()
         see(button("Add a server"), "home"); button("Add a server").tap(); see(button("Create"), "the add sheet"); sleep(1); button("Create").tap(); sleep(1)
         let server = app.textFields.firstMatch; see(server, "the server name"); server.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); shot("t2-server-keyboard"); app.typeText("Touch Server"); button("Create server").tap()
         see(button("general"), "the channel"); button("general").tap()

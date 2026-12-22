@@ -6,12 +6,24 @@ import CryptoKit
 import Network
 import Security
 import UIKit
+import WebKit
 
 /// The page's own controller: Capacitor's, with these parts added.
 class PhoneController: CAPBridgeViewController, UIGestureRecognizerDelegate {
     override func capacitorDidLoad() {
         for p in [CallPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin(), SaveFilePlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
         let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedBack)); edge.edges = .left; edge.delegate = self; webView?.addGestureRecognizer(edge)
+        if let w = webView { Self.noFieldBar(w) }
+    }
+    /// iOS puts a bar with arrows and a check mark above the keyboard of a web page. An app has none, and the chat needs the room.
+    private static func noFieldBar(_ w: WKWebView) {
+        guard let content = w.scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }), let base = object_getClass(content) else { return }
+        let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+        var made: AnyClass? = NSClassFromString("YapyardContentView")
+        if made == nil, let new = objc_allocateClassPair(base, "YapyardContentView", 0) {
+            class_addMethod(new, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:"); objc_registerClassPair(new); made = new
+        }
+        if let made { object_setClass(content, made) }
     }
     /// A swipe from the left edge goes one step back, like Android's back gesture.
     @objc private func swipedBack(_ g: UIScreenEdgePanGestureRecognizer) {

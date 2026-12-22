@@ -1,0 +1,26 @@
+Yapyard for iPhone (test version)
+
+ONCE, ON THE PC
+1. Install iTunes from the Microsoft Store: https://apple.co/ms
+2. Install iloader: https://iloader.app (the Windows .msi).
+   It signs Yapyard with your own Apple ID, so the iPhone accepts it.
+   Your iCloud on the PC stays as it is.
+
+INSTALL YAPYARD
+1. Connect the iPhone with the USB cable. Unlock it and tap Trust.
+2. Open iloader and sign in with your Apple ID (you type it yourself).
+   A free Apple ID is enough.
+3. Choose your iPhone, then Import IPA, and pick Yapyard.ipa from this folder.
+
+ONCE, ON THE IPHONE
+1. Settings > Privacy & Security > Developer Mode (at the bottom): turn it on.
+   The iPhone restarts. If the switch is not there yet, install Yapyard first.
+2. Settings > General > VPN & Device Management: tap your Apple ID, then Trust.
+3. Open Yapyard.
+
+EVERY 7 DAYS, AND FOR EVERY NEW TEST VERSION
+Do "Install Yapyard" again with the same Apple ID, over the old one.
+Your chats stay. Do not delete Yapyard first: that deletes its chats too.
+
+IF YAPYARD CLOSES RIGHT AFTER OPENING, OR ILOADER SHOWS AN ERROR
+Send a picture of it. There is a second program we can use then.

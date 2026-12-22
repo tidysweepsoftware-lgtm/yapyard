@@ -6,7 +6,7 @@ const say = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padSt
 /** One part of the story: a failure is told with a picture, and the next part still runs. */
 const part = async (name, f) => { try { await f(); say('ok  ', name); return true; } catch (e) { bad++; say('FAIL', name + ':', e.message.split('\n').slice(0, 4).join(' | ')); try { shot('fail-' + name.replace(/\W+/g, '-')); } catch {} try { say('     screen:', (await js('document.body.innerText', 5000)).replace(/\s+/g, ' ').slice(0, 400)); say('     log:', (await js('testLog.splice(0).join(" || ")', 5000)).slice(0, 1200)); } catch {} return false; } };
 const fresh = async () => { stop(); try { sim('uninstall', PHONE, ID); } catch {} sim('install', PHONE, APP); for (const s of ['microphone', 'camera']) try { sim('privacy', PHONE, 'grant', s, ID); } catch {} await launch(); };
-process.env.P2PCHAT_UNSEEN = '1'; process.argv.length = 2; const cwd = process.cwd(); process.chdir(PC); const { Copy } = await import(pathToFileURL(path.join(PC, 'test/copy.mjs')).href), { codeAt, STEP } = await import(pathToFileURL(path.join(PC, 'src/core/totp.js')).href);
+process.env.P2PCHAT_UNSEEN = '1'; process.env.LOCALAPPDATA ??= path.join(OUT, 'pc-local'); // the PC app knows only Windows and Linux process.argv.length = 2; const cwd = process.cwd(); process.chdir(PC); const { Copy } = await import(pathToFileURL(path.join(PC, 'test/copy.mjs')).href), { codeAt, STEP } = await import(pathToFileURL(path.join(PC, 'src/core/totp.js')).href);
 const pc = new Copy('pc', 9393, ['--use-fake-device-for-media-stream', '--mute-audio', '--use-fake-ui-for-media-stream', '--no-sandbox']), call = (n, ...a) => pc.js(`host.call(${JSON.stringify(n)}, ...${JSON.stringify(a)})`);
 let srv, link, ch, lounge, me;
 await Promise.all([
@@ -14,7 +14,7 @@ await Promise.all([
   part('the app starts', async () => { process.chdir(cwd); await fresh(); await sees('Welcome to Yapyard', 30000); await sleep(700); shot('01-welcome'); }),
 ]);
 say('page:', await js('`${innerWidth}x${innerHeight}, top ${getComputedStyle(document.body).getPropertyValue("--top")}, ${document.querySelector("#app")?.dataset.shape}, zoom ${visualViewport.scale}`').catch((e) => e.message));
-await part('name and home', async () => { await type('Your name', 'Phone Tester'); await tap('Continue'); await sees('Messages'); await sleep(500); shot('02-home'); assert.deepEqual(await js('t.wide()'), []); });
+await part('name and home', async () => { await type('Your name', 'Phone Tester'); await tap('Continue'); await sees('How should Yapyard connect you?'); await sleep(300); await tap('Continue'); await until(() => js(`!!t.find('Add a server')`), 15000, 'the home list'); await sleep(500); shot('02-home'); assert.deepEqual(await js('t.wide()'), []); });
 await part('join by invitation', async () => { await tap('Add a server'); await sleep(400); shot('03-add'); await type('Invitation', 'Join me on Yapyard.\n' + link); await tap('Join server'); await until(() => js(`t.has('Text channels') && t.has('general')`), 90000, 'the server'); await sleep(500); shot('04-server'); });
 await part('chat both ways', async () => {
   await tap('general'); await sees('Hi iPhone, welcome to the server', 30000); await type('Message', 'Hello from the iPhone'); await tap('Send');
