@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push: { branches: [main], paths: ['ios/**', .github/workflows/iphone.yml] }
 permissions: { contents: read }
-concurrency: { group: iphone, cancel-in-progress: true }
+# Not in one group: a Mac that hangs would hold up the next build. Each step has its own time limit.
 jobs:
   simulator:
     runs-on: xcode-27
