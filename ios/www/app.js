@@ -11302,7 +11302,7 @@ ${candidateLine}`;
   var IOS = globalThis.Capacitor?.getPlatform?.() === "ios";
   var player = null;
   var awake = () => {
-    if (!ctx) return;
+    if (!ctx || document.hidden) return;
     if (ctx.state !== "running") ctx.resume().catch(() => {
     });
     if (player?.paused) player.play().catch(() => {
@@ -11321,7 +11321,6 @@ ${candidateLine}`;
       player = new Audio();
       player.srcObject = to.stream;
       player.play().catch((e3) => console.warn("player", e3.message));
-      ctx.onstatechange = () => setTimeout(awake, 300);
     } else master.out.connect(ctx.destination);
     mouth = { node: ctx.createMediaStreamDestination(), used: false };
     mouth.node.channelCount = 1;

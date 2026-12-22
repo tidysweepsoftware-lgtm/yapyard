@@ -52,20 +52,19 @@ private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name:
 class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CallPlugin", jsName = "Call"
     let pluginMethods: [CAPPluginMethod] = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(promised)
-    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0, silence: AVAudioPlayer?, toEar: Bool?
+    private var inCall = false, chosen: String?, silence: AVAudioPlayer?, toEar: Bool?
     private var audio: AVAudioSession { .sharedInstance() }
 
     override func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(leftScreen), name: UIApplication.didEnterBackgroundNotification, object: nil)
-        // The web view may mute the microphone once the app is behind another one or the screen is locked. A call wants it on: asked again a few times.
-        micWatch = webView?.observe(\.microphoneCaptureState, options: [.new]) { [weak self] _, _ in DispatchQueue.main.async { self?.keepMic() } }
+        NotificationCenter.default.addObserver(self, selector: #selector(inFront), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
-    @objc private func leftScreen() { tries = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.keepMic() } }
-    private func keepMic() {
-        guard inCall, tries < 5, UIApplication.shared.applicationState == .background, let w = webView, w.microphoneCaptureState == .muted else { return }
-        tries += 1; CAPLog.print("call: the microphone was muted in the background, turning it on again"); w.setMicrophoneCaptureState(.active)
+    /// Another app that plays sound (YouTube, music) takes it from the web view, which cannot share it. Nothing here may take it back while that app
+    /// is in use: the two would stop each other over and over. The call gets its microphone and sound again when Yapyard is opened, or by iOS once the other app is done.
+    @objc private func inFront() {
+        guard inCall else { return }; try? take()
+        if let w = webView, w.microphoneCaptureState == .muted { w.setMicrophoneCaptureState(.active) }
     }
 
     @objc func start(_ call: CAPPluginCall) {
@@ -159,7 +158,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     /// After a phone call or an alarm the sound comes back by itself.
     @objc private func interrupted(_ n: Notification) {
         guard (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) == .ended else { return }
-        DispatchQueue.main.async { if self.inCall { self.toEar = nil; try? self.take(); self.route(); self.tries = 0; self.keepMic() } }
+        DispatchQueue.main.async { if self.inCall { self.toEar = nil; try? self.take(); self.route() } }
     }
 
     /// iPhones have no battery list for apps, so there is nothing to set.
