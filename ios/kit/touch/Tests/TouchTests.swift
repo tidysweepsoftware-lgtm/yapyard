@@ -17,7 +17,7 @@ final class TouchTests: XCTestCase {
         let go = button("Continue"); see(go, "Continue"); XCTAssertTrue(go.isHittable, "Continue is behind the keyboard"); go.tap()
         see(text("How should Yapyard connect you?"), "the choice how to connect"); sleep(1); let on = button("Continue"); for _ in 0..<4 where !on.isHittable { app.swipeUp() }; on.tap()
         see(button("Add a server"), "home"); button("Add a server").tap(); see(button("Create"), "the add sheet"); sleep(1); button("Create").tap(); sleep(1)
-        let server = app.textFields.firstMatch; see(server, "the server name"); server.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); shot("t2-server-keyboard"); app.typeText("Touch Server"); button("Create server").tap()
+        let all = app.textFields.allElementsBoundByIndex; print("TOUCH fields", all.map { "\($0.label)|\($0.placeholderValue ?? "")" }); let server = all.last ?? app.textFields.firstMatch; see(server, "the server name"); server.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); shot("t2-server-keyboard"); app.typeText("Touch Server"); button("Create server").tap()
         see(button("general"), "the channel"); button("general").tap()
         let box = app.textViews.firstMatch; see(box, "the message box"); box.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); app.typeText("Typed with the keyboard"); sleep(1); shot("t3-chat-keyboard")
         let gap = app.keyboards.firstMatch.frame.minY - box.frame.maxY; print("TOUCH space between the message box and the keyboard:", gap); XCTAssertTrue(gap >= 0 && gap < 60, "the message box is at the wrong height: \(gap)")
