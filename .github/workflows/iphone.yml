@@ -1,40 +1,64 @@
-# Builds Yapyard for iPhone on GitHub's Mac: runs the self-test and the real app in the simulator, takes pictures, and packs Yapyard.ipa (unsigned: Sideloadly signs it with the owner's Apple ID).
+# Builds Yapyard for iPhone on GitHub's Macs. "build" packs Yapyard.ipa (unsigned: signed on the owner's PC with their Apple ID) and the simulator's app.
+# "test" starts its simulators meanwhile (that alone takes minutes) and then tests: pc = self-test and the whole app with a PC copy, fingers = real touches and the keyboard.
 name: iPhone
 on:
   workflow_dispatch:
   push: { branches: [main], paths: ['ios/**', .github/workflows/iphone.yml] }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 # Not in one group: a Mac that hangs would hold up the next build. Each step has its own time limit.
+env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj, GH_TOKEN: '${{ github.token }}' }
 jobs:
-  simulator:
+  build:
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 15
     defaults: { run: { working-directory: ios } }
-    env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj }
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
-      - name: Start the simulator and get the PC app, side by side with the build
+      - run: mkdir -p out www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
+      - name: Build for the simulator
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-simulator.log | grep --line-buffered -E "error:|PhoneParts.swift.*warning:|BUILD"
+          mv dd/Build/Products/Release-iphonesimulator/App.app plain.app
+          cp -R plain.app trial.app; rm -rf trial.app/public/*; cp trial/* trial.app/public/
+          cp -R plain.app test.app; cp kit/drive-page.js test.app/public/; sed -i '' 's#<body>#<body><script src="drive-page.js"></script>#' test.app/public/index.html
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' test.app/Info.plist
+          for a in plain.app trial.app test.app; do node -e "const f=process.argv[1]+'/capacitor.config.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.loggingBehavior='production';fs.writeFileSync(f,JSON.stringify(c))" "$a"; codesign -f -s - --preserve-metadata=entitlements "$a"; done
+          tar czf apps.tgz plain.app trial.app test.app
+      - uses: actions/upload-artifact@v4
+        with: { name: apps, path: ios/apps.tgz, retention-days: 1, compression-level: 0 }
+      - name: Build for the iPhone
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-iphone.log | grep --line-buffered -E "error:|BUILD"
+          mkdir Payload; cp -R dd/Build/Products/Release-iphoneos/App.app Payload/; zip -qry out/Yapyard.ipa Payload; ls -la out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone, path: ios/out, retention-days: 14 }
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [pc, fingers] } }
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the simulator
+        timeout-minutes: 9
         run: |
           mkdir -p out
           PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().filter(x=>/^iPhone/.test(x.name));const p=d.find(x=>x.name==='iPhone 18 Pro Max')??d[0];console.error(p.name);console.log(p.udid)")
-          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
-          (date +%T; xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b; date +%T; touch out/booted) > out/boot.log 2>&1 &
-          (cd .. && npm ci --no-fund --no-audit && node build-ui.mjs && touch ios/out/pc-ready) > out/pc.log 2>&1 &
-      - name: Build for the simulator
-        timeout-minutes: 8
-        run: |
-          set -o pipefail
-          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-simulator.log | grep -E "error:|PhoneParts.swift.*warning:|BUILD"
-          APP=dd/Build/Products/Release-iphonesimulator/App.app
-          cp -R "$APP" trial.app; rm -rf trial.app/public/*; cp trial/* trial.app/public/
-          cp -R "$APP" test.app; cp kit/drive-page.js test.app/public/; sed -i '' 's#<body>#<body><script src="drive-page.js"></script>#' test.app/public/index.html
-          plutil -replace NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' test.app/Info.plist
-          for a in trial.app test.app; do node -e "const f=process.argv[1]+'/capacitor.config.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.loggingBehavior='production';fs.writeFileSync(f,JSON.stringify(c))" "$a"; codesign -f -s - --preserve-metadata=entitlements "$a"; done
-      - name: Wait for the simulator and the PC app
-        timeout-minutes: 10
-        run: until [ -f out/booted ] && [ -f out/pc-ready ]; do sleep 2; done; cat out/boot.log; tail -3 out/pc.log
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"; xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b | tail -3
+      - name: Get the PC app
+        if: matrix.part == 'pc'
+        timeout-minutes: 5
+        run: cd .. && npm ci --no-fund --no-audit | tail -2 && node build-ui.mjs | tail -1
+      - name: Wait for the build
+        timeout-minutes: 9
+        run: until gh run download ${{ github.run_id }} -R ${{ github.repository }} -n apps 2>/dev/null; do sleep 5; done; tar xzf apps.tgz
       - name: Self-test
+        if: matrix.part == 'pc'
         timeout-minutes: 4
         run: |
           xcrun simctl install "$PHONE" trial.app; xcrun simctl launch --console-pty "$PHONE" "$ID" > out/trial.log 2>&1 < /dev/null & L=$!
@@ -42,25 +66,17 @@ jobs:
           xcrun simctl io "$PHONE" screenshot out/trial.png; xcrun simctl terminate "$PHONE" "$ID" || true; kill $L 2>/dev/null || true; xcrun simctl uninstall "$PHONE" "$ID"
           grep -o "TRIAL .*" out/trial.log | tee out/trial.txt
       - name: The app with a PC
+        if: matrix.part == 'pc'
         timeout-minutes: 9
         run: set -o pipefail; APP=test.app PC=.. OUT=out node kit/test-phone.mjs 2>&1 | tee out/test.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: simulator, path: ios/out, retention-days: 14 }
-  iphone:
-    runs-on: xcode-27
-    timeout-minutes: 15
-    defaults: { run: { working-directory: ios } }
-    env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj }
-    steps:
-      - uses: actions/checkout@v4
-      - run: mkdir -p www/noise www/sounds && cp -R ../noise/. www/noise/ && cp -R ../sounds/. www/sounds/ && npm ci --no-fund --no-audit && npx cap sync ios
-      - name: Build for the iPhone
-        timeout-minutes: 10
+      - name: Fingers and keyboard
+        if: matrix.part == 'fingers'
+        timeout-minutes: 9
         run: |
-          set -o pipefail; mkdir -p out
-          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build < /dev/null | tee out/build-iphone.log | grep --line-buffered -E "error:|BUILD"
-          mkdir Payload; cp -R dd/Build/Products/Release-iphoneos/App.app Payload/; zip -qry out/Yapyard.ipa Payload; ls -la out
+          (which xcodegen || brew install --quiet xcodegen) > out/touch.log 2>&1; xcodegen generate --quiet -s kit/touch/project.yml
+          xcrun simctl install "$PHONE" plain.app; R=0
+          TEST_RUNNER_OUT="$PWD/out" xcodebuild test -project kit/touch/Touch.xcodeproj -scheme Touch -destination "id=$PHONE" -derivedDataPath dd-touch < /dev/null >> out/touch.log 2>&1 || R=$?
+          grep -E "TOUCH|error:|\*\* TEST" out/touch.log | cut -c1-400 | head -30; exit $R
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: iphone, path: ios/out, retention-days: 14 }
+        with: { name: 'test-${{ matrix.part }}', path: ios/out, retention-days: 14 }

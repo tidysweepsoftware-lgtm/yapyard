@@ -1,0 +1,9 @@
+# Real touches in the simulator, made into a project on the cloud Mac by xcodegen. Dummy is only there because Xcode wants an app beside a test.
+name: Touch
+options: { bundleIdPrefix: com.tidysweepsoftware.touch, deploymentTarget: { iOS: "16.4" } }
+settings: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0", CODE_SIGN_IDENTITY: "-" }
+targets:
+  Dummy: { type: application, platform: iOS, sources: [Dummy] }
+  TouchTests: { type: bundle.ui-testing, platform: iOS, sources: [Tests], dependencies: [{ target: Dummy }] }
+schemes:
+  Touch: { build: { targets: { Dummy: all, TouchTests: [test] } }, test: { targets: [TouchTests] } }
