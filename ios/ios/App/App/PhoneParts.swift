@@ -52,9 +52,7 @@ private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name:
 class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CallPlugin", jsName = "Call"
     let pluginMethods: [CAPPluginMethod] = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(promised)
-    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0, silence: AVAudioPlayer?, report: Timer?, notBefore = Date.distantPast
-    /// How the app holds the call sound. The simulator tests try others: 0 silent player, 1 the same but mixing with other sound, 2 the web view alone, 3 no silent player.
-    private var way = 0
+    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0, silence: AVAudioPlayer?
     private var audio: AVAudioSession { .sharedInstance() }
 
     override func load() {
@@ -64,19 +62,10 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
         // The web view may mute the microphone once the app is behind another one or the screen is locked. A call wants it on: asked again a few times.
         micWatch = webView?.observe(\.microphoneCaptureState, options: [.new]) { [weak self] _, _ in DispatchQueue.main.async { self?.keepMic() } }
     }
-    @objc private func leftScreen() {
-        #if targetEnvironment(simulator)
-        let pause = 9.0 // the tests first look at what happens by itself
-        #else
-        let pause = 1.0
-        #endif
-        tries = 0; notBefore = Date().addingTimeInterval(pause)
-        for n in 0..<5 { DispatchQueue.main.asyncAfter(deadline: .now() + pause + 0.1 + Double(n) * 3) { self.keepMic() } }
-    }
+    @objc private func leftScreen() { tries = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.keepMic() } }
     private func keepMic() {
-        guard inCall, tries < 5, UIApplication.shared.applicationState == .background, Date() > notBefore, let w = webView, w.microphoneCaptureState != .active else { return }
-        tries += 1; print("CALL microphone off in the background, state", w.microphoneCaptureState.rawValue, ", turning it on again")
-        w.setMicrophoneCaptureState(.muted) { w.setMicrophoneCaptureState(.active) { print("CALL microphone now", w.microphoneCaptureState.rawValue) } }
+        guard inCall, tries < 5, UIApplication.shared.applicationState == .background, let w = webView, w.microphoneCaptureState == .muted else { return }
+        tries += 1; CAPLog.print("call: the microphone was muted in the background, turning it on again"); w.setMicrophoneCaptureState(.active)
     }
 
     @objc func start(_ call: CAPPluginCall) {
@@ -88,24 +77,12 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
         audio.requestRecordPermission { _ in DispatchQueue.main.async(execute: go) }
     }
     private func take() throws {
-        defer { watch() }
-        if way == 2 { return }
-        try audio.setCategory(.playAndRecord, mode: .videoChat, options: way == 1 ? [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers] : [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker])
+        // The web view has a sound session of its own. Mixing keeps the two from interrupting each other.
+        try audio.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers])
         try audio.setActive(true)
-        if way == 3 { return }
         // The page's sound runs in processes of its own. This silent one belongs to the app, so iOS does not put the app to sleep in a call.
         if silence == nil { silence = try? AVAudioPlayer(data: Self.nothing()); silence?.numberOfLoops = -1 }
         if silence?.isPlaying != true { silence?.play() }
-    }
-    /// Simulator only: writes down every three seconds how the call is doing.
-    private func watch() {
-        #if targetEnvironment(simulator)
-        if report == nil { report = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            print("CALL way", self.way, "app", UIApplication.shared.applicationState.rawValue, "mic", self.webView?.microphoneCaptureState.rawValue ?? -1, "silence", self.silence?.isPlaying ?? false)
-            self.webView?.evaluateJavaScript("JSON.stringify([document.visibilityState, navigator.audioSession?.type, navigator.audioSession?.state, yap.voice.mixing()?.state, yap.voice.levels(), yap.voice.now.talking.size])") { v, e in print("CALL page", v ?? "-", e?.localizedDescription ?? "") }
-        } }
-        #endif
     }
     /// One second of silence as a WAV file.
     private static func nothing() -> Data {
@@ -117,7 +94,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func update(_ call: CAPPluginCall) { call.resolve() }
     @objc func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            self.silence?.stop(); self.silence = nil; self.report?.invalidate(); self.report = nil
+            self.silence?.stop(); self.silence = nil
             if self.inCall { self.inCall = false; self.chosen = nil; try? self.audio.overrideOutputAudioPort(.none); try? self.audio.setActive(false, options: .notifyOthersOnDeactivation) }
             call.resolve()
         }
@@ -126,9 +103,6 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func use(_ call: CAPPluginCall) {
         let kind = call.getString("kind") ?? ""
         DispatchQueue.main.async {
-            #if targetEnvironment(simulator)
-            if kind.hasPrefix("way") { self.way = Int(kind.dropFirst(3)) ?? 0; call.resolve(); return }
-            #endif
             guard self.kinds().contains(where: { $0.kind == kind }) else { call.reject("This output is not there."); return }
             self.chosen = kind; self.route(); call.resolve(self.state())
         }
@@ -155,7 +129,6 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     /// The person's pick while it is there, else a headset, else the speaker.
     private func route() {
-        if way == 2 { return }
         let have = kinds().map(\.kind)
         let want = chosen.flatMap { have.contains($0) ? $0 : nil } ?? ["bluetooth", "usb", "wired", "speaker"].first(where: have.contains) ?? "speaker"
         do {
@@ -178,7 +151,6 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     /// After a phone call or an alarm the sound comes back by itself.
     @objc private func interrupted(_ n: Notification) {
-        print("CALL interruption", n.userInfo ?? [:])
         guard (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) == .ended else { return }
         DispatchQueue.main.async { if self.inCall { try? self.take(); self.route(); self.tries = 0; self.keepMic() } }
     }

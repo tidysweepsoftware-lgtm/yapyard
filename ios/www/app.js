@@ -4375,12 +4375,12 @@
           onPeerDiscovered?.(peerId, relayId, signalPeer);
           const state3 = peerStates.get(peerId);
           if (state3?.connection.phase === "connected") {
-            const health = getConnectedPeerHealth(state3.connection.peer);
-            if (health === "live") {
+            const health2 = getConnectedPeerHealth(state3.connection.peer);
+            if (health2 === "live") {
               state3.connection.unhealthySince = null;
               return;
             }
-            if (health === "stale") clearConnectedPeer(state3);
+            if (health2 === "stale") clearConnectedPeer(state3);
             else {
               const nowMs = Date.now();
               if (nowMs - (state3.connection.unhealthySince ??= nowMs) < disconnectedPeerGraceMs) return;
@@ -10261,9 +10261,9 @@ ${candidateLine}`;
     });
   };
   var getPublishBlockedResult = (client, isAnnouncement) => {
-    const health = getRelayHealth(client);
-    if (health.phase === "retired" || client.isClosed) return isAnnouncement ? stopAnnouncing : void 0;
-    const remaining = health.phase === "cooldown" ? Math.max(0, health.untilMs - Date.now()) : 0;
+    const health2 = getRelayHealth(client);
+    if (health2.phase === "retired" || client.isClosed) return isAnnouncement ? stopAnnouncing : void 0;
+    const remaining = health2.phase === "cooldown" ? Math.max(0, health2.untilMs - Date.now()) : 0;
     if (remaining > 0 || client.socket?.readyState !== 1) return isAnnouncement ? nextAnnounce(Math.max(steadyAnnounceIntervalMs, remaining)) : void 0;
     return null;
   };
@@ -11215,6 +11215,7 @@ ${candidateLine}`;
     deafen: () => deafen,
     devices: () => devices,
     facts: () => facts,
+    health: () => health,
     hooks: () => hooks,
     join: () => join2,
     leave: () => leave2,
@@ -11662,6 +11663,7 @@ ${candidateLine}`;
     } };
   }
   var mixing = () => ctx;
+  var health = () => room && ctx ? { mixer: ctx.state, mic: !chain?.track ? "none" : chain.track.readyState !== "live" ? "ended" : chain.track.muted ? "muted" : "on", player: player ? !player.paused : null } : null;
   onVoice((srv, peer, stream) => {
     if (stream) streams.set(srv + peer, stream);
     else streams.delete(srv + peer);
