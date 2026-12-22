@@ -52,7 +52,7 @@ private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name:
 class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CallPlugin", jsName = "Call"
     let pluginMethods: [CAPPluginMethod] = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(promised)
-    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0, silence: AVAudioPlayer?
+    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0, silence: AVAudioPlayer?, toEar: Bool?
     private var audio: AVAudioSession { .sharedInstance() }
 
     override func load() {
@@ -79,7 +79,8 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Video chat and "default to speaker" always lead back to the loudspeaker, so the earpiece needs the setup of a phone call.
     private func sound(toEar ear: Bool) throws {
         let mode: AVAudioSession.Mode = ear ? .voiceChat : .videoChat, options: AVAudioSession.CategoryOptions = ear ? [.allowBluetooth, .allowBluetoothA2DP, .mixWithOthers] : [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers]
-        if audio.category != .playAndRecord || audio.mode != mode || audio.categoryOptions != options { try audio.setCategory(.playAndRecord, mode: mode, options: options) }
+        guard toEar != ear else { return } // iOS tells of every change here, so the same setup is never set twice
+        try audio.setCategory(.playAndRecord, mode: mode, options: options); toEar = ear
     }
     private func take() throws {
         // The web view has a sound session of its own. Mixing keeps the two from interrupting each other.
@@ -99,7 +100,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func update(_ call: CAPPluginCall) { call.resolve() }
     @objc func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            self.silence?.stop(); self.silence = nil
+            self.silence?.stop(); self.silence = nil; self.toEar = nil
             if self.inCall { self.inCall = false; self.chosen = nil; try? self.audio.overrideOutputAudioPort(.none); try? self.audio.setActive(false, options: .notifyOthersOnDeactivation) }
             call.resolve()
         }
@@ -158,7 +159,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     /// After a phone call or an alarm the sound comes back by itself.
     @objc private func interrupted(_ n: Notification) {
         guard (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) == .ended else { return }
-        DispatchQueue.main.async { if self.inCall { try? self.take(); self.route(); self.tries = 0; self.keepMic() } }
+        DispatchQueue.main.async { if self.inCall { self.toEar = nil; try? self.take(); self.route(); self.tries = 0; self.keepMic() } }
     }
 
     /// iPhones have no battery list for apps, so there is nothing to set.
