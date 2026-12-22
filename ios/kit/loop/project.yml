@@ -1,0 +1,12 @@
+name: Loop
+options: { bundleIdPrefix: test.yapyard }
+packages: { WebRTC: { url: https://github.com/stasel/WebRTC, exactVersion: 159.0.0 } }
+targets:
+  Loop:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.4"
+    sources: [main.swift, ToneDevice.swift, ../../ios/App/App/CallSound.swift]
+    dependencies: [{ package: WebRTC }]
+    info: { path: Info.plist, properties: { UILaunchScreen: {}, UIBackgroundModes: [audio], NSMicrophoneUsageDescription: Trial } }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: test.yapyard.loop, CODE_SIGN_IDENTITY: "-", SWIFT_VERSION: "5.0" }

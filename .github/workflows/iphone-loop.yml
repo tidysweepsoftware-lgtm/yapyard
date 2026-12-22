@@ -1,0 +1,27 @@
+# Only the trial of the call's own sound (ios/kit/loop): started by hand or when it changes.
+name: iPhone call sound
+on: { workflow_dispatch: {}, push: { branches: [main], paths: ['ios/kit/loop/**', .github/workflows/iphone-loop.yml] } }
+permissions: { contents: read }
+jobs:
+  loop:
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the simulator
+        timeout-minutes: 9
+        run: |
+          mkdir -p out; PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().reverse();console.log((d.find(x=>x.name==='iPhone 17 Pro Max')??d.find(x=>/^iPhone/.test(x.name))).udid)")
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"; xcrun simctl boot "$PHONE"
+      - name: Build
+        timeout-minutes: 9
+        run: |
+          (which xcodegen || brew install --quiet xcodegen) > out/build-loop.log 2>&1; bash kit/music/build.sh; xcodegen generate --quiet -s kit/loop/project.yml; set -o pipefail
+          xcodebuild -project kit/loop/Loop.xcodeproj -scheme Loop -configuration Debug -sdk iphonesimulator -destination "id=$PHONE" -derivedDataPath dd-loop ARCHS=arm64 build < /dev/null | tee -a out/build-loop.log | grep --line-buffered -E "error:|BUILD"; cp -R dd-loop/Build/Products/Debug-iphonesimulator/Loop.app loop.app
+      - name: Trial
+        timeout-minutes: 6
+        run: xcrun simctl bootstatus "$PHONE" -b | tail -1; bash kit/loop/run.sh 2>&1 | tee out/loop.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: loop, path: ios/out, retention-days: 14 }

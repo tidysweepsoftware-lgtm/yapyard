@@ -3,7 +3,7 @@
 name: iPhone
 on:
   workflow_dispatch: { inputs: { mac: { description: 'xcode-27 for iOS 27 (often no free Mac), macos-26 for iOS 26', default: xcode-27 } } }
-  push: { branches: [main], paths: ['ios/**', .github/workflows/iphone.yml] }
+  push: { branches: [main], paths: ['ios/**', '!ios/kit/loop/**', .github/workflows/iphone.yml] }
 permissions: { contents: read, actions: read }
 # Not in one group: a Mac that hangs would hold up the next build. Each step has its own time limit.
 env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj, GH_TOKEN: '${{ github.token }}' }
