@@ -20,7 +20,7 @@ class App: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
     var window: UIWindow?, web: WKWebView!, sound: CallSound!, silence: AVAudioPlayer?; let tone = ToneDevice(), start = Date()
     func say(_ s: String) { print(String(format: "LOOP %5.1f ", Date().timeIntervalSince(start)) + s); fflush(stdout) }
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let c = WKWebViewConfiguration(); c.preferences.inactiveSchedulingPolicy = .none; c.userContentController.add(self, name: "say"); c.userContentController.add(self, name: "offer")
+        let c = WKWebViewConfiguration(); if #available(iOS 17.0, *) { c.preferences.inactiveSchedulingPolicy = .none }; c.userContentController.add(self, name: "say"); c.userContentController.add(self, name: "offer")
         web = WKWebView(frame: UIScreen.main.bounds, configuration: c); let v = UIViewController(); v.view = web; window = UIWindow(frame: UIScreen.main.bounds); window?.rootViewController = v; window?.makeKeyAndVisible()
         let s = AVAudioSession.sharedInstance(); CallSound.share(toEar: false)
         do { try s.setCategory(.playAndRecord, mode: .videoChat, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth]); try s.setActive(true) } catch { say("no session: \(error)") }
