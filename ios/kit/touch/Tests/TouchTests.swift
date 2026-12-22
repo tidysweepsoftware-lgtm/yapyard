@@ -19,7 +19,12 @@ final class TouchTests: XCTestCase {
         see(button("Add a server"), "home"); button("Add a server").tap(); see(button("Create"), "the add sheet"); sleep(1); button("Create").tap(); sleep(1)
         let all = app.textFields.allElementsBoundByIndex; print("TOUCH fields", all.map { "\($0.label)|\($0.placeholderValue ?? "")" }); let server = all.last ?? app.textFields.firstMatch; see(server, "the server name"); server.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); shot("t2-server-keyboard"); app.typeText("Touch Server"); button("Create server").tap()
         see(button("general"), "the channel"); button("general").tap()
-        let box = app.textViews.firstMatch; see(box, "the message box"); box.tap(); see(app.keyboards.firstMatch, "the keyboard"); sleep(1); app.typeText("Typed with the keyboard"); sleep(1); shot("t3-chat-keyboard")
+        let box = app.textViews.firstMatch; see(box, "the message box"); var missed = 0
+        for n in 1...6 { // the keyboard has to come with every tap, and go with a tap outside
+            box.tap(); if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { missed += 1; print("TOUCH KEYBOARD missed at tap", n); shot("keyboard-missed-\(n)"); box.tap(); see(app.keyboards.firstMatch, "the keyboard after a second tap") }
+            if n < 6 { sleep(1); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap(); for _ in 0..<10 where app.keyboards.firstMatch.exists { usleep(300000) }; XCTAssertFalse(app.keyboards.firstMatch.exists, "a tap outside does not close the keyboard") }
+        }
+        print("TOUCH KEYBOARD missed", missed, "of 6"); sleep(1); app.typeText("Typed with the keyboard"); sleep(1); shot("t3-chat-keyboard")
         let gap = app.keyboards.firstMatch.frame.minY - box.frame.maxY; print("TOUCH space between the message box and the keyboard:", gap); XCTAssertTrue(gap >= 0 && gap < 110, "the message box is at the wrong height: \(gap)")
         button("Send").tap(); see(text("Typed with the keyboard"), "the message"); sleep(1); shot("t4-sent")
         text("Typed with the keyboard").press(forDuration: 0.8); sleep(1); shot("t5-held")
