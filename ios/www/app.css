@@ -42,6 +42,7 @@ body{background:var(--b0);color:var(--tx);font:15px/1.4 Roboto,"Segoe UI Variabl
 .row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 12px 6px 16px;text-align:left;border-radius:10px}
 .list .row{margin:0 8px;width:calc(100% - 16px);padding-left:10px}
 .row:active,.row.on{background:var(--b3)}
+.row[aria-pressed=true]{background:var(--b3)}.row[aria-pressed=true] .ic,.row[aria-pressed=true] .t small{color:var(--al)}
 .row .ic{color:var(--mu)}
 .row .t{flex:1;min-width:0}.row .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .t small{display:block;color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

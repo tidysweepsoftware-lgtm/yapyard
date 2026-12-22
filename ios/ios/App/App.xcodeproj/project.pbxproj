@@ -18,6 +18,11 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		7A9A000130000000000000A1 /* PhoneParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A000130000000000000A0 /* PhoneParts.swift */; };
+		7A9A000130000000000000B1 /* CallSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A000130000000000000B0 /* CallSound.swift */; };
+		7A9A000130000000000000B3 /* CallSoundPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A000130000000000000B2 /* CallSoundPlugin.swift */; };
+		7A9A000130000000000000B5 /* ToneDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A000130000000000000B4 /* ToneDevice.swift */; };
+		7A9A000130000000000000BA /* PhoneDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A000130000000000000B9 /* PhoneDevice.swift */; };
+		7A9A000130000000000000B8 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 7A9A000130000000000000B7 /* WebRTC */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +38,10 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7A9A000130000000000000A0 /* PhoneParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneParts.swift; sourceTree = "<group>"; };
+		7A9A000130000000000000B0 /* CallSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSound.swift; sourceTree = "<group>"; };
+		7A9A000130000000000000B2 /* CallSoundPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSoundPlugin.swift; sourceTree = "<group>"; };
+		7A9A000130000000000000B4 /* ToneDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneDevice.swift; sourceTree = "<group>"; };
+		7A9A000130000000000000B9 /* PhoneDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDevice.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,6 +50,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				7A9A000130000000000000B8 /* WebRTC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +81,10 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				7A9A000130000000000000A0 /* PhoneParts.swift */,
+				7A9A000130000000000000B0 /* CallSound.swift */,
+				7A9A000130000000000000B2 /* CallSoundPlugin.swift */,
+				7A9A000130000000000000B4 /* ToneDevice.swift */,
+				7A9A000130000000000000B9 /* PhoneDevice.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -99,6 +113,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				7A9A000130000000000000B7 /* WebRTC */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -131,6 +146,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				7A9A000130000000000000B6 /* XCRemoteSwiftPackageReference "WebRTC" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -164,6 +180,10 @@
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				7A9A000130000000000000A1 /* PhoneParts.swift in Sources */,
+				7A9A000130000000000000B1 /* CallSound.swift in Sources */,
+				7A9A000130000000000000B3 /* CallSoundPlugin.swift in Sources */,
+				7A9A000130000000000000B5 /* ToneDevice.swift in Sources */,
+				7A9A000130000000000000BA /* PhoneDevice.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
@@ -364,7 +384,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		7A9A000130000000000000B6 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC";
+			requirement = {
+				kind = exactVersion;
+				version = 159.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		7A9A000130000000000000B7 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7A9A000130000000000000B6 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;

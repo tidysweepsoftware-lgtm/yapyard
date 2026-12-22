@@ -123,46 +123,46 @@
   var w = Array.isArray;
   var d = y.slice;
   var _ = Object.assign;
-  function g(n3) {
-    n3 && n3.parentNode && n3.remove();
+  function g(n4) {
+    n4 && n4.parentNode && n4.remove();
   }
   function m(r3, i3, f4, u3, o4) {
     var e3 = { type: r3, props: i3, key: f4, ref: u3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: h, __v: o4 || ++t, __i: -1, __u: 0 };
     return !o4 && n2.vnode && n2.vnode(e3), e3;
   }
-  function $(n3) {
-    return n3.children;
+  function $(n4) {
+    return n4.children;
   }
-  function x(n3, t3) {
-    this.props = n3, this.context = t3, this.__g = 0;
+  function x(n4, t3) {
+    this.props = n4, this.context = t3, this.__g = 0;
   }
-  function S(n3, t3) {
+  function S(n4, t3) {
     if (null != t3) {
-      for (var r3; t3 < n3.__k.length; t3++) if ((r3 = n3.__k[t3]) && r3.__e) return r3.__e;
-      if ("function" != typeof n3.type || n3.props.__P) return null;
+      for (var r3; t3 < n4.__k.length; t3++) if ((r3 = n4.__k[t3]) && r3.__e) return r3.__e;
+      if ("function" != typeof n4.type || n4.props.__P) return null;
     }
-    return n3.__ && S(n3.__, n3.__i + 1);
+    return n4.__ && S(n4.__, n4.__i + 1);
   }
   function C(t3) {
     (8 & t3.__g || (t3.__g |= 8, i.push(t3), u++)) && f == n2.debounceRendering || ((f = n2.debounceRendering) || queueMicrotask)(j);
   }
   function j() {
     try {
-      for (var t3, r3, e3, l3, c3, a4, s3, p3 = 1; i.length; ) if (n2.__k && n2.__k(), i.length > p3 && i.sort(o), t3 = i.shift(), p3 = i.length, t3 && 8 & t3.__g && (c3 = t3.__P) && (l3 = (r3 = t3.__v).__e, a4 = [], s3 = [], (e3 = _({ constructor: h }, r3)).__v = r3.__v + 1, n2.vnode && n2.vnode(e3), N(c3, e3, r3, t3.__n, c3.namespaceURI, 32 & r3.__u ? [l3] : null, a4, l3 || S(r3), 32 & r3.__u, s3), e3.__v = r3.__v, e3.__.__k[e3.__i] = e3, B(a4, e3, s3), r3.__ = r3.__e = null, e3.__e != l3)) for (; (e3 = e3.__) && e3.__c && !e3.props.__P; ) e3.__e = null, e3.__k.some(function(n3) {
-        return n3 && (e3.__e = n3.__e);
+      for (var t3, r3, e3, l3, c3, a4, s3, p3 = 1; i.length; ) if (n2.__k && n2.__k(), i.length > p3 && i.sort(o), t3 = i.shift(), p3 = i.length, t3 && 8 & t3.__g && (c3 = t3.__P) && (l3 = (r3 = t3.__v).__e, a4 = [], s3 = [], (e3 = _({ constructor: h }, r3)).__v = r3.__v + 1, n2.vnode && n2.vnode(e3), N(c3, e3, r3, t3.__n, c3.namespaceURI, 32 & r3.__u ? [l3] : null, a4, l3 || S(r3), 32 & r3.__u, s3), e3.__v = r3.__v, e3.__.__k[e3.__i] = e3, B(a4, e3, s3), r3.__ = r3.__e = null, e3.__e != l3)) for (; (e3 = e3.__) && e3.__c && !e3.props.__P; ) e3.__e = null, e3.__k.some(function(n4) {
+        return n4 && (e3.__e = n4.__e);
       });
     } finally {
       (u = i.length) && (f || queueMicrotask)(j);
     }
   }
-  function L(n3, t3, r3, i3, f4, u3, o4, e3, l3, c3, a4) {
+  function L(n4, t3, r3, i3, f4, u3, o4, e3, l3, c3, a4) {
     var s3, h3, v3, d3, _3, g3, k2, b = i3.__k || y;
-    for (w(t3) || (t3 = [t3]), l3 = H(r3, t3, b, l3, g3 = t3.length), s3 = 0; s3 < g3; s3++) null != (v3 = r3.__k[s3]) && (h3 = ~v3.__i && b[v3.__i] || p, v3.__i = s3, k2 = N(n3, v3, h3, f4, u3, o4, e3, l3, c3, a4), d3 = v3.__e, (h3.ref != v3.ref || 8 & h3.__u) && (h3.ref && E(h3.ref, null, v3, h3), v3.ref && a4.push(v3.ref, v3.__c || d3, v3)), _3 = _3 || d3, !(4 & v3.__u) || v3.__v && l3 && l3 == h3.__e && "function" == typeof v3.type ? "function" == typeof v3.type && void 0 !== k2 ? l3 = k2 : d3 && (l3 = d3.nextSibling) : l3 = I(v3, l3, n3, !h3.__v), h3.__ && (h3.__ = h3.__e = null), v3.__u &= -21);
+    for (w(t3) || (t3 = [t3]), l3 = H(r3, t3, b, l3, g3 = t3.length), s3 = 0; s3 < g3; s3++) null != (v3 = r3.__k[s3]) && (h3 = ~v3.__i && b[v3.__i] || p, v3.__i = s3, k2 = N(n4, v3, h3, f4, u3, o4, e3, l3, c3, a4), d3 = v3.__e, (h3.ref != v3.ref || 8 & h3.__u) && (h3.ref && E(h3.ref, null, v3, h3), v3.ref && a4.push(v3.ref, v3.__c || d3, v3)), _3 = _3 || d3, !(4 & v3.__u) || v3.__v && l3 && l3 == h3.__e && "function" == typeof v3.type ? "function" == typeof v3.type && void 0 !== k2 ? l3 = k2 : d3 && (l3 = d3.nextSibling) : l3 = I(v3, l3, n4, !h3.__v), h3.__ && (h3.__ = h3.__e = null), v3.__u &= -21);
     return r3.__e = _3, l3;
   }
-  function H(n3, t3, r3, i3, f4) {
-    var u3, o4, e3, l3, c3, a4, s3, p3, y3, v3 = r3.length, d3 = v3, _3 = 0, g3 = 0, k2 = n3.__k = Array(f4);
-    for (u3 = 0; u3 < f4; u3++) null != (o4 = t3[u3]) && "boolean" != typeof o4 && "function" != typeof o4 ? ("object" != typeof o4 || o4.constructor === String ? o4 = k2[u3] = m(null, o4) : w(o4) ? o4 = k2[u3] = m($, { children: o4 }) : o4.constructor === h && o4.__b ? o4 = k2[u3] = m(o4.type, o4.props, o4.key, o4.ref, o4.__v) : k2[u3] = o4, l3 = u3 + _3, o4.__ = n3, o4.__b = n3.__b + 1, e3 = null, ~(c3 = o4.__i = A(o4, r3, l3, d3)) && (d3--, (e3 = r3[c3]) && (e3.__u |= 2)), e3 && e3.__v ? (o4.__u |= 16, c3 == l3 - 1 ? _3-- : c3 == l3 + 1 ? _3++ : c3 != l3 && (c3 > l3 ? _3-- : _3++, g3 = 1)) : (~c3 || (f4 > v3 ? _3-- : f4 < v3 && _3++), "function" != typeof o4.type && (o4.__u |= 4))) : k2[u3] = null;
+  function H(n4, t3, r3, i3, f4) {
+    var u3, o4, e3, l3, c3, a4, s3, p3, y3, v3 = r3.length, d3 = v3, _3 = 0, g3 = 0, k2 = n4.__k = Array(f4);
+    for (u3 = 0; u3 < f4; u3++) null != (o4 = t3[u3]) && "boolean" != typeof o4 && "function" != typeof o4 ? ("object" != typeof o4 || o4.constructor === String ? o4 = k2[u3] = m(null, o4) : w(o4) ? o4 = k2[u3] = m($, { children: o4 }) : o4.constructor === h && o4.__b ? o4 = k2[u3] = m(o4.type, o4.props, o4.key, o4.ref, o4.__v) : k2[u3] = o4, l3 = u3 + _3, o4.__ = n4, o4.__b = n4.__b + 1, e3 = null, ~(c3 = o4.__i = A(o4, r3, l3, d3)) && (d3--, (e3 = r3[c3]) && (e3.__u |= 2)), e3 && e3.__v ? (o4.__u |= 16, c3 == l3 - 1 ? _3-- : c3 == l3 + 1 ? _3++ : c3 != l3 && (c3 > l3 ? _3-- : _3++, g3 = 1)) : (~c3 || (f4 > v3 ? _3-- : f4 < v3 && _3++), "function" != typeof o4.type && (o4.__u |= 4))) : k2[u3] = null;
     if (g3) {
       for (a4 = [], s3 = [], u3 = 0; u3 < f4; u3++) if ((o4 = k2[u3]) && 16 & o4.__u) {
         for (_3 = 0, p3 = a4.length; _3 < p3; ) a4[y3 = _3 + p3 >> 1] < o4.__i ? _3 = y3 + 1 : p3 = y3;
@@ -173,19 +173,19 @@
     if (d3) for (u3 = 0; u3 < v3; u3++) !(e3 = r3[u3]) || 2 & e3.__u || (e3.__e == i3 && (i3 = S(e3)), F(e3, e3));
     return i3;
   }
-  function I(n3, t3, r3, i3) {
+  function I(n4, t3, r3, i3) {
     var f4, u3, o4, e3, l3;
-    if ("function" == typeof n3.type) {
-      if (n3.props.__P) return t3;
-      if (f4 = n3.__k) for (u3 = 0; u3 < f4.length; u3++) (o4 = f4[u3]) && (o4.__ = n3, t3 = I(o4, t3, r3, false));
+    if ("function" == typeof n4.type) {
+      if (n4.props.__P) return t3;
+      if (f4 = n4.__k) for (u3 = 0; u3 < f4.length; u3++) (o4 = f4[u3]) && (o4.__ = n4, t3 = I(o4, t3, r3, false));
       return t3;
     }
-    for (t3 && !t3.parentNode && (t3 = S(n3)) && !t3.parentNode && (t3 = null), e3 = n3.__e, l3 = t3; l3 && 8 == l3.nodeType; ) l3 = l3.nextSibling;
+    for (t3 && !t3.parentNode && (t3 = S(n4)) && !t3.parentNode && (t3 = null), e3 = n4.__e, l3 = t3; l3 && 8 == l3.nodeType; ) l3 = l3.nextSibling;
     for (e3 != l3 && (!i3 && r3.moveBefore && e3.parentNode ? r3.moveBefore(e3, t3) : r3.insertBefore(e3, t3 || null)), t3 = e3; (t3 = t3 && t3.nextSibling) && 8 == t3.nodeType && !t3.data.startsWith("$s"); ) ;
     return t3;
   }
-  function A(n3, t3, r3, i3) {
-    var f4, u3 = n3.key, o4 = n3.type, e3 = t3[r3], l3 = e3 && !(2 & e3.__u);
+  function A(n4, t3, r3, i3) {
+    var f4, u3 = n4.key, o4 = n4.type, e3 = t3[r3], l3 = e3 && !(2 & e3.__u);
     if (null === e3 && null == u3 || l3 && u3 == e3.key && o4 == e3.type) return r3;
     if (i3 > (l3 ? 1 : 0)) {
       for (f4 = r3 - 1; f4 >= 0; f4--) if ((e3 = t3[f4]) && !(2 & e3.__u) && u3 == e3.key && o4 == e3.type) return f4;
@@ -193,25 +193,25 @@
     }
     return -1;
   }
-  function O(n3, t3, r3) {
-    null == r3 && (r3 = ""), "-" == t3[0] ? n3.setProperty(t3, r3) : n3[t3] = r3;
+  function O(n4, t3, r3) {
+    null == r3 && (r3 = ""), "-" == t3[0] ? n4.setProperty(t3, r3) : n4[t3] = r3;
   }
-  function P(n3, t3, r3, i3, f4) {
+  function P(n4, t3, r3, i3, f4) {
     var u3, o4;
-    if ("style" == t3) if ("string" == typeof r3) n3.style.cssText = r3;
+    if ("style" == t3) if ("string" == typeof r3) n4.style.cssText = r3;
     else {
-      if ("string" == typeof i3 && (n3.style.cssText = i3 = ""), i3) for (t3 in i3) r3 && t3 in r3 || O(n3.style, t3);
-      if (r3) for (t3 in r3) i3 && r3[t3] === i3[t3] || O(n3.style, t3, r3[t3]);
+      if ("string" == typeof i3 && (n4.style.cssText = i3 = ""), i3) for (t3 in i3) r3 && t3 in r3 || O(n4.style, t3);
+      if (r3) for (t3 in r3) i3 && r3[t3] === i3[t3] || O(n4.style, t3, r3[t3]);
     }
-    else if ("o" == t3[0] && "n" == t3[1]) "function" != typeof r3 && (r3 = null), (n3.__e || (n3.__e = {}))[t3] = r3, r3 && "function" == typeof i3 || (o4 = a[t3] || (a[t3] = T(t3)), (n3.__a || (n3.__a = {}))[t3] = c, u3 = t3 != (t3 = t3.replace(l, "$1")), (t3 = t3.slice(2))[0] < "a" && (t3 = t3.toLowerCase()), r3 ? n3.addEventListener(t3, o4, u3) : n3.removeEventListener(t3, o4, u3));
+    else if ("o" == t3[0] && "n" == t3[1]) "function" != typeof r3 && (r3 = null), (n4.__e || (n4.__e = {}))[t3] = r3, r3 && "function" == typeof i3 || (o4 = a[t3] || (a[t3] = T(t3)), (n4.__a || (n4.__a = {}))[t3] = c, u3 = t3 != (t3 = t3.replace(l, "$1")), (t3 = t3.slice(2))[0] < "a" && (t3 = t3.toLowerCase()), r3 ? n4.addEventListener(t3, o4, u3) : n4.removeEventListener(t3, o4, u3));
     else {
       if ("http://www.w3.org/2000/svg" == f4) t3 = t3.replace(/xlink(H|:h)/, "h").replace(/sName$/, "s");
-      else if ("width" != t3 && "height" != t3 && "href" != t3 && "list" != t3 && "form" != t3 && "tabIndex" != t3 && "download" != t3 && "rowSpan" != t3 && "colSpan" != t3 && "role" != t3 && "popover" != t3 && t3 in n3) try {
-        return void (n3[t3] = null == r3 ? "" : r3);
-      } catch (n4) {
+      else if ("width" != t3 && "height" != t3 && "href" != t3 && "list" != t3 && "form" != t3 && "tabIndex" != t3 && "download" != t3 && "rowSpan" != t3 && "colSpan" != t3 && "role" != t3 && "popover" != t3 && t3 in n4) try {
+        return void (n4[t3] = null == r3 ? "" : r3);
+      } catch (n5) {
       }
       if ("function" == typeof r3) return;
-      null == r3 || false === r3 && "-" != t3[4] ? n3.removeAttribute(t3) : n3.setAttribute(t3, "popover" == t3 && 1 == r3 ? "" : r3);
+      null == r3 || false === r3 && "-" != t3[4] ? n4.removeAttribute(t3) : n4.setAttribute(t3, "popover" == t3 && 1 == r3 ? "" : r3);
     }
   }
   function T(t3) {
@@ -225,7 +225,7 @@
     };
   }
   function N(t3, r3, i3, f4, u3, o4, e3, l3, c3, a4) {
-    var s3, p3, v3, w2, d3, k2, b, m3, M2, C3, j2, H2, I3, q, A3, O3, P5, T2, N3 = r3.type;
+    var s3, p3, v3, w2, d3, k2, b, m3, M2, C3, j2, H2, I3, q, A3, O3, P6, T2, N3 = r3.type;
     if (r3.constructor !== h) return null;
     128 & i3.__u && (c3 = 32 & i3.__u, s3 = i3.__c.__z) && (r3.__u |= c3, p3 = o4 = [], 8 == s3.nodeType ? l3 = V(s3, o4) : o4.push(s3), l3 = o4[0] || l3), (s3 = n2.__b) && s3(r3);
     n: if ("function" == typeof N3) {
@@ -233,8 +233,8 @@
       try {
         if (m3 = r3.props, M2 = (s3 = N3.prototype) && s3.render, C3 = (s3 = N3.contextType) && f4[s3.__c], j2 = s3 ? C3 ? C3.props.value : s3.__ : f4, (w2 = i3.__c) ? (r3.__c = w2, 2 & w2.__g && (w2.__g |= 1)) : (M2 ? r3.__c = w2 = new N3(m3, j2) : (r3.__c = w2 = new x(m3, j2), w2.constructor = N3, w2.render = G), C3 && C3.sub(w2), w2.state || (w2.state = {}), w2.__n = f4, w2.__g |= 8, w2.__h = [], w2.__k = []), M2 && (w2.__s || (w2.__s = w2.state), N3.getDerivedStateFromProps && (w2.__s == w2.state && (w2.__s = _({}, w2.__s)), _(w2.__s, N3.getDerivedStateFromProps(m3, w2.__s)))), d3 = w2.props, k2 = w2.state, w2.__v = r3, i3.__c) {
           if (m3 !== d3 && M2 && !N3.getDerivedStateFromProps && w2.componentWillReceiveProps && w2.componentWillReceiveProps(m3, j2), r3.__v == i3.__v && !(8 & w2.__g) || !(4 & w2.__g) && w2.shouldComponentUpdate && false === w2.shouldComponentUpdate(m3, w2.__s, j2)) {
-            r3.__v != i3.__v && (w2.props = m3, w2.state = w2.__s, w2.__g &= -9), r3.__e = i3.__e, r3.__k = i3.__k, r3.__k.some(function(n3) {
-              n3 && (n3.__ = r3);
+            r3.__v != i3.__v && (w2.props = m3, w2.state = w2.__s, w2.__g &= -9), r3.__e = i3.__e, r3.__k = i3.__k, r3.__k.some(function(n4) {
+              n4 && (n4.__ = r3);
             }), y.push.apply(w2.__h, w2.__k), w2.__k = [], w2.__h.length && e3.push(w2), l3 = S(i3);
             break n;
           }
@@ -246,14 +246,14 @@
         do {
           w2.__g &= -9, H2 && H2(r3), s3 = w2.render(w2.props, w2.state = w2.__s, w2.context);
         } while (8 & w2.__g && --I3);
-        M2 && (y.push.apply(w2.__h, w2.__k), w2.__k = []), w2.state = w2.__s, w2.getChildContext && (f4 = _({}, f4, w2.getChildContext())), M2 && i3.__c && w2.getSnapshotBeforeUpdate && (b = w2.getSnapshotBeforeUpdate(d3, k2)), q = s3 && s3.type === $ && null == s3.key ? s3.props.children : s3, m3.__P && (s3 = l3, u3 = (t3 = m3.__P).namespaceURI, c3 = o4 = null, i3.props && i3.props.__P != t3 && (i3.__k.some(function(n3) {
-          n3 && F(n3, n3);
+        M2 && (y.push.apply(w2.__h, w2.__k), w2.__k = []), w2.state = w2.__s, w2.getChildContext && (f4 = _({}, f4, w2.getChildContext())), M2 && i3.__c && w2.getSnapshotBeforeUpdate && (b = w2.getSnapshotBeforeUpdate(d3, k2)), q = s3 && s3.type === $ && null == s3.key ? s3.props.children : s3, m3.__P && (s3 = l3, u3 = (t3 = m3.__P).namespaceURI, c3 = o4 = null, i3.props && i3.props.__P != t3 && (i3.__k.some(function(n4) {
+          n4 && F(n4, n4);
         }), i3.__k = null), l3 = i3.__k && S(i3, 0)), l3 = L(t3, q, r3, i3, f4, u3, o4, e3, l3, c3, a4), m3.__P && (r3.__e = null, l3 = s3), r3.__u &= -161, p3 && p3.some(g), w2.__h.length && e3.push(w2), 1 & w2.__g && (w2.__g &= -4);
       } catch (t4) {
         if (e3.length = v3, r3.__v = null, c3 || o4) if (t4 && t4.then) {
           if (r3.__u |= 128 | c3, o4) {
-            for (~(P5 = o4.indexOf(l3 || void 0)) || (P5 = o4.length); (T2 = o4[P5 - 1]) && 8 == T2.nodeType; ) P5--;
-            for (; P5 < o4.length; P5++) if (T2 = o4[P5]) if (o4[P5] = null, A3) {
+            for (~(P6 = o4.indexOf(l3 || void 0)) || (P6 = o4.length); (T2 = o4[P6 - 1]) && 8 == T2.nodeType; ) P6--;
+            for (; P6 < o4.length; P6++) if (T2 = o4[P6]) if (o4[P6] = null, A3) {
               if (T2 == O3) break;
             } else {
               if (8 != T2.nodeType) break;
@@ -267,31 +267,31 @@
           (s3 = V(A3 = r3.__c.__z || (r3.__c.__z = A3))) ? (r3.__e = A3, l3 = s3) : r3.__e = l3, l3 = l3 && l3.nextSibling;
         } else o4 && o4.some(g);
         else r3.__e = i3.__e;
-        r3.__k || (r3.__k = i3.__k || []), r3.__k.some(function(n3) {
-          n3 && (n3.__ = r3);
+        r3.__k || (r3.__k = i3.__k || []), r3.__k.some(function(n4) {
+          n4 && (n4.__ = r3);
         }), t4 && t4.then || z(r3), (s3 = i3.__c) && s3.__v != r3 && ((r3.__c = s3).__v = r3), n2.__e(t4, r3, i3);
       }
     } else l3 = r3.__e = D(i3.__e, r3, i3, f4, u3, o4, e3, c3, a4, t3);
     return (s3 = n2.diffed) && s3(r3), l3;
   }
-  function V(n3, t3) {
-    if (n3 && 8 == n3.nodeType && n3.data.startsWith("$s")) for (var r3 = 1; n3 = n3.nextSibling; ) {
-      if (8 == n3.nodeType) {
-        if (n3.data.startsWith("$s")) r3++;
-        else if (n3.data.startsWith("/$s") && !--r3) return n3;
+  function V(n4, t3) {
+    if (n4 && 8 == n4.nodeType && n4.data.startsWith("$s")) for (var r3 = 1; n4 = n4.nextSibling; ) {
+      if (8 == n4.nodeType) {
+        if (n4.data.startsWith("$s")) r3++;
+        else if (n4.data.startsWith("/$s") && !--r3) return n4;
       }
-      t3 && t3.push(n3);
+      t3 && t3.push(n4);
     }
   }
-  function z(n3) {
-    n3 && (n3.__c && (n3.__c.__g |= 4), n3.__k && n3.__k.some(z));
+  function z(n4) {
+    n4 && (n4.__c && (n4.__c.__g |= 4), n4.__k && n4.__k.some(z));
   }
   function B(t3, r3, i3) {
     for (var f4 = 0; f4 < i3.length; ) E(i3[f4++], i3[f4++], i3[f4++]);
     n2.__c && n2.__c(r3, t3), t3.some(function(r4) {
       try {
-        t3 = r4.__h, r4.__h = [], t3.some(function(n3) {
-          n3.call(r4);
+        t3 = r4.__h, r4.__h = [], t3.some(function(n4) {
+          n4.call(r4);
         });
       } catch (t4) {
         n2.__e(t4, r4.__v);
@@ -338,32 +338,32 @@
     if (f4 = t3.__k) for (e3 = 0; e3 < f4.length; e3++) f4[e3] && F(f4[e3], r3, "function" != typeof t3.type || i3 && !t3.props.__P);
     i3 || ((f4 = t3.__c) && (f4 = f4.__z) && (u3 = V(f4, o4 = [])) && (f4 == t3.__e && o4.some(g), g(u3), g(f4)), g(t3.__e)), t3.__e = t3.__c = t3.__ = null;
   }
-  function G(n3, t3, r3) {
-    return this.constructor(n3, r3);
+  function G(n4, t3, r3) {
+    return this.constructor(n4, r3);
   }
   function J(t3, r3) {
     var i3, f4, u3, o4;
     n2.__ && n2.__(t3, r3), 9 == r3.nodeType && (r3 = r3.documentElement), f4 = (i3 = t3 && 32 & t3.__u) ? null : r3.__k, r3.__k = m($, { children: [t3] }), u3 = [], o4 = [], N(r3, r3.__k, f4 || p, p, r3.namespaceURI, f4 ? null : r3.firstChild ? d.call(r3.childNodes) : null, u3, f4 ? f4.__e : r3.firstChild, i3, o4), B(u3, r3.__k, o4), r3.__k.props.children = null;
   }
-  n2 = { __e: function(n3, t3, r3, i3) {
+  n2 = { __e: function(n4, t3, r3, i3) {
     for (var f4, o4, e3; t3 = t3.__; ) if ((f4 = t3.__c) && (t3 = f4.__v) && !(1 & f4.__g)) {
       f4.__g |= 4;
       try {
-        if ((e3 = (o4 = f4.constructor) && o4.getDerivedStateFromError) && f4.setState(o4.getDerivedStateFromError(n3)), f4.componentDidCatch && (f4.componentDidCatch(n3, i3 || {}), e3 = 1), e3 && 8 & f4.__g) return void (f4.__g |= 2);
+        if ((e3 = (o4 = f4.constructor) && o4.getDerivedStateFromError) && f4.setState(o4.getDerivedStateFromError(n4)), f4.componentDidCatch && (f4.componentDidCatch(n4, i3 || {}), e3 = 1), e3 && 8 & f4.__g) return void (f4.__g |= 2);
       } catch (t4) {
-        n3 = t4;
+        n4 = t4;
       }
     }
-    throw u = 0, n3;
-  } }, t = 0, r = function(n3) {
-    return null != n3 && n3.constructor === h;
-  }, x.prototype.setState = function(n3, t3) {
+    throw u = 0, n4;
+  } }, t = 0, r = function(n4) {
+    return null != n4 && n4.constructor === h;
+  }, x.prototype.setState = function(n4, t3) {
     var r3 = this.__s;
-    r3 && r3 != this.state || (r3 = this.__s = _({}, this.state)), "function" == typeof n3 && (n3 = n3(_({}, r3), this.props)), n3 && (_(r3, n3), this.__v && (t3 && this.__k.push(t3), C(this)));
-  }, x.prototype.forceUpdate = function(n3) {
-    this.__v && (this.__g |= 4, n3 && this.__h.push(n3), C(this));
-  }, x.prototype.render = $, i = [], u = 0, o = function(n3, t3) {
-    return n3.__v.__b - t3.__v.__b;
+    r3 && r3 != this.state || (r3 = this.__s = _({}, this.state)), "function" == typeof n4 && (n4 = n4(_({}, r3), this.props)), n4 && (_(r3, n4), this.__v && (t3 && this.__k.push(t3), C(this)));
+  }, x.prototype.forceUpdate = function(n4) {
+    this.__v && (this.__g |= 4, n4 && this.__h.push(n4), C(this));
+  }, x.prototype.render = $, i = [], u = 0, o = function(n4, t3) {
+    return n4.__v.__b - t3.__v.__b;
   }, e = /* @__PURE__ */ Symbol(), l = /(PointerCapture)$|Capture$/i, c = 0, a = {}, s = 0;
 
   // app/node_modules/preact/hooks/dist/hooks.mjs
@@ -379,56 +379,56 @@
   var v2 = e2.diffed;
   var l2 = e2.__c;
   var h2 = e2.unmount;
-  function m2(n3) {
+  function m2(n4) {
     var u3 = t2++;
-    e2.__h && e2.__h(r2, u3, i2 || n3), i2 = 0;
+    e2.__h && e2.__h(r2, u3, i2 || n4), i2 = 0;
     var o4 = r2.__H || (r2.__H = { __: [], __h: [] });
     return o4.__[u3] || (o4.__[u3] = {});
   }
-  function s2(n3) {
-    return i2 = 1, p2(D2, n3);
+  function s2(n4) {
+    return i2 = 1, p2(D2, n4);
   }
-  function p2(n3, t3, u3) {
+  function p2(n4, t3, u3) {
     var i3, f4 = m2(2);
-    return f4.t = n3, f4.__c || (f4.__ = [u3 ? u3(t3) : D2(void 0, t3), function(n4) {
-      var t4 = (f4.__N || f4.__)[0], r3 = f4.t(t4, n4);
+    return f4.t = n4, f4.__c || (f4.__ = [u3 ? u3(t3) : D2(void 0, t3), function(n5) {
+      var t4 = (f4.__N || f4.__)[0], r3 = f4.t(t4, n5);
       o2(t4, r3) || (f4.__N = [r3, f4.__[1]], f4.__c.setState({}));
-    }], f4.__c = r2, r2.__f || (r2.__f = true, r2.shouldComponentUpdate = (i3 = r2.shouldComponentUpdate, function(n4, t4, r3) {
+    }], f4.__c = r2, r2.__f || (r2.__f = true, r2.shouldComponentUpdate = (i3 = r2.shouldComponentUpdate, function(n5, t4, r3) {
       var u4 = this.__H;
       if (!u4) return true;
-      var f5 = false, c3 = this.props != n4;
-      if (u4.__.some(function(n5) {
-        n5.__N && (f5 = true, o2(n5.__[0], n5.__N[0]) || (c3 = true));
+      var f5 = false, c3 = this.props != n5;
+      if (u4.__.some(function(n6) {
+        n6.__N && (f5 = true, o2(n6.__[0], n6.__N[0]) || (c3 = true));
       }), i3) {
-        var e3 = i3.call(this, n4, t4, r3);
+        var e3 = i3.call(this, n5, t4, r3);
         return f5 ? e3 || c3 : e3;
       }
       return !f5 || c3;
     }))), f4.__;
   }
-  function y2(n3, t3) {
+  function y2(n4, t3) {
     var u3 = m2(3);
-    !e2.__s && C2(u3.__H, t3) && (u3.__P = true, u3.__ = n3, u3.u = t3, r2.__H.__h.push(u3));
+    !e2.__s && C2(u3.__H, t3) && (u3.__P = true, u3.__ = n4, u3.u = t3, r2.__H.__h.push(u3));
   }
-  function d2(n3, t3) {
+  function d2(n4, t3) {
     var u3 = m2(4);
-    !e2.__s && C2(u3.__H, t3) && (u3.__P = false, u3.__ = n3, u3.u = t3, r2.__h.push(u3));
+    !e2.__s && C2(u3.__H, t3) && (u3.__P = false, u3.__ = n4, u3.u = t3, r2.__h.push(u3));
   }
-  function _2(n3) {
+  function _2(n4) {
     return i2 = 5, A2(function() {
-      return { current: n3 };
+      return { current: n4 };
     }, []);
   }
-  function A2(n3, t3) {
+  function A2(n4, t3) {
     var r3 = m2(7);
-    return C2(r3.__H, t3) && (r3.__ = n3(), r3.__H = t3), r3.__;
+    return C2(r3.__H, t3) && (r3.__ = n4(), r3.__H = t3), r3.__;
   }
-  function x2(n3) {
+  function x2(n4) {
     for (var t3, r3 = [], u3 = function() {
       try {
         z2(t3);
       } catch (u4) {
-        n3 ? e2.__e(u4, { __: (t3 = t3.__P) && t3.__v }) : (t3.__c = function() {
+        n4 ? e2.__e(u4, { __: (t3 = t3.__P) && t3.__v }) : (t3.__c = function() {
           throw u4;
         }, r3.push(t3));
       }
@@ -436,82 +436,82 @@
     c2 = r3;
   }
   function O2() {
-    var n3;
+    var n4;
     do {
-      for (x2(1); n3 = f2.shift(); ) {
-        var t3 = n3.__H;
-        if (n3.__P && t3) try {
+      for (x2(1); n4 = f2.shift(); ) {
+        var t3 = n4.__H;
+        if (n4.__P && t3) try {
           t3.__h.some(z2), t3.__h.some(B2), t3.__h = [];
         } catch (r3) {
-          t3.__h = [], e2.__e(r3, n3.__v);
+          t3.__h = [], e2.__e(r3, n4.__v);
         }
       }
     } while (c2.length);
   }
-  e2.__k = x2, e2.__r = function(n3) {
-    a2 && a2(n3);
-    var u3 = n3.__c, o4 = u3.__H;
-    o4 && (r2 == u3 ? u3.__h = [] : (o4.__h.some(z2), o4.__h.some(B2)), o4.__h = [], o4.__.some(function(n4) {
-      n4.__N && (n4.__ = n4.__N), n4.u = n4.__N = void 0;
+  e2.__k = x2, e2.__r = function(n4) {
+    a2 && a2(n4);
+    var u3 = n4.__c, o4 = u3.__H;
+    o4 && (r2 == u3 ? u3.__h = [] : (o4.__h.some(z2), o4.__h.some(B2)), o4.__h = [], o4.__.some(function(n5) {
+      n5.__N && (n5.__ = n5.__N), n5.u = n5.__N = void 0;
     })), r2 = u3, t2 = 0;
-  }, e2.diffed = function(n3) {
-    v2 && v2(n3);
-    var t3 = n3.__c;
-    t3 && t3.__H && (t3.__H.__h.length && k(f2.push(t3)), t3.__H.__.some(function(n4) {
-      n4.u && (n4.__H = n4.u);
+  }, e2.diffed = function(n4) {
+    v2 && v2(n4);
+    var t3 = n4.__c;
+    t3 && t3.__H && (t3.__H.__h.length && k(f2.push(t3)), t3.__H.__.some(function(n5) {
+      n5.u && (n5.__H = n5.u);
     })), r2 = null;
-  }, e2.__c = function(n3, t3) {
-    t3.some(function(n4) {
+  }, e2.__c = function(n4, t3) {
+    t3.some(function(n5) {
       try {
-        n4.__h.some(z2), n4.__h = n4.__h.filter(function(n5) {
-          return !n5.__ || B2(n5);
+        n5.__h.some(z2), n5.__h = n5.__h.filter(function(n6) {
+          return !n6.__ || B2(n6);
         });
       } catch (t4) {
-        n4.__h = [function() {
+        n5.__h = [function() {
           throw t4;
         }];
       }
-    }), l2 && l2(n3, t3);
-  }, e2.unmount = function(n3) {
-    h2 && h2(n3);
-    var t3, r3, u3 = n3.__c;
+    }), l2 && l2(n4, t3);
+  }, e2.unmount = function(n4) {
+    h2 && h2(n4);
+    var t3, r3, u3 = n4.__c;
     u3 && u3.__H && (u3.__H.__.some(function(u4) {
       try {
         if (u4.__P && u4.__c) {
           if (void 0 === r3) {
-            for (r3 = n3.__; r3 && (!r3.__c || !r3.__c.__P); ) r3 = r3.__;
+            for (r3 = n4.__; r3 && (!r3.__c || !r3.__c.__P); ) r3 = r3.__;
             r3 = r3 && r3.__c;
           }
           u4.__P = r3, k(c2.push(u4));
         } else z2(u4);
-      } catch (n4) {
-        t3 = n4;
+      } catch (n5) {
+        t3 = n5;
       }
     }), u3.__H = void 0, t3 && e2.__e(t3, u3.__v));
   };
   var P2 = "function" == typeof requestAnimationFrame;
-  function g2(n3) {
+  function g2(n4) {
     var t3 = function() {
-      clearTimeout(r3), P2 && cancelAnimationFrame(u3), setTimeout(n3);
+      clearTimeout(r3), P2 && cancelAnimationFrame(u3), setTimeout(n4);
     }, r3 = setTimeout(t3, 35), u3 = P2 && requestAnimationFrame(t3);
   }
-  function k(n3) {
-    1 != n3 && u2 == e2.requestAnimationFrame || ((u2 = e2.requestAnimationFrame) || g2)(O2);
+  function k(n4) {
+    1 != n4 && u2 == e2.requestAnimationFrame || ((u2 = e2.requestAnimationFrame) || g2)(O2);
   }
-  function z2(n3) {
-    var t3 = n3.__c;
-    "function" == typeof t3 && (n3.__c = void 0, t3());
+  function z2(n4) {
+    var t3 = n4.__c;
+    "function" == typeof t3 && (n4.__c = void 0, t3());
   }
-  function B2(n3) {
-    n3.__c = n3.__();
+  function B2(n4) {
+    n4.__c = n4.__();
   }
-  function C2(n3, t3) {
-    return !n3 || n3.length != t3.length || t3.some(function(t4, r3) {
-      return !o2(t4, n3[r3]);
+  function C2(n4, t3) {
+    return !n4 || n4.length != t3.length || t3.some(function(t4, r3) {
+      return !o2(t4, n4[r3]);
     });
   }
-  function D2(n3, t3) {
-    return "function" == typeof t3 ? t3(n3) : t3;
+  function D2(n4, t3) {
+    return "function" == typeof t3 ? t3(n4) : t3;
   }
 
   // app/src/core/format.js
@@ -528,16 +528,16 @@
     for (const m3 of x3.matchAll(ESC)) {
       put(x3.slice(at2, m3.index));
       at2 = m3.index + m3[0].length;
-      for (const n3 of (m3[1] || "0").split(";").map(Number)) {
-        if (n3 === 0) now8 = {};
-        else if (n3 === 1) now8 = { ...now8, b: true };
-        else if (n3 === 4) now8 = { ...now8, u: true };
-        else if (n3 === 22) now8 = { ...now8, b: false };
-        else if (n3 === 24) now8 = { ...now8, u: false };
-        else if (n3 === 39) now8 = { ...now8, c: void 0 };
-        else if (n3 === 49) now8 = { ...now8, bg: void 0 };
-        else if (n3 >= 30 && n3 <= 37 || n3 >= 90 && n3 <= 97) now8 = { ...now8, c: n3 % 10 };
-        else if (n3 >= 40 && n3 <= 47 || n3 >= 100 && n3 <= 107) now8 = { ...now8, bg: n3 % 10 };
+      for (const n4 of (m3[1] || "0").split(";").map(Number)) {
+        if (n4 === 0) now8 = {};
+        else if (n4 === 1) now8 = { ...now8, b: true };
+        else if (n4 === 4) now8 = { ...now8, u: true };
+        else if (n4 === 22) now8 = { ...now8, b: false };
+        else if (n4 === 24) now8 = { ...now8, u: false };
+        else if (n4 === 39) now8 = { ...now8, c: void 0 };
+        else if (n4 === 49) now8 = { ...now8, bg: void 0 };
+        else if (n4 >= 30 && n4 <= 37 || n4 >= 90 && n4 <= 97) now8 = { ...now8, c: n4 % 10 };
+        else if (n4 >= 40 && n4 <= 47 || n4 >= 100 && n4 <= 107) now8 = { ...now8, bg: n4 % 10 };
       }
     }
     put(x3.slice(at2));
@@ -599,16 +599,16 @@
     if (at2 < x3.length) out.push(...lines(x3.slice(at2)));
     return out;
   }
-  var atNames = (names) => new RegExp(`(?<![\\p{L}\\p{N}_@.])@(${[...new Set(names), "everyone"].filter(Boolean).sort((a4, b) => b.length - a4.length).map((n3) => n3.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}_])`, "giu");
+  var atNames = (names) => new RegExp(`(?<![\\p{L}\\p{N}_@.])@(${[...new Set(names), "everyone"].filter(Boolean).sort((a4, b) => b.length - a4.length).map((n4) => n4.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}_])`, "giu");
 
   // app/node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
   var f3 = /* @__PURE__ */ Symbol.for("pv");
   var o3 = 0;
-  function a3(t3, e3, n3, u3, a4, i3) {
+  function a3(t3, e3, n4, u3, a4, i3) {
     e3 || (e3 = {});
     var c3, l3, p3 = e3;
     if ("ref" in p3 && "function" != typeof t3) for (l3 in p3 = {}, e3) "ref" == l3 ? c3 = e3[l3] : p3[l3] = e3[l3];
-    var s3 = { type: t3, props: p3, key: n3, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
+    var s3 = { type: t3, props: p3, key: n4, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
     return (a4 || i3) && (s3.__source = a4, s3.__self = i3), n2.vnode && n2.vnode(s3), s3;
   }
 
@@ -641,7 +641,7 @@
       call("picture", h3).then((r3) => {
         if (r3) {
           pics.set(h3, picUrl(r3));
-          if (live2) again2((n3) => n3 + 1);
+          if (live2) again2((n4) => n4 + 1);
         }
       });
       return () => {
@@ -668,15 +668,15 @@
       ] })
     ] }) });
   }
-  var initials = (n3) => {
-    const w2 = n3.split(/\s+/).map((x3) => x3.match(/[\p{L}\p{N}]/gu)).filter(Boolean);
-    return w2.length ? (w2[0][0] + (w2[1]?.[0] ?? w2[0][1] ?? "")).toUpperCase() : [...new Intl.Segmenter().segment(n3.trim())][0]?.segment ?? "?";
+  var initials = (n4) => {
+    const w2 = n4.split(/\s+/).map((x3) => x3.match(/[\p{L}\p{N}]/gu)).filter(Boolean);
+    return w2.length ? (w2[0][0] + (w2[1]?.[0] ?? w2[0][1] ?? "")).toUpperCase() : [...new Intl.Segmenter().segment(n4.trim())][0]?.segment ?? "?";
   };
   var time = (t3) => new Date(t3).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var dayKey = (t3) => new Date(t3).toDateString();
   var dayName = (t3) => {
-    const d3 = dayKey(t3), n3 = Date.now();
-    return d3 === dayKey(n3) ? "Today" : d3 === dayKey(n3 - 864e5) ? "Yesterday" : new Date(t3).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const d3 = dayKey(t3), n4 = Date.now();
+    return d3 === dayKey(n4) ? "Today" : d3 === dayKey(n4 - 864e5) ? "Yesterday" : new Date(t3).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   };
   var Spoiler = ({ children }) => {
     const [on2, setOn] = s2(false);
@@ -685,13 +685,13 @@
   var tags = (x3, at2) => {
     if (!at2 || !x3.includes("@")) return x3;
     const out = [];
-    let n3 = 0;
+    let n4 = 0;
     for (const m3 of x3.matchAll(at2.re ??= atNames(at2.names))) {
       const k2 = m3[1].toLowerCase();
-      out.push(x3.slice(n3, m3.index), /* @__PURE__ */ a3("span", { class: `tag-at ${k2 === "everyone" || k2 === at2.me?.toLowerCase() ? "mine" : ""}`, children: m3[0] }));
-      n3 = m3.index + m3[0].length;
+      out.push(x3.slice(n4, m3.index), /* @__PURE__ */ a3("span", { class: `tag-at ${k2 === "everyone" || k2 === at2.me?.toLowerCase() ? "mine" : ""}`, children: m3[0] }));
+      n4 = m3.index + m3[0].length;
     }
-    out.push(x3.slice(n3));
+    out.push(x3.slice(n4));
     return out;
   };
   var part = (at2) => (p3) => {
@@ -1025,15 +1025,15 @@
   var noActivePeerMsg = (id) => `no active peer with id ${id}`;
   var requiredErr = (field) => mkErr(`${field} is required`);
   var { floor } = Math;
-  var alloc = (n3, f4) => Array(n3).fill(void 0).map(f4);
+  var alloc = (n4, f4) => Array(n4).fill(void 0).map(f4);
   var base62UnbiasedLimit = 248;
-  var genId = (n3) => {
-    if (n3 <= 0) return "";
-    const buf = new Uint8Array(Math.ceil(n3 * 1.15) + 4);
+  var genId = (n4) => {
+    if (n4 <= 0) return "";
+    const buf = new Uint8Array(Math.ceil(n4 * 1.15) + 4);
     let out = "";
-    while (out.length < n3) {
+    while (out.length < n4) {
       crypto.getRandomValues(buf);
-      for (let i3 = 0; i3 < buf.byteLength && out.length < n3; i3++) {
+      for (let i3 = 0; i3 < buf.byteLength && out.length < n4; i3++) {
         const b = buf[i3];
         if (b < base62UnbiasedLimit) out += base62Alphabet[b % 62];
       }
@@ -1104,7 +1104,7 @@
   var hasIceUrl = (servers, pattern) => servers.some(({ urls: urls2 }) => [urls2].flat().some((url) => pattern.test(url)));
   var isObj = (v3) => Boolean(v3 && typeof v3 === "object" && !Array.isArray(v3));
   var isStr = (v3) => typeof v3 === "string" && v3.length > 0;
-  var isPosSafeInt = (n3) => typeof n3 === "number" && Number.isSafeInteger(n3) && n3 > 0;
+  var isPosSafeInt = (n4) => typeof n4 === "number" && Number.isSafeInteger(n4) && n4 > 0;
   var isValidSig = (s3) => typeof s3 === "string" && s3.length >= 64 && s3.length <= 128;
   var validateRoleCertificateShape = (c3) => isObj(c3) && c3["v"] === 1 && isStr(c3["certId"]) && isStr(c3["issuerPubKey"]) && isStr(c3["subUserId"]) && isStr(c3["appId"]) && isStr(c3["roomId"]) && Array.isArray(c3["roles"]) && c3["roles"].length > 0 && c3["roles"].every(isStr) && isPosSafeInt(c3["seq"]) && isPosSafeInt(c3["iat"]) && isValidSig(c3["sig"]);
   var createWindowCounter = (maxEntries, limit2, windowMs = 3e4) => {
@@ -2907,9 +2907,9 @@
       const now8 = Date.now();
       let hasRemaining = false;
       for (const [peerId, byType] of preListenerQueues) {
-        for (const [type, ring3] of byType) {
-          while (ring3.length > 0 && now8 - ring3[0].receivedAt > 1e4) ring3.shift();
-          if (ring3.length === 0) byType.delete(type);
+        for (const [type, ring4] of byType) {
+          while (ring4.length > 0 && now8 - ring4[0].receivedAt > 1e4) ring4.shift();
+          if (ring4.length === 0) byType.delete(type);
           else hasRemaining = true;
         }
         if (byType.size === 0) preListenerQueues.delete(peerId);
@@ -2923,14 +2923,14 @@
         byType = /* @__PURE__ */ new Map();
         preListenerQueues.set(message.peerId, byType);
       }
-      let ring3 = byType.get(message.type);
-      if (!ring3) {
-        ring3 = [];
-        byType.set(message.type, ring3);
+      let ring4 = byType.get(message.type);
+      if (!ring4) {
+        ring4 = [];
+        byType.set(message.type, ring4);
       }
-      while (ring3.length > 0 && now8 - ring3[0].receivedAt > 1e4) ring3.shift();
-      if (ring3.length >= maxPreListenerMessages) ring3.shift();
-      ring3.push({
+      while (ring4.length > 0 && now8 - ring4[0].receivedAt > 1e4) ring4.shift();
+      if (ring4.length >= maxPreListenerMessages) ring4.shift();
+      ring4.push({
         admitted,
         message,
         data: alreadyOwned ? dataSlice : dataSlice.slice(),
@@ -3010,21 +3010,21 @@
         if (!isFlushable()) break;
         while (isFlushable()) {
           const byType = preListenerQueues.get(peerId);
-          const ring3 = byType?.get(type);
-          if (!ring3 || ring3.length === 0) {
+          const ring4 = byType?.get(type);
+          if (!ring4 || ring4.length === 0) {
             if (byType) {
               byType.delete(type);
               if (byType.size === 0) preListenerQueues.delete(peerId);
             }
             break;
           }
-          if (now8 - ring3[0].receivedAt > 1e4) {
-            ring3.shift();
+          if (now8 - ring4[0].receivedAt > 1e4) {
+            ring4.shift();
             continue;
           }
-          if (ring3[0].admitted && !registration.receiver) break;
-          const entry = ring3.shift();
-          if (ring3.length === 0) {
+          if (ring4[0].admitted && !registration.receiver) break;
+          const entry = ring4.shift();
+          if (ring4.length === 0) {
             byType.delete(type);
             if (byType.size === 0) preListenerQueues.delete(peerId);
           }
@@ -3740,8 +3740,8 @@
   var hasTurnServer = (config2) => hasIceUrl([...config2.turnConfig ?? [], ...config2.rtcConfig?.iceServers ?? []], /^turns?:/i);
   var isDeadConnState = (s3) => s3 === "closed" || s3 === "failed";
   var getConnectedPeerHealth = (peer) => {
-    const { connection: pc, channel: ch } = peer;
-    return peer.isDead || isDeadConnState(pc.connectionState) || isDeadConnState(pc.iceConnectionState) || ch?.readyState === "closing" || ch?.readyState === "closed" ? "stale" : !ch || ch.readyState !== "open" ? "transient" : "live";
+    const { connection: pc2, channel: ch } = peer;
+    return peer.isDead || isDeadConnState(pc2.connectionState) || isDeadConnState(pc2.iceConnectionState) || ch?.readyState === "closing" || ch?.readyState === "closed" ? "stale" : !ch || ch.readyState !== "open" ? "transient" : "live";
   };
   var offerPostAnswerTtlMs = 23333;
   var offerTtl = 57333;
@@ -4375,12 +4375,12 @@
           onPeerDiscovered?.(peerId, relayId, signalPeer);
           const state3 = peerStates.get(peerId);
           if (state3?.connection.phase === "connected") {
-            const health2 = getConnectedPeerHealth(state3.connection.peer);
-            if (health2 === "live") {
+            const health3 = getConnectedPeerHealth(state3.connection.peer);
+            if (health3 === "live") {
               state3.connection.unhealthySince = null;
               return;
             }
-            if (health2 === "stale") clearConnectedPeer(state3);
+            if (health3 === "stale") clearConnectedPeer(state3);
             else {
               const nowMs = Date.now();
               if (nowMs - (state3.connection.unhealthySince ??= nowMs) < disconnectedPeerGraceMs) return;
@@ -4487,7 +4487,7 @@
     const reclaimLeased = (peer) => {
       if (leaseStates.get(peer)?.phase === "leased") closeLease(peer);
     };
-    const checkout = (n3, leaseOffers, encryptOffer, offerIdSize2 = defaultOfferIdSize) => {
+    const checkout = (n4, leaseOffers, encryptOffer, offerIdSize2 = defaultOfferIdSize) => {
       const toRecord = async (didRetry = false) => {
         if (destroyed) throw offerRoomLeftErr;
         const peer = makeOffer();
@@ -4526,11 +4526,11 @@
           throw error;
         }
       };
-      return all(alloc(n3, () => toRecord()));
+      return all(alloc(n4, () => toRecord()));
     };
     return {
       checkout,
-      getOffers: (n3, encryptOffer) => checkout(n3, true, encryptOffer),
+      getOffers: (n4, encryptOffer) => checkout(n4, true, encryptOffer),
       claimLeased,
       reclaimLeased,
       destroy: () => {
@@ -4556,7 +4556,7 @@
   var peer_default = (initiator, config2) => {
     const { trickleIce, rtcConfig, rtcPolyfill, turnConfig } = config2;
     const iceServers = [...rtcConfig?.iceServers ?? defaultIceServers, ...turnConfig ?? []];
-    const pc = new (rtcPolyfill ?? RTCPeerConnection)({
+    const pc2 = new (rtcPolyfill ?? RTCPeerConnection)({
       ...rtcConfig,
       iceServers
     });
@@ -4625,7 +4625,7 @@
       closeHandler?.();
     };
     const isClosed = () => {
-      if (lifecycle.phase !== "closed" && pc.connectionState === "closed") emitClose();
+      if (lifecycle.phase !== "closed" && pc2.connectionState === "closed") emitClose();
       return lifecycle.phase === "closed";
     };
     const emitSignal = (signal) => {
@@ -4633,7 +4633,7 @@
       if (signal.type === offerType) {
         const wasInitialOfferPending = resolveInitialOffer !== null;
         settleInitialOffer(signal);
-        if (wasInitialOfferPending && !signalHandler && !pc.remoteDescription) return;
+        if (wasInitialOfferPending && !signalHandler && !pc2.remoteDescription) return;
       }
       if (signalHandler) signalHandler(signal);
       else pendingSignals.push(signal);
@@ -4658,17 +4658,17 @@
       type: peerConnection.localDescription?.type ?? offerType,
       sdp: peerConnection.localDescription?.sdp ?? ""
     });
-    const getRemoteUfrag = () => pc.remoteDescription?.sdp?.match(/a=ice-ufrag:(\S+)/)?.[1] ?? null;
+    const getRemoteUfrag = () => pc2.remoteDescription?.sdp?.match(/a=ice-ufrag:(\S+)/)?.[1] ?? null;
     const canApplyRemoteCandidate = (candidate) => {
-      if (!pc.remoteDescription) return false;
-      const remoteMLineCount = (pc.remoteDescription.sdp?.match(/^m=/gm) ?? []).length;
+      if (!pc2.remoteDescription) return false;
+      const remoteMLineCount = (pc2.remoteDescription.sdp?.match(/^m=/gm) ?? []).length;
       if (typeof candidate.sdpMLineIndex === "number" && remoteMLineCount > 0 && candidate.sdpMLineIndex >= remoteMLineCount) return false;
       const remoteUfrag = getRemoteUfrag();
       return !(remoteUfrag && candidate.usernameFragment && candidate.usernameFragment !== remoteUfrag);
     };
     const addIceCandidateSafe = async (candidate) => {
       try {
-        await pc.addIceCandidate(candidate);
+        await pc2.addIceCandidate(candidate);
         return true;
       } catch (err) {
         if (err instanceof Error && outOfRangePattern.test(err.message) && typeof candidate.sdpMLineIndex === "number") return false;
@@ -4681,16 +4681,16 @@
       pendingRemoteCandidates.push(candidate);
     };
     const flushPendingRemoteCandidates = async () => {
-      if (isClosed() || !pc.remoteDescription) return;
+      if (isClosed() || !pc2.remoteDescription) return;
       if (activeCandidateFlush) {
         await activeCandidateFlush;
-        if (isClosed() || !pc.remoteDescription) return;
+        if (isClosed() || !pc2.remoteDescription) return;
       }
       if (!pendingRemoteCandidates.length) return;
       const runFlush = (async () => {
         const stillPending = [];
         try {
-          while (!isClosed() && pc.remoteDescription && pendingRemoteCandidates.length > 0) {
+          while (!isClosed() && pc2.remoteDescription && pendingRemoteCandidates.length > 0) {
             const remoteUfrag = getRemoteUfrag();
             for (const candidate of pendingRemoteCandidates.splice(0)) {
               if (isClosed()) return;
@@ -4722,7 +4722,7 @@
       const failData = () => {
         warn("excessive pre-handler data; disconnecting peer");
         channel.close();
-        pc.close();
+        pc2.close();
         emitClose();
       };
       channel.onmessage = (e3) => {
@@ -4814,7 +4814,7 @@ ${candidateLine}`;
       });
       return localDescriptionSignal(peerConnection);
     };
-    const readLocalDescription = () => shouldTrickleIce ? localDescriptionSignal(pc) : waitForIceGathering(pc);
+    const readLocalDescription = () => shouldTrickleIce ? localDescriptionSignal(pc2) : waitForIceGathering(pc2);
     const emitLocalDescriptionSignal = async (expectedGen) => {
       const signal = await readLocalDescription();
       if (isClosed() || expectedGen !== void 0 && offerGeneration !== expectedGen) return;
@@ -4822,9 +4822,9 @@ ${candidateLine}`;
       return signal;
     };
     if (initiator) {
-      dataChannel = pc.createDataChannel("data");
+      dataChannel = pc2.createDataChannel("data");
       setupDataChannel(dataChannel);
-    } else pc.ondatachannel = ({ channel }) => {
+    } else pc2.ondatachannel = ({ channel }) => {
       if (dataChannel && dataChannel !== channel) {
         dataChannel.onopen = dataChannel.onclose = dataChannel.onmessage = dataChannel.onerror = null;
         dataChannel.close();
@@ -4833,7 +4833,7 @@ ${candidateLine}`;
       setupDataChannel(channel);
     };
     const createOffer = async () => {
-      if (isClosed() || negotiation.phase !== "idle" || pc.signalingState !== "stable") {
+      if (isClosed() || negotiation.phase !== "idle" || pc2.signalingState !== "stable") {
         if (isClosed()) settleInitialOffer();
         return;
       }
@@ -4843,7 +4843,7 @@ ${candidateLine}`;
         gen
       };
       try {
-        await pc.setLocalDescription();
+        await pc2.setLocalDescription();
         if (isClosed() || offerGeneration !== gen) return;
         return await emitLocalDescriptionSignal(gen);
       } catch (err) {
@@ -4854,10 +4854,10 @@ ${candidateLine}`;
         if (negotiation.phase === "making-offer" && negotiation.gen === gen) negotiation = { phase: "idle" };
       }
     };
-    pc.onnegotiationneeded = () => {
+    pc2.onnegotiationneeded = () => {
       createOffer();
     };
-    pc.onicecandidate = ({ candidate }) => {
+    pc2.onicecandidate = ({ candidate }) => {
       if (!shouldTrickleIce || !candidate || isClosed()) return;
       const candidatePayload = typeof candidate.toJSON === "function" ? candidate.toJSON() : {
         candidate: candidate.candidate,
@@ -4870,11 +4870,11 @@ ${candidateLine}`;
         sdp: JSON.stringify(candidatePayload)
       });
     };
-    const isDisconnectedState = () => pc.connectionState === "disconnected" || pc.iceConnectionState === "disconnected";
+    const isDisconnectedState = () => pc2.connectionState === "disconnected" || pc2.iceConnectionState === "disconnected";
     const handleConnectionStateChange = () => {
       if (lifecycle.phase === "closed") return;
-      const cs = pc.connectionState;
-      const is = pc.iceConnectionState;
+      const cs = pc2.connectionState;
+      const is = pc2.iceConnectionState;
       if (cs === "failed" || cs === "closed" || is === "failed" || is === "closed") {
         emitClose();
         return;
@@ -4896,9 +4896,9 @@ ${candidateLine}`;
         };
       }
     };
-    pc.onconnectionstatechange = handleConnectionStateChange;
-    pc.addEventListener(iceConnectionStateEvent, handleConnectionStateChange);
-    pc.ontrack = (e3) => {
+    pc2.onconnectionstatechange = handleConnectionStateChange;
+    pc2.addEventListener(iceConnectionStateEvent, handleConnectionStateChange);
+    pc2.ontrack = (e3) => {
       const stream = e3.streams[0];
       if (stream && !isClosed()) {
         if (streamHandler) streamHandler(stream);
@@ -4906,10 +4906,10 @@ ${candidateLine}`;
       }
     };
     if (initiator) queueMicrotask(() => {
-      if (!isClosed() && negotiation.phase === "idle" && pc.signalingState === "stable" && !pc.localDescription) pc.onnegotiationneeded?.(new Event("negotiationneeded"));
+      if (!isClosed() && negotiation.phase === "idle" && pc2.signalingState === "stable" && !pc2.localDescription) pc2.onnegotiationneeded?.(new Event("negotiationneeded"));
     });
     return {
-      connection: pc,
+      connection: pc2,
       get channel() {
         return dataChannel;
       },
@@ -4919,8 +4919,8 @@ ${candidateLine}`;
       getOffer: async () => {
         if (!initiator) return;
         if (resolveInitialOffer !== null) return initialOfferP;
-        if (settledOffer && !pc.remoteDescription) return settledOffer;
-        return pc.localDescription?.type === offerType ? readLocalDescription() : settledOffer;
+        if (settledOffer && !pc2.remoteDescription) return settledOffer;
+        return pc2.localDescription?.type === offerType ? readLocalDescription() : settledOffer;
       },
       async signal(sdp) {
         if (isClosed()) return;
@@ -4938,20 +4938,20 @@ ${candidateLine}`;
         try {
           const rtcSdp = { ...sdp };
           if (sdp.type === offerType) {
-            const isCollision = negotiation.phase === "making-offer" || pc.signalingState !== "stable" && negotiation.phase !== "applying-remote-answer";
+            const isCollision = negotiation.phase === "making-offer" || pc2.signalingState !== "stable" && negotiation.phase !== "applying-remote-answer";
             if (isCollision && initiator) return;
             offerGeneration += 1;
             if (negotiation.phase === "making-offer") negotiation = { phase: "idle" };
-            if (isCollision && pc.signalingState !== "stable") await all([pc.setLocalDescription({ type: "rollback" }), pc.setRemoteDescription(rtcSdp)]);
-            else await pc.setRemoteDescription(rtcSdp);
+            if (isCollision && pc2.signalingState !== "stable") await all([pc2.setLocalDescription({ type: "rollback" }), pc2.setRemoteDescription(rtcSdp)]);
+            else await pc2.setRemoteDescription(rtcSdp);
             await flushPendingRemoteCandidates();
-            await pc.setLocalDescription();
+            await pc2.setLocalDescription();
             return await emitLocalDescriptionSignal();
           }
           if (sdp.type === answerType) {
             negotiation = { phase: "applying-remote-answer" };
             try {
-              await pc.setRemoteDescription(rtcSdp);
+              await pc2.setRemoteDescription(rtcSdp);
               await flushPendingRemoteCandidates();
             } finally {
               if (negotiation.phase === "applying-remote-answer") negotiation = { phase: "idle" };
@@ -4969,7 +4969,7 @@ ${candidateLine}`;
         clearDisconnectedGrace();
         settleInitialOffer();
         dataChannel?.close();
-        if (pc.connectionState !== "closed") pc.close();
+        if (pc2.connectionState !== "closed") pc2.close();
         emitClose();
       },
       setHandlers: (newHandlers) => {
@@ -5008,7 +5008,7 @@ ${candidateLine}`;
       },
       addStream: (stream) => {
         stream.getTracks().forEach((track) => {
-          const sender = pc.addTrack(track, stream);
+          const sender = pc2.addTrack(track, stream);
           if (sender) trackSender(stream, sender);
         });
       },
@@ -5016,27 +5016,27 @@ ${candidateLine}`;
         const senders = streamSenders.get(stream);
         if (senders) {
           streamSenders.delete(stream);
-          senders.forEach((sender) => pc.removeTrack(sender));
+          senders.forEach((sender) => pc2.removeTrack(sender));
           return;
         }
         const tracks = stream.getTracks();
-        pc.getSenders().forEach((sender) => {
-          if (sender.track && tracks.includes(sender.track)) pc.removeTrack(sender);
+        pc2.getSenders().forEach((sender) => {
+          if (sender.track && tracks.includes(sender.track)) pc2.removeTrack(sender);
         });
       },
       addTrack: (track, stream) => {
-        const sender = pc.addTrack(track, stream);
+        const sender = pc2.addTrack(track, stream);
         if (sender && stream) trackSender(stream, sender);
       },
       removeTrack: (track, stream) => {
-        const sender = pc.getSenders().find((s3) => s3.track === track);
+        const sender = pc2.getSenders().find((s3) => s3.track === track);
         if (sender) {
           if (stream) streamSenders.get(stream)?.delete(sender);
-          pc.removeTrack(sender);
+          pc2.removeTrack(sender);
         }
       },
       replaceTrack: (oldTrack, newTrack) => {
-        const sender = pc.getSenders().find((s3) => s3.track === oldTrack);
+        const sender = pc2.getSenders().find((s3) => s3.track === oldTrack);
         if (sender) return sender.replaceTrack(newTrack);
       }
     };
@@ -5284,8 +5284,8 @@ ${candidateLine}`;
           }
           if (!deps.authorizePeerAction) return false;
           const authRes = deps.authorizePeerAction(context.peerId, requiredRoles, inlineCert);
-          const afterAuth = (allowed) => {
-            if (!allowed) return false;
+          const afterAuth = (allowed2) => {
+            if (!allowed2) return false;
             const gate2 = getReceiveGate();
             return gate2 ? gate2(buildGateContext(context, userMeta)) : true;
           };
@@ -5607,9 +5607,9 @@ ${candidateLine}`;
       const localDtls = extractDtlsFingerprints(peer?.connection?.localDescription?.sdp);
       const remoteDtls = extractDtlsFingerprints(peer?.connection?.remoteDescription?.sdp);
       if (peer?.connection && (!localDtls.length || !remoteDtls.length)) throw mkErr("DTLS fingerprint missing");
-      const sendClaims = (step2, n3, extra) => send({
+      const sendClaims = (step2, n4, extra) => send({
         [hsStepKey]: step2,
-        n: n3,
+        n: n4,
         dtls: localDtls,
         uid: localUser.userId,
         pk: jwkToCompactPub(localEndpoint.signPubJwk),
@@ -9306,7 +9306,7 @@ ${candidateLine}`;
           }
           slot.subscription = { phase: "subscribing" };
           try {
-            const unsub = await subscribe(relay, rootTopic, selfTopic, handleMessage(i3), (n3) => selfIdP.then((sid) => getOffers(n3, (peer, offerId) => encryptOffer(peer, sid, offerId))), strategyContext);
+            const unsub = await subscribe(relay, rootTopic, selfTopic, handleMessage(i3), (n4) => selfIdP.then((sid) => getOffers(n4, (peer, offerId) => encryptOffer(peer, sid, offerId))), strategyContext);
             const isClosedAfterAwait = (s3) => s3.subscription.phase === "closed";
             if (isRoomInactive() || isClosedAfterAwait(slot)) {
               unsub();
@@ -9518,7 +9518,7 @@ ${candidateLine}`;
   };
   var cloneBytes = (value) => Uint8Array.from(value);
   var snapshotBytes = (value, title, length) => cloneBytes(abytes(value, length, title));
-  var padh = (n3, pad) => n3.toString(16).padStart(pad, "0");
+  var padh = (n4, pad) => n4.toString(16).padStart(pad, "0");
   var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_3, i3) => padh(i3, 2));
   var bytesToHex = (bytes) => {
     const batch = [];
@@ -9575,11 +9575,11 @@ ${candidateLine}`;
     return c3.getRandomValues(new Uint8Array(len));
   };
   var big = BigInt;
-  var arange = (n3, min2, max, msg = "bad number: out of range") => {
-    if (typeof n3 !== "bigint")
-      throw new TypeError("bad number: expected bigint, got " + typeof n3);
-    if (min2 <= n3 && n3 < max)
-      return n3;
+  var arange = (n4, min2, max, msg = "bad number: out of range") => {
+    if (typeof n4 !== "bigint")
+      throw new TypeError("bad number: expected bigint, got " + typeof n4);
+    if (min2 <= n4 && n4 < max)
+      return n4;
     throw new RangeError(msg);
   };
   var M = (a4, b = P3) => (a4 %= b) >= 0n ? a4 : b + a4;
@@ -9618,9 +9618,9 @@ ${candidateLine}`;
   };
   var E_BADPOINT = "bad point: not on curve";
   var koblitz = (x3) => M(M(x3 * x3) * x3 + 7n);
-  var FpIsValid = (n3) => arange(n3, 0n, P3);
-  var FpIsValidNot0 = (n3) => arange(n3, 1n, P3);
-  var FnIsValidNot0 = (n3) => arange(n3, 1n, N2);
+  var FpIsValid = (n4) => arange(n4, 0n, P3);
+  var FpIsValidNot0 = (n4) => arange(n4, 1n, P3);
+  var FnIsValidNot0 = (n4) => arange(n4, 1n, N2);
   var isEven = (y3) => !(y3 & 1n);
   var getPrefix = (y3) => Uint8Array.of(isEven(y3) ? 2 : 3);
   var lift_x = (x3) => {
@@ -9764,25 +9764,25 @@ ${candidateLine}`;
      * @param n scalar by which point is multiplied
      * @param safe safe mode guards against timing attacks; unsafe mode is faster
      */
-    multiply(n3, safe = true) {
+    multiply(n4, safe = true) {
       abool(safe, "safe");
-      if (!safe && n3 === 0n)
+      if (!safe && n4 === 0n)
         return I2;
-      FnIsValidNot0(n3);
-      if (n3 === 1n)
+      FnIsValidNot0(n4);
+      if (n4 === 1n)
         return this;
       if (this.equals(G2))
-        return wNAF(n3).p;
+        return wNAF(n4).p;
       let p3 = I2;
       let f4 = I2;
       let d3 = this;
-      for (let i3 = 0; safe ? i3 < 256 : n3 > 0n; i3++) {
-        if (n3 & 1n)
+      for (let i3 = 0; safe ? i3 < 256 : n4 > 0n; i3++) {
+        if (n4 & 1n)
           p3 = p3.add(d3);
         else if (safe)
           f4 = f4.add(d3);
         d3 = d3.double();
-        n3 >>= 1n;
+        n4 >>= 1n;
       }
       return p3;
     }
@@ -9982,19 +9982,19 @@ ${candidateLine}`;
   };
   var Gpows = void 0;
   var ctneg = (cnd, p3) => {
-    const n3 = p3.negate();
-    return cnd ? n3 : p3;
+    const n4 = p3.negate();
+    return cnd ? n4 : p3;
   };
-  var wNAF = (n3) => {
+  var wNAF = (n4) => {
     const comp = Gpows || (Gpows = precompute());
     let p3 = I2;
     let f4 = G2;
     for (let w2 = 0; w2 < 33; w2++) {
-      let wbits = Number(n3 & 255n);
-      n3 >>= 8n;
+      let wbits = Number(n4 & 255n);
+      n4 >>= 8n;
       if (wbits > 128) {
         wbits -= 256;
-        n3 += 1n;
+        n4 += 1n;
       }
       const off = w2 * 128;
       const offP = off + Math.abs(wbits) - 1;
@@ -10006,7 +10006,7 @@ ${candidateLine}`;
         p3 = p3.add(ctneg(isNeg, comp[offP]));
       }
     }
-    if (n3 !== 0n)
+    if (n4 !== 0n)
       throw new Error("invalid wnaf");
     return { p: p3, f: f4 };
   };
@@ -10261,9 +10261,9 @@ ${candidateLine}`;
     });
   };
   var getPublishBlockedResult = (client, isAnnouncement) => {
-    const health2 = getRelayHealth(client);
-    if (health2.phase === "retired" || client.isClosed) return isAnnouncement ? stopAnnouncing : void 0;
-    const remaining = health2.phase === "cooldown" ? Math.max(0, health2.untilMs - Date.now()) : 0;
+    const health3 = getRelayHealth(client);
+    if (health3.phase === "retired" || client.isClosed) return isAnnouncement ? stopAnnouncing : void 0;
+    const remaining = health3.phase === "cooldown" ? Math.max(0, health3.untilMs - Date.now()) : 0;
     if (remaining > 0 || client.socket?.readyState !== 1) return isAnnouncement ? nextAnnounce(Math.max(steadyAnnounceIntervalMs, remaining)) : void 0;
     return null;
   };
@@ -10443,21 +10443,21 @@ ${candidateLine}`;
     }
   };
   async function answers(list) {
-    const pc = new RTCPeerConnection({ iceServers: list, iceTransportPolicy: "relay" });
+    const pc2 = new RTCPeerConnection({ iceServers: list, iceTransportPolicy: "relay" });
     try {
-      pc.createDataChannel("x");
+      pc2.createDataChannel("x");
       const got3 = new Promise((r3) => {
-        pc.onicecandidate = (e3) => {
+        pc2.onicecandidate = (e3) => {
           if (e3.candidate?.type === "relay") r3(true);
         };
         setTimeout(r3, 9e3, false);
       });
-      await pc.setLocalDescription();
+      await pc2.setLocalDescription();
       return await got3;
     } catch {
       return false;
     } finally {
-      pc.close();
+      pc2.close();
     }
   }
   async function look(force) {
@@ -10731,9 +10731,9 @@ ${candidateLine}`;
       r3 = { srv, subs: /* @__PURE__ */ new Map(), asked: /* @__PURE__ */ new Set(), want: null };
       rooms.set(srv, r3);
       const subOf = (peer) => [...r3.subs.values()].find((x3) => x3.room?.getPeers()[peer]);
-      const via = (n3) => ({ send: (m3, o4 = {}) => {
+      const via = (n4) => ({ send: (m3, o4 = {}) => {
         const x3 = subOf(o4.target);
-        return x3 ? x3[n3].send(m3, o4) : Promise.resolve();
+        return x3 ? x3[n4].send(m3, o4) : Promise.resolve();
       } });
       r3.room = {
         // The same device can be in two places (the shared one and a private one): the first place it is in counts everywhere,
@@ -10748,7 +10748,7 @@ ${candidateLine}`;
         replaceTrack: (a4, b, o4) => subOf(o4.target)?.room.replaceTrack(a4, b, o4),
         ping: (peer) => subOf(peer).room.ping(peer)
       };
-      for (const n3 of ["look", "word", "tune", "action", "file"]) r3[n3] = via(n3);
+      for (const n4 of ["look", "word", "tune", "action", "file"]) r3[n4] = via(n4);
     }
     r3.want = { topic: topic ?? null, pairs: [...new Set(pairs)] };
     const want = new Set([r3.want.topic, ...r3.want.pairs].filter(Boolean));
@@ -10934,9 +10934,9 @@ ${candidateLine}`;
   var soundTo = async (srv, peer, m3) => pcOf(srv, peer) ? rooms.get(srv)?.word.send(m3, { target: peer }) : host3.call("farSay", srv, peer, m3);
   async function bytesTo(srv, peer, bytes, id) {
     if (pcOf(srv, peer)) return rooms.get(srv)?.tune.send(bytes, { target: peer, metadata: { id } });
-    const n3 = Math.ceil(bytes.length / PIECE);
-    for (let i3 = 0; i3 < n3; i3++) {
-      await host3.call("farSay", srv, peer, { k: "part", id, i: i3, n: n3, b: btoa(String.fromCharCode(...bytes.subarray(i3 * PIECE, (i3 + 1) * PIECE))) });
+    const n4 = Math.ceil(bytes.length / PIECE);
+    for (let i3 = 0; i3 < n4; i3++) {
+      await host3.call("farSay", srv, peer, { k: "part", id, i: i3, n: n4, b: btoa(String.fromCharCode(...bytes.subarray(i3 * PIECE, (i3 + 1) * PIECE))) });
       await new Promise((r3) => setTimeout(r3, 30));
     }
   }
@@ -11020,7 +11020,7 @@ ${candidateLine}`;
     now: () => now5,
     onBoard: () => onBoard,
     pack: () => pack,
-    play: () => play,
+    play: () => play2,
     preview: () => preview,
     read: () => read2,
     readMany: () => readMany,
@@ -11037,7 +11037,7 @@ ${candidateLine}`;
     return level(await c3.startRendering());
   }
   function level(b) {
-    let peak = 0, sum = 0, n3 = 0;
+    let peak = 0, sum = 0, n4 = 0;
     const ch = Array.from({ length: b.numberOfChannels }, (_3, i3) => b.getChannelData(i3));
     for (const d3 of ch) for (let i3 = 0; i3 < d3.length; i3++) {
       if (!Number.isFinite(d3[i3])) d3[i3] = 0;
@@ -11046,10 +11046,10 @@ ${candidateLine}`;
     }
     for (const d3 of ch) for (let i3 = 0; i3 < d3.length; i3++) if (Math.abs(d3[i3]) > peak / 30) {
       sum += d3[i3] * d3[i3];
-      n3++;
+      n4++;
     }
-    if (!n3) return b;
-    const g3 = Math.min(0.13 / Math.sqrt(sum / n3), 0.85 / peak);
+    if (!n4) return b;
+    const g3 = Math.min(0.13 / Math.sqrt(sum / n4), 0.85 / peak);
     for (const d3 of ch) for (let i3 = 0; i3 < d3.length; i3++) d3[i3] *= g3;
     return b;
   }
@@ -11215,11 +11215,11 @@ ${candidateLine}`;
     deafen: () => deafen,
     devices: () => devices,
     facts: () => facts,
-    health: () => health,
+    health: () => health2,
     hooks: () => hooks,
     join: () => join2,
     leave: () => leave2,
-    levels: () => levels,
+    levels: () => levels2,
     mixer: () => mixer,
     mixing: () => mixing,
     mute: () => mute,
@@ -11243,6 +11243,174 @@ ${candidateLine}`;
 
   // app/src/ui/kinds.js
   var KINDS2 = { strong: { file: "strong.onnx", hop: 480 }, light: { file: "light.onnx", hop: 512 } };
+
+  // app/src/ui/voice-phone.js
+  var OWN = globalThis.Capacitor?.getPlatform?.() === "ios";
+  var P4 = () => globalThis.Capacitor.Plugins.CallSound;
+  var AHEAD = 4;
+  var pc = null;
+  var mine2 = null;
+  var lines2 = [];
+  var job = Promise.resolve();
+  var loudness = { at: 0, mic: 0, lines: {} };
+  var allowed = false;
+  var playing = /* @__PURE__ */ new Map();
+  var n3 = 0;
+  var heard2 = false;
+  var rich = (sdp) => {
+    const m3 = /a=rtpmap:(\d+) opus\/48000\/2/i.exec(sdp);
+    return m3 ? sdp.replace(new RegExp(`a=fmtp:${m3[1]} [^\\r\\n]*`, "g"), `a=fmtp:${m3[1]} minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=160000`) : sdp;
+  };
+  async function agree(c3) {
+    await c3.setLocalDescription();
+    const { sdp } = await P4().answer({ sdp: rich(c3.localDescription.sdp) });
+    if (pc !== c3) return;
+    await c3.setRemoteDescription({ type: "answer", sdp: rich(sdp) });
+    for (const l3 of lines2) if (l3.key) loud(l3);
+  }
+  var turn2 = (f4) => {
+    job = job.then(f4).catch((e3) => console.error("phone sound", e3?.message ?? e3));
+    return job;
+  };
+  var loud = (l3) => {
+    if (l3.t.mid != null && l3.told !== l3.vol) {
+      l3.told = l3.vol;
+      P4().volume({ mid: l3.t.mid, v: l3.vol }).catch(() => {
+      });
+    }
+  };
+  var more = (c3) => lines2.push({ t: c3.addTransceiver("audio", { direction: "sendonly" }), key: null, track: null, vol: 1, told: null });
+  function open3() {
+    return turn2(async () => {
+      if (pc) return;
+      if (!heard2) {
+        heard2 = true;
+        P4().addListener("levels", (l3) => {
+          loudness = { at: performance.now(), mic: l3.mic, lines: l3.lines ?? {} };
+        });
+        P4().addListener("played", ({ id }) => {
+          const p3 = playing.get(id);
+          playing.delete(id);
+          p3?.done?.();
+        });
+      }
+      const c3 = pc = new RTCPeerConnection();
+      lines2 = [];
+      try {
+        allowed = (await P4().start()).mic === true;
+        const own = c3.addTransceiver("audio", { direction: "recvonly" });
+        for (let i3 = 0; i3 < AHEAD; i3++) more(c3);
+        await agree(c3);
+        if (pc === c3) mine2 = new MediaStream([own.receiver.track]);
+      } catch (e3) {
+        if (pc === c3) close();
+        throw e3;
+      }
+    }).then(() => {
+      if (!pc) throw new Error("The sound of the call could not start.");
+      return allowed;
+    });
+  }
+  function close() {
+    if (!pc) return;
+    pc.close();
+    pc = null;
+    mine2 = null;
+    lines2 = [];
+    loudness = { at: 0, mic: 0, lines: {} };
+    for (const p3 of playing.values()) p3.done?.();
+    playing.clear();
+    P4().stop().catch(() => {
+    });
+  }
+  var voice = () => mine2;
+  function play(list) {
+    const c3 = pc;
+    if (!c3 || !mine2) return;
+    const want = new Map(list.map((x3) => [x3.key, x3]));
+    let short = false;
+    for (const l3 of lines2) if (l3.key && want.get(l3.key)?.track !== l3.track) {
+      l3.key = l3.track = null;
+      l3.t.sender.replaceTrack(null).catch(() => {
+      });
+    }
+    for (const x3 of list) {
+      let l3 = lines2.find((y3) => y3.key === x3.key);
+      if (!l3) {
+        l3 = lines2.find((y3) => !y3.key);
+        if (!l3) {
+          more(c3);
+          l3 = lines2.at(-1);
+          short = true;
+        }
+        l3.key = x3.key;
+        l3.track = x3.track;
+        l3.t.sender.replaceTrack(x3.track).catch((e3) => {
+          console.warn("voice", e3.message);
+          if (l3.track === x3.track) l3.key = l3.track = null;
+        });
+      }
+      l3.vol = x3.vol;
+      loud(l3);
+    }
+    if (short) turn2(() => pc === c3 && agree(c3));
+  }
+  var talk = (on2) => {
+    if (pc) P4().talk({ on: on2 }).catch(() => {
+    });
+  };
+  var master = (v3) => {
+    if (pc) P4().master({ v: v3 }).catch(() => {
+    });
+  };
+  var mic = (v3) => {
+    if (pc) P4().mic({ v: v3 }).catch(() => {
+    });
+  };
+  var levels = () => {
+    const fresh = performance.now() - loudness.at < 1500;
+    return { mic: fresh ? loudness.mic : 0, of: (key2) => {
+      const l3 = fresh && lines2.find((x3) => x3.key === key2);
+      return l3 ? loudness.lines[l3.t.mid] ?? 0 : 0;
+    } };
+  };
+  var health = () => pc ? { mixer: pc.connectionState === "connected" && performance.now() - loudness.at < 3e3 ? "running" : "stopped", mic: allowed ? "on" : "none", player: null } : null;
+  function sound(buf, vol, done) {
+    const id = "s" + ++n3, two = buf.numberOfChannels > 1, a4 = buf.getChannelData(0), b = two ? buf.getChannelData(1) : a4, w2 = new DataView(new ArrayBuffer(44 + a4.length * 4)), tag = (at2, s4) => {
+      for (let i3 = 0; i3 < 4; i3++) w2.setUint8(at2 + i3, s4.charCodeAt(i3));
+    }, i16 = (x3) => Math.max(-32768, Math.min(32767, Math.round(x3 * 32767)));
+    tag(0, "RIFF");
+    w2.setUint32(4, 36 + a4.length * 4, true);
+    tag(8, "WAVE");
+    tag(12, "fmt ");
+    w2.setUint32(16, 16, true);
+    w2.setUint16(20, 1, true);
+    w2.setUint16(22, 2, true);
+    w2.setUint32(24, buf.sampleRate, true);
+    w2.setUint32(28, buf.sampleRate * 4, true);
+    w2.setUint16(32, 4, true);
+    w2.setUint16(34, 16, true);
+    tag(36, "data");
+    w2.setUint32(40, a4.length * 4, true);
+    for (let i3 = 0; i3 < a4.length; i3++) {
+      w2.setInt16(44 + i3 * 4, i16(a4[i3]), true);
+      w2.setInt16(46 + i3 * 4, i16(b[i3]), true);
+    }
+    const u3 = new Uint8Array(w2.buffer);
+    let s3 = "";
+    for (let i3 = 0; i3 < u3.length; i3 += 32768) s3 += String.fromCharCode.apply(null, u3.subarray(i3, i3 + 32768));
+    playing.set(id, { done });
+    P4().play({ id, wav: btoa(s3), vol }).catch((e3) => {
+      console.warn("sound", e3.message);
+      playing.delete(id);
+      done?.();
+    });
+    return { stop: () => {
+      if (playing.delete(id)) P4().hush({ id }).catch(() => {
+      });
+    }, volume: (v3) => P4().loud({ id, v: v3 }).catch(() => {
+    }) };
+  }
 
   // app/src/ui/voice.js
   var read = () => {
@@ -11273,10 +11441,10 @@ ${candidateLine}`;
   var ctx = null;
   var chain = null;
   var speakers = null;
-  var master = null;
+  var master2 = null;
   var timer = null;
-  var turn2 = 0;
-  var job = Promise.resolve();
+  var turn3 = 0;
+  var job2 = Promise.resolve();
   var ears = /* @__PURE__ */ new Map();
   var streams = /* @__PURE__ */ new Map();
   var passed = /* @__PURE__ */ new Map();
@@ -11299,29 +11467,13 @@ ${candidateLine}`;
     } };
   }
   var mouth = null;
-  var IOS = globalThis.Capacitor?.getPlatform?.() === "ios";
-  var player = null;
-  var awake = () => {
-    if (!ctx || document.hidden) return;
-    if (ctx.state !== "running") ctx.resume().catch(() => {
-    });
-    if (player?.paused) player.play().catch(() => {
-    });
-  };
-  if (IOS) document.addEventListener("visibilitychange", awake);
-  async function open3() {
+  async function open4() {
     if (ctx) return ctx;
     ctx = new AudioContext({ sampleRate: 48e3, latencyHint: "interactive" });
     speakers = ctx.createGain();
-    master = knob(set.outVol);
-    speakers.connect(master.in);
-    if (IOS) {
-      const to = ctx.createMediaStreamDestination();
-      master.out.connect(to);
-      player = new Audio();
-      player.srcObject = to.stream;
-      player.play().catch((e3) => console.warn("player", e3.message));
-    } else master.out.connect(ctx.destination);
+    master2 = knob(set.outVol);
+    speakers.connect(master2.in);
+    master2.out.connect(ctx.destination);
     mouth = { node: ctx.createMediaStreamDestination(), used: false };
     mouth.node.channelCount = 1;
     await useSpeakers(ctx);
@@ -11390,7 +11542,7 @@ ${candidateLine}`;
     const l3 = chain?.track?.label;
     return win && l3 ? win.mics.find((x3) => chain.from.startsWith("default") ? x3.id === win.mic : same(l3, x3.name)) : null;
   };
-  async function cleanNode(kind2, mine3) {
+  async function cleanNode(kind2, mine4) {
     const hop = KINDS2[kind2].hop, w2 = new Worker("clean.js", { type: "module" }), pipe = new MessageChannel(), node = new AudioWorkletNode(ctx, "clean", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: "explicit", processorOptions: { hop, phone: PHONE } });
     const stop3 = () => {
       w2.terminate();
@@ -11414,7 +11566,7 @@ ${candidateLine}`;
     node.port.postMessage({ port: pipe.port2 }, [pipe.port2]);
     let slow = 0;
     w2.onmessage = ({ data }) => {
-      if (chain !== mine3) return;
+      if (chain !== mine4) return;
       if (data.bad) {
         console.warn("noise", data.bad);
         return lower(kind2);
@@ -11424,7 +11576,7 @@ ${candidateLine}`;
     };
     let choppy = 0;
     if (PHONE) node.port.onmessage = ({ data }) => {
-      if (chain !== mine3 || data.gaps === void 0) return;
+      if (chain !== mine4 || data.gaps === void 0) return;
       now4.gaps = (now4.gaps ?? 0) + data.gaps;
       choppy = data.full && data.gaps > 2 ? choppy + 1 : 0;
       if (choppy >= 2) lower(kind2);
@@ -11452,62 +11604,62 @@ ${candidateLine}`;
     restart();
   };
   async function build() {
-    const want = set.noise === "off" ? "off" : held ?? set.noise, mine3 = { stop: [] };
-    chain = mine3;
+    const want = set.noise === "off" ? "off" : held ?? set.noise, mine4 = { stop: [] };
+    chain = mine4;
     await watchWin.first;
     await scan();
-    mine3.from = keyOf();
+    mine4.from = keyOf();
     const id = pickOf("mic");
     const take = (id2) => navigator.mediaDevices.getUserMedia({ audio: { ...id2 ? { deviceId: { exact: id2 } } : {}, echoCancellation: set.echo && !now4.testing, autoGainControl: set.level, noiseSuppression: want === "basic", channelCount: 1, sampleRate: 48e3 } });
     const media = await take(id).catch((e3) => {
       if (!id || e3.name === "NotAllowedError") throw e3;
       return take("");
     });
-    mine3.stop.push(() => {
+    mine4.stop.push(() => {
       for (const t3 of media.getTracks()) t3.stop();
     });
-    if (chain !== mine3) return end(mine3);
+    if (chain !== mine4) return end(mine4);
     const src = ctx.createMediaStreamSource(media);
-    mine3.raw = meter();
-    src.connect(mine3.raw);
-    mine3.gate = ctx.createGain();
-    mine3.clean = meter();
-    mine3.dest = mouth.node;
-    mine3.stop.push(() => {
+    mine4.raw = meter();
+    src.connect(mine4.raw);
+    mine4.gate = ctx.createGain();
+    mine4.clean = meter();
+    mine4.dest = mouth.node;
+    mine4.stop.push(() => {
       src.disconnect();
-      mine3.gate.disconnect();
+      mine4.gate.disconnect();
     });
     let from2 = src;
     now4.noise = want;
     if (want === "strong" || want === "light") try {
-      const c3 = await cleanNode(want, mine3);
-      mine3.stop.push(c3.stop);
+      const c3 = await cleanNode(want, mine4);
+      mine4.stop.push(c3.stop);
       src.connect(c3.node);
       from2 = c3.node;
     } catch (e3) {
       console.warn("noise", e3.message);
-      if (chain === mine3) lower(want);
-      return end(mine3);
+      if (chain === mine4) lower(want);
+      return end(mine4);
     }
-    if (chain !== mine3) return end(mine3);
-    mine3.level = knob(set.micVol);
-    mine3.stop.push(mine3.level.stop);
-    from2.connect(mine3.level.in);
-    from2 = mine3.level.out;
-    from2.connect(mine3.clean);
-    from2.connect(mine3.gate);
-    mine3.gate.gain.value = 0;
-    mine3.gate.connect(mine3.dest);
-    mine3.self = ctx.createGain();
-    mine3.self.gain.value = 0;
-    from2.connect(mine3.self);
-    mine3.self.connect(master.in);
-    mine3.stop.push(() => mine3.self.disconnect());
-    mine3.track = media.getAudioTracks()[0];
-    mine3.track.onmute = mine3.track.onunmute = tell2;
-    mine3.ok = mouth.used = true;
-    mine3.track.onended = () => {
-      if (chain === mine3) restart();
+    if (chain !== mine4) return end(mine4);
+    mine4.level = knob(set.micVol);
+    mine4.stop.push(mine4.level.stop);
+    from2.connect(mine4.level.in);
+    from2 = mine4.level.out;
+    from2.connect(mine4.clean);
+    from2.connect(mine4.gate);
+    mine4.gate.gain.value = 0;
+    mine4.gate.connect(mine4.dest);
+    mine4.self = ctx.createGain();
+    mine4.self.gain.value = 0;
+    from2.connect(mine4.self);
+    mine4.self.connect(master2.in);
+    mine4.stop.push(() => mine4.self.disconnect());
+    mine4.track = media.getAudioTracks()[0];
+    mine4.track.onmute = mine4.track.onunmute = tell2;
+    mine4.ok = mouth.used = true;
+    mine4.track.onended = () => {
+      if (chain === mine4) restart();
     };
     tell2();
   }
@@ -11517,7 +11669,7 @@ ${candidateLine}`;
     a4.data = new Float32Array(1024);
     return a4;
   };
-  var loud = (a4) => {
+  var loud2 = (a4) => {
     a4.getFloatTimeDomainData(a4.data);
     let s3 = 0;
     for (const v3 of a4.data) s3 += v3 * v3;
@@ -11527,9 +11679,9 @@ ${candidateLine}`;
     for (const f4 of c3?.stop.splice(0) ?? []) f4();
   };
   function restart() {
-    const n3 = ++turn2;
-    job = job.then(async () => {
-      if (n3 !== turn2) return;
+    const n4 = ++turn3;
+    job2 = job2.then(async () => {
+      if (n4 !== turn3) return;
       const was = chain;
       chain = null;
       end(was);
@@ -11537,7 +11689,22 @@ ${candidateLine}`;
         now4.noise = "off";
         return quiet();
       }
-      await open3();
+      if (OWN && !room) close();
+      if (OWN && room) {
+        try {
+          say(await open3() ? "" : WHY.NotAllowedError);
+        } catch (e3) {
+          console.warn("phone sound", e3.message);
+          say("The sound of the call could not start. Leave the call and join again.");
+        }
+        if (!now4.testing) {
+          shut();
+          gate();
+          link();
+          return tell2();
+        }
+      }
+      await open4();
       try {
         await build();
         say("");
@@ -11551,22 +11718,21 @@ ${candidateLine}`;
       link();
       tell2();
     }).catch((e3) => console.error("voice", e3));
-    return job;
+    return job2;
   }
-  function quiet() {
-    if (room || now4.testing) return;
-    clearInterval(timer);
-    timer = null;
-    if (player) {
-      player.pause();
-      player.srcObject = null;
-      player = null;
-    }
+  var shut = () => {
     ctx?.close();
     ctx = null;
     mouth = null;
     speakers = null;
-    master = null;
+    master2 = null;
+  };
+  function quiet() {
+    if (room || now4.testing) return;
+    clearInterval(timer);
+    timer = null;
+    if (OWN) close();
+    shut();
     now4.talking = /* @__PURE__ */ new Set();
     now4.linked = /* @__PURE__ */ new Set();
     tell2();
@@ -11574,6 +11740,11 @@ ${candidateLine}`;
   var hushed = () => room?.people.find((p3) => p3.me)?.hush;
   var open_ = () => !!room && !now4.testing && !set.m && !set.d && !hushed() && (!set.ptt || now4.held);
   function gate() {
+    if (OWN) {
+      talk(open_());
+      mic(set.micVol);
+      master(set.d || now4.testing ? 0 : set.outVol);
+    }
     if (chain?.ok && ctx) {
       chain.gate.gain.setTargetAtTime(open_() ? 1 : 0, ctx.currentTime, 6e-3);
       chain.self.gain.setTargetAtTime(now4.testing && howl < 8 ? 1 : 0, ctx.currentTime, 0.01);
@@ -11583,9 +11754,22 @@ ${candidateLine}`;
   var others = () => room?.people.filter((p3) => !p3.me) ?? [];
   function link() {
     const ids = others().flatMap((p3) => p3.ids), rate = ids.length < 5 ? 96e3 : ids.length < 11 ? 64e3 : 4e4;
-    for (const srv of new Set([room?.srv, last].filter(Boolean))) voiceTo(srv, srv === room?.srv ? ids : [], srv === room?.srv && mouth?.used ? mouth.node.stream : null, rate);
+    for (const srv of new Set([room?.srv, last].filter(Boolean))) voiceTo(srv, srv === room?.srv ? ids : [], srv !== room?.srv ? null : OWN ? voice() : mouth?.used ? mouth.node.stream : null, rate);
+    if (OWN) {
+      const list = [], has = (s3) => s3?.getAudioTracks()[0];
+      whose.clear();
+      for (const p3 of others()) for (const id of p3.ids) {
+        const track = has(streams.get(room.srv + id)) ?? (p3.far ? has(passed.get(room.srv + id + " " + p3.via)) : null), key2 = room.srv + id;
+        if (track) {
+          list.push({ key: key2, track, vol: p3.hush ? 0 : set.vol[p3.pub] ?? 1 });
+          whose.set(key2, p3.pub);
+        }
+      }
+      for (const { key: key2, stream, vol } of room ? hooks.more?.() ?? [] : []) if (has(stream)) list.push({ key: key2, track: has(stream), vol });
+      play(list);
+    }
     const live2 = /* @__PURE__ */ new Set();
-    if (ctx) for (const p3 of others()) for (const id of p3.ids) {
+    if (ctx && !OWN) for (const p3 of others()) for (const id of p3.ids) {
       const s3 = [streams.get(room.srv + id), p3.far ? passed.get(room.srv + id + " " + p3.via) : null].find((x3) => x3?.getAudioTracks().length);
       if (!s3) continue;
       const k2 = room.srv + id;
@@ -11599,7 +11783,7 @@ ${candidateLine}`;
       e3.pub = p3.pub;
       e3.gain.gain.value = p3.hush ? 0 : set.vol[p3.pub] ?? 1;
     }
-    if (ctx) for (const { key: key2, stream, vol } of hooks.more?.() ?? []) {
+    if (ctx && !OWN) for (const { key: key2, stream, vol } of hooks.more?.() ?? []) {
       live2.add(key2);
       let e3 = ears.get(key2);
       if (e3?.stream !== stream) {
@@ -11613,10 +11797,11 @@ ${candidateLine}`;
       e3.stop();
       ears.delete(k2);
     }
-    const pass2 = (room && ctx ? room.carry ?? [] : []).map((x3) => ({ ...x3, stream: streams.get(room.srv + x3.from)?.getAudioTracks().length ? ears.get(room.srv + x3.from)?.out() : null })).filter((x3) => x3.stream);
+    const pass2 = (room && (ctx || OWN) ? room.carry ?? [] : []).map((x3) => ({ ...x3, stream: !streams.get(room.srv + x3.from)?.getAudioTracks().length ? null : OWN ? streams.get(room.srv + x3.from) : ears.get(room.srv + x3.from)?.out() })).filter((x3) => x3.stream);
     for (const srv of new Set([room?.srv, last].filter(Boolean))) passTo(srv, srv === room?.srv ? pass2 : [], rate);
     last = room?.srv ?? null;
   }
+  var whose = /* @__PURE__ */ new Map();
   var last = null;
   var howl = 0;
   function ear(stream) {
@@ -11645,6 +11830,8 @@ ${candidateLine}`;
     } };
   }
   function tap(stream) {
+    if (OWN) return stream.getAudioTracks().length ? { track: stream.getAudioTracks()[0], stop() {
+    } } : null;
     if (!ctx || !stream.getAudioTracks().length) return null;
     const a4 = new Audio();
     a4.muted = true;
@@ -11662,7 +11849,7 @@ ${candidateLine}`;
     } };
   }
   var mixing = () => ctx;
-  var health = () => room && ctx ? { mixer: ctx.state, mic: !chain?.track ? "none" : chain.track.readyState !== "live" ? "ended" : chain.track.muted ? "muted" : "on", player: player ? !player.paused : null } : null;
+  var health2 = () => !room ? null : OWN ? health() : ctx ? { mixer: ctx.state, mic: !chain?.track ? "none" : chain.track.readyState !== "live" ? "ended" : chain.track.muted ? "muted" : "on", player: null } : null;
   onVoice((srv, peer, stream) => {
     if (stream) streams.set(srv + peer, stream);
     else streams.delete(srv + peer);
@@ -11674,13 +11861,13 @@ ${candidateLine}`;
     if (room?.srv === srv) link();
   });
   function notes(c3, to, t3 = c3.currentTime) {
-    for (const [f4, at2, loud2] of [[659.25, 0, 0.05], [987.77, 0.11, 0.04]]) {
+    for (const [f4, at2, loud3] of [[659.25, 0, 0.05], [987.77, 0.11, 0.04]]) {
       const o4 = c3.createOscillator(), g3 = c3.createGain();
       o4.frequency.value = f4;
       o4.connect(g3);
       g3.connect(to);
       g3.gain.setValueAtTime(0, t3 + at2);
-      g3.gain.linearRampToValueAtTime(loud2, t3 + at2 + 0.015);
+      g3.gain.linearRampToValueAtTime(loud3, t3 + at2 + 0.015);
       g3.gain.exponentialRampToValueAtTime(4e-4, t3 + at2 + 0.45);
       o4.start(t3 + at2);
       o4.stop(t3 + at2 + 0.5);
@@ -11701,14 +11888,21 @@ ${candidateLine}`;
       await c3.close();
     }
   }
-  function tone(up) {
-    if (!ctx || set.d) return;
-    const t3 = ctx.currentTime;
+  var bells = /* @__PURE__ */ new Map();
+  async function bell(up) {
+    if (!bells.has(up)) {
+      const c3 = new OfflineAudioContext(1, 14400, 48e3);
+      ring2(c3, c3.destination, 0, up);
+      bells.set(up, await c3.startRendering());
+    }
+    if (room) sound(bells.get(up), Math.min(1, set.outVol));
+  }
+  function ring2(ctx2, to, t3, up) {
     [up ? 440 : 587, up ? 587 : 440].forEach((f4, i3) => {
-      const o4 = ctx.createOscillator(), g3 = ctx.createGain();
+      const o4 = ctx2.createOscillator(), g3 = ctx2.createGain();
       o4.frequency.value = f4;
       o4.connect(g3);
-      g3.connect(speakers);
+      g3.connect(to);
       g3.gain.setValueAtTime(0, t3 + i3 * 0.09);
       g3.gain.linearRampToValueAtTime(0.05, t3 + i3 * 0.09 + 0.01);
       g3.gain.exponentialRampToValueAtTime(5e-4, t3 + i3 * 0.09 + 0.16);
@@ -11716,29 +11910,42 @@ ${candidateLine}`;
       o4.stop(t3 + i3 * 0.09 + 0.18);
     });
   }
+  function tone(up) {
+    if (set.d) return;
+    if (OWN) return void bell(up).catch(() => {
+    });
+    if (ctx) ring2(ctx, speakers, ctx.currentTime, up);
+  }
   function look2() {
-    if (!ctx) return;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {
+    if (!ctx && !OWN) return;
+    if (ctx?.state === "suspended") ctx.resume().catch(() => {
     });
     if (now4.testing && chain?.ok && howl < 8) {
-      howl = loud(chain.clean) > 0.25 ? howl + 1 : 0;
+      howl = loud2(chain.clean) > 0.25 ? howl + 1 : 0;
       if (howl === 8) {
         gate();
         tell2();
       }
     }
     const t3 = /* @__PURE__ */ new Set();
-    if (chain?.ok && open_() && loud(chain.clean) > 4e-3) t3.add(me2());
+    if (chain?.ok && open_() && loud2(chain.clean) > 4e-3) t3.add(me2());
     const l3 = /* @__PURE__ */ new Set();
     for (const e3 of ears.values()) {
-      if (e3.pub && e3.gain.gain.value > 0 && !set.d && loud(e3.an) > 4e-3) t3.add(e3.pub);
+      if (e3.pub && e3.gain.gain.value > 0 && !set.d && loud2(e3.an) > 4e-3) t3.add(e3.pub);
+    }
+    if (OWN && room) {
+      const v3 = levels();
+      if (open_() && v3.mic > 0.02) t3.add(me2());
+      if (!set.d) {
+        for (const [key2, pub] of whose) if (v3.of(key2) > 0.02) t3.add(pub);
+      }
     }
     for (const p3 of others()) if (p3.ids.some((id) => pcOf(room.srv, id)?.connectionState === "connected")) l3.add(p3.pub);
     else if (p3.far && p3.ids.some((id) => passed.get(room.srv + id + " " + p3.via)?.getAudioTracks().length)) l3.add(p3.pub);
     const at2 = performance.now();
-    for (const p3 of t3) ring2.set(p3, at2 + 350);
-    for (const [p3, until2] of ring2) if (until2 > at2) t3.add(p3);
-    else ring2.delete(p3);
+    for (const p3 of t3) ring3.set(p3, at2 + 350);
+    for (const [p3, until2] of ring3) if (until2 > at2) t3.add(p3);
+    else ring3.delete(p3);
     if ([...t3].sort().join() !== [...now4.talking].sort().join() || [...l3].join() !== [...now4.linked].join()) {
       now4.talking = t3;
       now4.linked = l3;
@@ -11746,7 +11953,7 @@ ${candidateLine}`;
     }
     if (++ticks % 10 === 0) link();
   }
-  var ring2 = /* @__PURE__ */ new Map();
+  var ring3 = /* @__PURE__ */ new Map();
   var ticks = 0;
   var me2 = () => room?.people.find((p3) => p3.me)?.pub;
   function sync(v3) {
@@ -11823,8 +12030,14 @@ ${candidateLine}`;
       delete localStorage.noiseHeld;
     }
     if ("out" in o4 && ctx) await useSpeakers(ctx);
-    if ("micVol" in o4) chain?.level?.set(set.micVol);
-    if ("outVol" in o4) master?.set(set.outVol);
+    if ("micVol" in o4) {
+      chain?.level?.set(set.micVol);
+      if (OWN) gate();
+    }
+    if ("outVol" in o4) {
+      master2?.set(set.outVol);
+      if (OWN) gate();
+    }
     if ("ptt" in o4 || "key" in o4) {
       keys2();
       gate();
@@ -11867,9 +12080,9 @@ ${candidateLine}`;
     const f4 = (k2, kind2, word) => {
       const l3 = seen3.filter((d3) => d3.kind === kind2 && d3.deviceId !== "communications"), def = win && (k2 === "mic" ? win.mics.find((x3) => x3.id === win.mic) : win.outs.find((x3) => x3.id === win.out))?.name;
       const o4 = l3.filter((d3) => d3.deviceId === "default" || there2(k2, d3.deviceId)).map((d3) => ({ id: d3.deviceId === "default" ? "" : d3.deviceId, name: d3.deviceId === "default" ? (LINUX ? "System default" : "Windows default") + (def || d3.label ? ": " + (def || plain(d3.label)) : "") : d3.label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/, "") || "Unnamed" }));
-      const mine3 = o4.find((x3) => x3.id && x3.id === set[k2]);
-      if (mine3 && set[k2 + "Name"] !== mine3.name) {
-        set[k2 + "Name"] = mine3.name;
+      const mine4 = o4.find((x3) => x3.id && x3.id === set[k2]);
+      if (mine4 && set[k2 + "Name"] !== mine4.name) {
+        set[k2 + "Name"] = mine4.name;
         keep();
       }
       if (set[k2] && o4.length && !o4.some((x3) => x3.id === set[k2])) o4.push({ id: set[k2], name: (set[k2 + "Name"] || word) + " (not connected)" });
@@ -11880,7 +12093,7 @@ ${candidateLine}`;
   async function test(on2) {
     if (on2 === now4.testing) return;
     now4.testing = on2;
-    heard2 = howl = 0;
+    heard3 = howl = 0;
     watchWin();
     tell2();
     if (on2) {
@@ -11895,25 +12108,25 @@ ${candidateLine}`;
     else await restart();
     tell2();
   }
-  var heard2 = 0;
+  var heard3 = 0;
   function silent() {
     if (!chain?.ok) return "";
     const w2 = winMic(), name2 = w2?.name || plain(chain.track.label) || "Your microphone";
     if (w2 ? w2.mute : chain.track.muted) return `${name2} is muted. Press the mute button on the headset, or unmute it in the sound settings of ${OS}.`;
     if (!now4.testing) return "";
     if (howl >= 8) return "Your microphone hears your speakers, which makes it whistle, so the sound was stopped. Use headphones or turn the speakers down, then start the test again.";
-    if (loud(chain.raw) > 3e-4) heard2 = performance.now();
-    else heard2 ||= performance.now();
-    return performance.now() - heard2 > 3e3 ? `No sound comes from ${name2}. It may be muted: check the mute button on the headset, and the sound settings of ${OS}. Or choose another microphone above.` : "";
+    if (loud2(chain.raw) > 3e-4) heard3 = performance.now();
+    else heard3 ||= performance.now();
+    return performance.now() - heard3 > 3e3 ? `No sound comes from ${name2}. It may be muted: check the mute button on the headset, and the sound settings of ${OS}. Or choose another microphone above.` : "";
   }
-  var levels = () => chain?.ok ? [loud(chain.raw), loud(chain.clean)] : [0, 0];
+  var levels2 = () => chain?.ok ? [loud2(chain.raw), loud2(chain.clean)] : [0, 0];
   async function facts() {
     const out = [];
     for (const p3 of others()) for (const id of p3.ids) {
-      const pc = pcOf(room.srv, id);
-      if (pc) {
-        for (const r3 of (await pc.getStats()).values()) if ((r3.type === "inbound-rtp" || r3.type === "outbound-rtp") && r3.kind === "audio") {
-          const c3 = (await pc.getStats(null)).get(r3.codecId);
+      const pc2 = pcOf(room.srv, id);
+      if (pc2) {
+        for (const r3 of (await pc2.getStats()).values()) if ((r3.type === "inbound-rtp" || r3.type === "outbound-rtp") && r3.kind === "audio") {
+          const c3 = (await pc2.getStats(null)).get(r3.codecId);
           out.push({ name: p3.name, type: r3.type, codec: c3?.mimeType, fmtp: c3?.sdpFmtpLine, bytes: r3.bytesSent ?? r3.bytesReceived, lost: r3.packetsLost, jitter: r3.jitterBufferDelay / r3.jitterBufferEmittedCount, level: r3.audioLevel, target: r3.targetBitrate, concealed: r3.concealedSamples, samples: r3.totalSamplesReceived });
         }
       }
@@ -11923,7 +12136,7 @@ ${candidateLine}`;
   window.sound = { notes, rings: () => rings, windows: (s3) => {
     win = s3;
     return check();
-  }, win: () => win, lower, codecs: () => others().map((p3) => codecs(room.srv, p3.ids[0])), facts, now: now4, set, streams, passed, ears, chain: () => chain, ctx: () => ctx, master: () => master, loud, meter };
+  }, win: () => win, lower, codecs: () => others().map((p3) => codecs(room.srv, p3.ids[0])), facts, now: now4, set, streams, passed, ears, chain: () => chain, ctx: () => ctx, master: () => master2, loud: loud2, meter };
 
   // app/src/ui/board.js
   var BASIC2 = false ? OLD : BASIC;
@@ -11969,9 +12182,9 @@ ${candidateLine}`;
       out.push(d3);
     }, error: (e3) => console.warn("sound", e3.message) });
     enc.configure({ ...OPUS, bitrate: 128e3 });
-    const n3 = buf.length, a4 = buf.getChannelData(0), b = buf.getChannelData(Math.min(1, buf.numberOfChannels - 1)), STEP = 4800;
-    for (let i3 = 0; i3 < n3; i3 += STEP) {
-      const k2 = Math.min(STEP, n3 - i3), d3 = new Float32Array(k2 * 2);
+    const n4 = buf.length, a4 = buf.getChannelData(0), b = buf.getChannelData(Math.min(1, buf.numberOfChannels - 1)), STEP = 4800;
+    for (let i3 = 0; i3 < n4; i3 += STEP) {
+      const k2 = Math.min(STEP, n4 - i3), d3 = new Float32Array(k2 * 2);
       d3.set(a4.subarray(i3, i3 + k2));
       d3.set(b.subarray(i3, i3 + k2), k2);
       const x3 = new AudioData({ format: "f32-planar", sampleRate: 48e3, numberOfFrames: k2, numberOfChannels: 2, timestamp: Math.round(i3 / 0.048), data: d3 });
@@ -11993,16 +12206,16 @@ ${candidateLine}`;
   async function unpack(all2) {
     if (!all2?.length || all2.length > LIMIT.bytes) throw new Error("size");
     const parts2 = [], max = LIMIT.s * 48e3 + 9600;
-    let n3 = 0, bad = null;
+    let n4 = 0, bad = null;
     const dec = new AudioDecoder({ output: (d3) => {
-      if (n3 < max) {
+      if (n4 < max) {
         const f4 = Array.from({ length: Math.min(2, d3.numberOfChannels) }, (_3, i3) => {
           const x3 = new Float32Array(d3.numberOfFrames);
           d3.copyTo(x3, { planeIndex: i3, format: "f32-planar" });
           return x3;
         });
         parts2.push(f4);
-        n3 += d3.numberOfFrames;
+        n4 += d3.numberOfFrames;
       }
       d3.close();
     }, error: (e3) => {
@@ -12019,8 +12232,8 @@ ${candidateLine}`;
       bad ??= e3;
     });
     if (dec.state !== "closed") dec.close();
-    if (bad || !n3) throw bad ?? new Error("empty");
-    const b = new AudioBuffer({ length: n3, numberOfChannels: 2, sampleRate: 48e3 });
+    if (bad || !n4) throw bad ?? new Error("empty");
+    const b = new AudioBuffer({ length: n4, numberOfChannels: 2, sampleRate: 48e3 });
     let at2 = 0;
     for (const f4 of parts2) {
       b.copyToChannel(f4[0], 0, at2);
@@ -12029,7 +12242,7 @@ ${candidateLine}`;
     }
     return level(b);
   }
-  async function sound(id) {
+  async function sound2(id) {
     if (ready2.has(id)) return ready2.get(id);
     const b = STOCK.find((x3) => x3.id === id), own = now5.own.some((x3) => x3.id === id);
     if (!b && !own) return null;
@@ -12039,6 +12252,20 @@ ${candidateLine}`;
     return p3;
   }
   function start2(who, buf, x3) {
+    if (OWN && where()) {
+      live.get(who)?.stop();
+      const gone2 = () => {
+        if (live.get(who) !== mine5) return;
+        live.delete(who);
+        now5.on.delete(who);
+        tell3();
+      }, vol = () => set.d ? 0 : Math.min(1, set2.vol * set.outVol), s4 = sound(buf, vol(), () => gone2()), mine5 = { gain: { gain: { set value(v3) {
+        s4.volume(vol());
+      } } }, stop: s4.stop };
+      live.set(who, mine5);
+      now5.on.set(who, { name: x3.name, emoji: x3.emoji });
+      return tell3();
+    }
     const m3 = mixer();
     let ctx2 = m3?.ctx, to = m3?.speakers;
     if (!ctx2) {
@@ -12054,7 +12281,7 @@ ${candidateLine}`;
     gain.gain.value = set2.vol;
     s3.connect(gain).connect(to);
     s3.start();
-    const mine3 = { gain, stop: () => {
+    const mine4 = { gain, stop: () => {
       try {
         s3.onended = null;
         s3.stop();
@@ -12062,10 +12289,10 @@ ${candidateLine}`;
       }
       gain.disconnect();
     } };
-    live.set(who, mine3);
+    live.set(who, mine4);
     now5.on.set(who, { name: x3.name, emoji: x3.emoji });
     s3.onended = () => {
-      if (live.get(who) !== mine3) return;
+      if (live.get(who) !== mine4) return;
       live.delete(who);
       now5.on.delete(who);
       gain.disconnect();
@@ -12084,21 +12311,21 @@ ${candidateLine}`;
     tell3();
   };
   var preview = async (x3, buf) => {
-    const b = buf ?? await sound(x3.id);
+    const b = buf ?? await sound2(x3.id);
     if (b) start2("preview", b, x3);
   };
   var me3 = () => people().find((p3) => p3.me);
-  async function play(x3) {
+  async function play2(x3) {
     const p3 = me3();
     if (!p3?.b || p3.hush) return;
-    const buf = await sound(x3.id);
+    const buf = await sound2(x3.id);
     if (!buf || !me3()) return;
     start2(p3.pub, buf, x3);
     for (const o4 of people()) if (!o4.me) for (const id of o4.ids) soundTo(where(), id, { k: "play", id: x3.id, name: x3.name, emoji: x3.emoji }).catch(() => {
     });
   }
   var person = (srv, peer) => where() === srv ? people().find((p3) => !p3.me && p3.ids.includes(peer)) : null;
-  var text = (s3, n3) => typeof s3 === "string" ? [...s3.replace(/[\p{C}]/gu, "")].slice(0, n3).join("") : "";
+  var text = (s3, n4) => typeof s3 === "string" ? [...s3.replace(/[\p{C}]/gu, "")].slice(0, n4).join("") : "";
   onSound(async (srv, peer, m3, bytes) => {
     const p3 = person(srv, peer);
     if (!p3) return;
@@ -12124,14 +12351,14 @@ ${candidateLine}`;
     if (m3?.k === "need" && (stock || now5.own.some((x4) => x4.id === m3.id))) {
       if (performance.now() - (last2.get(peer + m3.id) ?? -1e9) < 5e3) return;
       last2.set(peer + m3.id, performance.now());
-      return bytesTo(srv, peer, stock ? await pack(await sound(m3.id)) : new Uint8Array(await call("soundData", m3.id)), m3.id).catch(() => {
+      return bytesTo(srv, peer, stock ? await pack(await sound2(m3.id)) : new Uint8Array(await call("soundData", m3.id)), m3.id).catch(() => {
       });
     }
     if (m3?.k !== "play" || !p3.b || p3.hush || !set2.others || typeof m3.id !== "string" || !/^[\w-]{3,24}$/.test(m3.id)) return;
     const t3 = performance.now();
     if (t3 - (last2.get(peer) ?? -1e9) < 250) return;
     last2.set(peer, t3);
-    const x3 = { name: text(m3.name, LIMIT.name) || "Sound", emoji: text(m3.emoji, 8) }, b = ready2.get(m3.id) ?? (STOCK.some((y3) => y3.id === m3.id) ? sound(m3.id) : null);
+    const x3 = { name: text(m3.name, LIMIT.name) || "Sound", emoji: text(m3.emoji, 8) }, b = ready2.get(m3.id) ?? (STOCK.some((y3) => y3.id === m3.id) ? sound2(m3.id) : null);
     if (b) return start2(p3.pub, await b, x3);
     waiting2.set(peer + m3.id, { ...x3, at: t3 });
     soundTo(srv, peer, { k: "need", id: m3.id }).catch(() => {
@@ -12151,12 +12378,12 @@ ${candidateLine}`;
     }
   }
   function cut(b, from2 = 0) {
-    const n3 = Math.min(LIMIT.s * 48e3, b.length - Math.floor(from2 * 48e3)), o4 = new AudioBuffer({ length: Math.max(1, n3), numberOfChannels: 2, sampleRate: 48e3 }), soft = Math.min(480, n3 >> 2), more = from2 * 48e3 + n3 < b.length;
+    const n4 = Math.min(LIMIT.s * 48e3, b.length - Math.floor(from2 * 48e3)), o4 = new AudioBuffer({ length: Math.max(1, n4), numberOfChannels: 2, sampleRate: 48e3 }), soft = Math.min(480, n4 >> 2), more2 = from2 * 48e3 + n4 < b.length;
     for (let i3 = 0; i3 < 2; i3++) {
-      const d3 = b.getChannelData(Math.min(i3, b.numberOfChannels - 1)).slice(Math.floor(from2 * 48e3), Math.floor(from2 * 48e3) + n3);
+      const d3 = b.getChannelData(Math.min(i3, b.numberOfChannels - 1)).slice(Math.floor(from2 * 48e3), Math.floor(from2 * 48e3) + n4);
       for (let k2 = 0; k2 < soft; k2++) {
         if (from2 > 0) d3[k2] *= k2 / soft;
-        if (more) d3[n3 - 1 - k2] *= k2 / soft;
+        if (more2) d3[n4 - 1 - k2] *= k2 / soft;
       }
       o4.copyToChannel(d3, i3);
     }
@@ -12203,7 +12430,7 @@ ${candidateLine}`;
     }
     return left;
   }
-  window.board = { OLD, read: read2, now: now5, set: set2, live, ready: ready2, BASIC: BASIC2, play, preview, pack, unpack, sound };
+  window.board = { OLD, read: read2, now: now5, set: set2, live, ready: ready2, BASIC: BASIC2, play: play2, preview, pack, unpack, sound: sound2 };
 
   // android/core/calls.js
   var calls_exports = {};
@@ -12313,8 +12540,8 @@ ${candidateLine}`;
   // app/src/ui/frozen.js
   var far = (a4, b, limit2, many2) => {
     if (a4.length !== b.length) return true;
-    let n3 = 0;
-    for (let i3 = 0; i3 < a4.length; i3++) if (Math.abs(a4[i3] - b[i3]) > limit2 && ++n3 >= many2) return true;
+    let n4 = 0;
+    for (let i3 = 0; i3 < a4.length; i3++) if (Math.abs(a4[i3] - b[i3]) > limit2 && ++n4 >= many2) return true;
     return false;
   };
   var Frozen = class {
@@ -12418,7 +12645,7 @@ ${candidateLine}`;
   var remote = /* @__PURE__ */ new Map();
   var asks = /* @__PURE__ */ new Map();
   var told = /* @__PURE__ */ new Map();
-  var lines2 = /* @__PURE__ */ new Map();
+  var lines3 = /* @__PURE__ */ new Map();
   var say2 = (what2) => {
     now6.problem = what2;
     tell5();
@@ -12435,14 +12662,14 @@ ${candidateLine}`;
     av1 = { make, show };
   });
   var others2 = () => room3?.people.filter((p3) => !p3.me) ?? [];
-  var mine2 = () => room3?.people.find((p3) => p3.me);
+  var mine3 = () => room3?.people.find((p3) => p3.me);
   var watched = () => others2().filter((p3) => p3.s && now6.picks.has(p3.pub));
   var viewers = (pub) => {
     const o4 = room3?.people.find((p3) => p3.pub === pub);
     if (!o4) return [];
     return o4.me ? audience() : room3.people.filter((p3) => p3 !== o4 && (p3.me || !o4.e ? p3.w.includes(pub) : o4.e.includes(p3.pub)));
   };
-  var audience = () => now6.screen ? others2().filter((p3) => p3.far ? p3.w.includes(mine2()?.pub) : p3.ids.some((id) => wish(id).s > 0 && !wish(id).f)) : [];
+  var audience = () => now6.screen ? others2().filter((p3) => p3.far ? p3.w.includes(mine3()?.pub) : p3.ids.some((id) => wish(id).s > 0 && !wish(id).f)) : [];
   var heads = "";
   function count2() {
     const l3 = audience().map((p3) => p3.pub).sort(), key2 = l3.join();
@@ -12661,8 +12888,8 @@ ${candidateLine}`;
     pass();
   }
   var line2 = (id) => {
-    let l3 = lines2.get(id);
-    if (!l3) lines2.set(id, l3 = { at: 0, since: performance.now(), bad: 0, good: 0, pause: 6, up: 0, last: {} });
+    let l3 = lines3.get(id);
+    if (!l3) lines3.set(id, l3 = { at: 0, since: performance.now(), bad: 0, good: 0, pause: 6, up: 0, last: {} });
     return l3;
   };
   var adjust = (snd, f4) => {
@@ -12684,10 +12911,10 @@ ${candidateLine}`;
   };
   var banned = false;
   function tune(id) {
-    const pc = pcOf(room3.srv, id);
-    if (!pc) return;
+    const pc2 = pcOf(room3.srv, id);
+    if (!pc2) return;
     const w2 = wish(id);
-    for (const snd of pc.getSenders()) {
+    for (const snd of pc2.getSenders()) {
       const t3 = snd.track, scr = t3 && now6.screen?.stream.getTracks().includes(t3), cam = t3 && now6.cam?.stream.getTracks().includes(t3);
       if (!scr && !cam) continue;
       const p3 = snd.getParameters(), e3 = p3.encodings?.[0];
@@ -12716,8 +12943,8 @@ ${candidateLine}`;
     const a4 = av1.make && (shows2 || noH2642) && !banned && l3.find((c3) => c3.mimeType === "video/AV1"), h3 = noH2642 ? l3.filter((c3) => c3.mimeType === "video/VP8") : l3.filter((c3) => c3.mimeType === "video/H264" && /packetization-mode=1/.test(c3.sdpFmtpLine)), x3 = a4 || h3.find((c3) => /profile-level-id=64/.test(c3.sdpFmtpLine)) || h3[0];
     return x3 ? { mimeType: x3.mimeType, clockRate: x3.clockRate, ...x3.sdpFmtpLine ? { sdpFmtpLine: x3.sdpFmtpLine } : {} } : null;
   }
-  async function again(pc, track, id) {
-    const snd = pc.getSenders().find((x3) => x3.track?.id === track), p3 = snd?.getParameters();
+  async function again(pc2, track, id) {
+    const snd = pc2.getSenders().find((x3) => x3.track?.id === track), p3 = snd?.getParameters();
     if (!p3?.encodings?.[0]?.active) return;
     p3.encodings[0].active = false;
     await snd.setParameters(p3).catch(() => {
@@ -12731,13 +12958,13 @@ ${candidateLine}`;
     count2();
     const slow = [];
     if (now6.screen) for (const p3 of others2()) for (const id of p3.ids) {
-      const pc = pcOf(room3.srv, id), l3 = line2(id);
-      if (!pc || wish(id).s !== 2) {
+      const pc2 = pcOf(room3.srv, id), l3 = line2(id);
+      if (!pc2 || wish(id).s !== 2) {
         l3.last = {};
         l3.since = performance.now();
         continue;
       }
-      const st = [...(await pc.getStats()).values()], own = new Set(now6.screen?.stream.getVideoTracks().map((t3) => t3.id)), src = st.find((x3) => x3.type === "media-source" && own.has(x3.trackIdentifier)), out = src && st.find((x3) => x3.type === "outbound-rtp" && x3.mediaSourceId === src.id), pair = st.find((x3) => x3.type === "candidate-pair" && x3.nominated && x3.availableOutgoingBitrate);
+      const st = [...(await pc2.getStats()).values()], own = new Set(now6.screen?.stream.getVideoTracks().map((t3) => t3.id)), src = st.find((x3) => x3.type === "media-source" && own.has(x3.trackIdentifier)), out = src && st.find((x3) => x3.type === "outbound-rtp" && x3.mediaSourceId === src.id), pair = st.find((x3) => x3.type === "candidate-pair" && x3.nominated && x3.availableOutgoingBitrate);
       if (!out || !now6.screen) continue;
       const list = steps(now6.screen.h, now6.screen.fps), q = list[at(id, list)], frames = out.framesEncoded - (l3.last.n ?? out.framesEncoded), ms = frames > 0 ? (out.totalEncodeTime - l3.last.t) * 1e3 / frames : 0;
       l3.last = { n: out.framesEncoded, t: out.totalEncodeTime };
@@ -12750,7 +12977,7 @@ ${candidateLine}`;
       if (l3.soft >= 2 && (l3.tries ?? 0) < 3) {
         l3.soft = 0;
         l3.tries = (l3.tries ?? 0) + 1;
-        await again(pc, src.trackIdentifier, id);
+        await again(pc2, src.trackIdentifier, id);
         if (!now6.screen || !room3) return;
       }
       const busy2 = ms > 850 / q.fps || l3.why === "cpu", thin = l3.why === "bandwidth" && l3.room < q.min;
@@ -12797,7 +13024,7 @@ ${candidateLine}`;
     const d3 = await call("protect", id);
     now6.dark = d3;
   };
-  var open4 = () => {
+  var open5 = () => {
     now6.dark = { pic: "", snd: "" };
     call("protect", null).catch(() => {
     });
@@ -12813,7 +13040,7 @@ ${candidateLine}`;
   });
   var sources = () => call("sources");
   var size = (h3, fps) => ({ width: { max: Math.round(h3 * 32 / 9) }, height: { max: h3 }, frameRate: { ideal: fps, max: fps } });
-  var heard3 = /* @__PURE__ */ new Set();
+  var heard4 = /* @__PURE__ */ new Set();
   async function otherSound() {
     if (!await call("shareSound", true)) return null;
     for (let i3 = 0; i3 < 40; i3++) {
@@ -12823,19 +13050,19 @@ ${candidateLine}`;
         continue;
       }
       const t3 = (await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: d3.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } })).getAudioTracks()[0];
-      heard3.add(t3);
+      heard4.add(t3);
       return t3;
     }
-    if (!heard3.size) call("shareSound", false).catch(() => {
+    if (!heard4.size) call("shareSound", false).catch(() => {
     });
     return null;
   }
-  async function grab(source, h3, fps, sound2, quiet2) {
-    const extra = LINUX && sound2;
-    if (extra) sound2 = false;
-    await call("pickSource", source.id, sound2);
+  async function grab(source, h3, fps, sound3, quiet2) {
+    const extra = LINUX && sound3;
+    if (extra) sound3 = false;
+    await call("pickSource", source.id, sound3);
     try {
-      const x3 = await navigator.mediaDevices.getDisplayMedia({ video: size(h3, fps), audio: sound2 ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false });
+      const x3 = await navigator.mediaDevices.getDisplayMedia({ video: size(h3, fps), audio: sound3 ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false });
       if (extra) {
         const t3 = await otherSound().catch((e3) => {
           console.warn("sound", e3.message);
@@ -12852,25 +13079,25 @@ ${candidateLine}`;
       return null;
     }
   }
-  async function share2(source, { h: h3, fps, sound: sound2 }) {
+  async function share2(source, { h: h3, fps, sound: sound3 }) {
     say2("");
     await ready3;
     const r0 = room3;
     if (!r0) return;
-    const stream = await grab(source, h3, fps, sound2);
+    const stream = await grab(source, h3, fps, sound3);
     if (!stream) return;
     if (room3?.srv !== r0.srv || room3.ch !== r0.ch) return end2(stream);
     stop2("screen", true);
     await protect(source.id);
     if (room3?.srv !== r0.srv || room3.ch !== r0.ch) {
-      open4();
+      open5();
       return end2(stream);
     }
     const v3 = stream.getVideoTracks()[0];
     v3.contentHint = "motion";
     if (stream.getAudioTracks()[0]) stream.getAudioTracks()[0].contentHint = "music";
     banned = false;
-    lines2.clear();
+    lines3.clear();
     now6.screen = { stream, h: h3, fps, sound: !!stream.getAudioTracks().length, source, name: source.name, to: /* @__PURE__ */ new Set() };
     v3.onended = () => now6.screen?.stream === stream && stop2("screen");
     shade();
@@ -12924,12 +13151,12 @@ ${candidateLine}`;
       });
     }
   }
-  async function change3(source, sound2 = false, quiet2 = false) {
+  async function change3(source, sound3 = false, quiet2 = false) {
     const s3 = now6.screen;
     if (!s3) return;
     source ??= s3.source;
-    const o4 = { h: s3.h, fps: s3.fps, sound: sound2 || s3.sound };
-    if (sound2 && !s3.sound) return share2(source, o4);
+    const o4 = { h: s3.h, fps: s3.fps, sound: sound3 || s3.sound };
+    if (sound3 && !s3.sound) return share2(source, o4);
     if (!quiet2) say2("");
     const fresh = await grab(source, s3.h, s3.fps, false, quiet2);
     if (!fresh) return;
@@ -12937,7 +13164,7 @@ ${candidateLine}`;
     const dark = now6.dark.pic;
     await protect(source.id);
     if (now6.screen !== s3) {
-      if (!now6.screen) open4();
+      if (!now6.screen) open5();
       return end2(fresh);
     }
     const was = s3.stream.getVideoTracks()[0], v3 = fresh.getVideoTracks()[0];
@@ -12950,7 +13177,7 @@ ${candidateLine}`;
     shade();
     was.enabled = false;
     banned = false;
-    lines2.clear();
+    lines3.clear();
     if (!dark !== !now6.dark.pic) tellRoom().catch(() => {
     });
     try {
@@ -12976,7 +13203,7 @@ ${candidateLine}`;
     const s3 = now6.screen;
     if (!s3) return;
     Object.assign(s3, o4);
-    lines2.clear();
+    lines3.clear();
     await s3.stream.getVideoTracks()[0].applyConstraints(size(s3.h, s3.fps)).catch((e3) => console.warn("size", e3.message));
     feed();
     tell5();
@@ -13025,7 +13252,7 @@ ${candidateLine}`;
   var end2 = (s3) => s3.getTracks().forEach((t3) => {
     t3.onended = null;
     t3.stop();
-    if (heard3.delete(t3) && !heard3.size) call("shareSound", false).catch(() => {
+    if (heard4.delete(t3) && !heard4.size) call("shareSound", false).catch(() => {
     });
   });
   function stop2(what2, quiet2) {
@@ -13036,8 +13263,8 @@ ${candidateLine}`;
     end2(x3.stream);
     if (what2 === "screen") {
       now6.slow = [];
-      lines2.clear();
-      open4();
+      lines3.clear();
+      open5();
     }
     if (!quiet2 && room3) tellRoom().catch(() => {
     });
@@ -13060,7 +13287,7 @@ ${candidateLine}`;
       for (const k2 of ["screen", "cam"]) if (now6[k2]) {
         const x3 = now6[k2];
         now6[k2] = null;
-        if (k2 === "screen") open4();
+        if (k2 === "screen") open5();
         if (was) sendTo(k2, was.srv, [], null);
         end2(x3.stream);
       }
@@ -13069,7 +13296,7 @@ ${candidateLine}`;
       wraps.clear();
       routes.clear();
       told.clear();
-      lines2.clear();
+      lines3.clear();
       for (const [k2, x3] of asks) asks.set(k2, { s: 0, c: 0, a: x3.a, p: x3.p, far: [] });
       now6.picks.clear();
       posted = heads = "";
@@ -13082,7 +13309,7 @@ ${candidateLine}`;
       for (const p3 of others2()) if (!p3.s) now6.picks.delete(p3.pub);
       if (soon) setTimeout(wished);
       post2();
-      const me4 = mine2();
+      const me4 = mine3();
       if (now6.screen?.told && me4 && !me4.s) {
         stop2("screen", true);
         now6.problem = "Your roles no longer allow sharing here.";
@@ -13102,7 +13329,7 @@ ${candidateLine}`;
     const s3 = got2("screen", w2).find((x3) => x3?.getAudioTracks().length);
     return s3 ? [{ key: "screen" + w2.pub, stream: s3, vol: set.vol["s:" + w2.pub] ?? 1 }] : [];
   }) : [];
-  window.video = { limit, showsH264, swapTrack, now: now6, set: set3, remote, lines: lines2, share: share2, change: change3, camera, quality, hush, watch, unwatch, viewers, stop: stop2, helping, routes, wraps, grants, steps, STEPS, CAM, av1: () => av1, asks, async stats() {
+  window.video = { limit, showsH264, swapTrack, now: now6, set: set3, remote, lines: lines3, share: share2, change: change3, camera, quality, hush, watch, unwatch, viewers, stop: stop2, helping, routes, wraps, grants, steps, STEPS, CAM, av1: () => av1, asks, async stats() {
     const o4 = [];
     for (const p3 of others2()) for (const id of p3.ids) for (const x3 of (await pcOf(room3.srv, id)?.getStats())?.values() ?? []) if (/bound-rtp/.test(x3.type) && x3.type[0] !== "r" && x3.kind === "video") o4.push({ name: p3.name, type: x3.type, w: x3.frameWidth, h: x3.frameHeight, fps: x3.framesPerSecond, bytes: x3.bytesSent ?? x3.bytesReceived, frames: x3.framesDecoded ?? x3.framesEncoded, lost: x3.packetsLost, dropped: x3.framesDropped, freezes: x3.freezeCount, why: x3.qualityLimitationReason, jitter: x3.jitterBufferDelay / x3.jitterBufferEmittedCount });
     return o4;
@@ -13162,13 +13389,13 @@ ${candidateLine}`;
     const key2 = "h264:" + navigator.userAgent, kept2 = localStorage[key2];
     if (kept2) return kept2 === "yes";
     const c3 = Object.assign(document.createElement("canvas"), { width: 640, height: 360 }), g3 = c3.getContext("2d");
-    let n3 = 0;
+    let n4 = 0;
     const tick2 = setInterval(() => {
-      n3++;
-      g3.fillStyle = `hsl(${n3 * 7 % 360},60%,45%)`;
+      n4++;
+      g3.fillStyle = `hsl(${n4 * 7 % 360},60%,45%)`;
       g3.fillRect(0, 0, 640, 360);
       g3.fillStyle = "#fff";
-      g3.fillRect(n3 * 11 % 600, 160, 40, 40);
+      g3.fillRect(n4 * 11 % 600, 160, 40, 40);
     }, 33);
     const a4 = new RTCPeerConnection(), b = new RTCPeerConnection();
     try {
@@ -13215,7 +13442,7 @@ ${candidateLine}`;
   }).catch((e3) => console.warn("h264 check", e3.message));
 
   // android/ui/icons.js
-  var P4 = {
+  var P5 = {
     chat: "M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V16h-1A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5zM8 9h8M8 12h5",
     hash: "M9 4 7 20M17 4l-2 16M4.5 9h16M3.5 15h16",
     voice: "M4 10v4h3.5l5 4V6l-5 4zM16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10",
@@ -13259,10 +13486,10 @@ ${candidateLine}`;
   };
 
   // android/ui/parts.jsx
-  var IOS2 = window.Capacitor?.getPlatform?.() === "ios";
-  var KEEPER = IOS2 ? "The iPhone\u2019s Keychain" : "Android Keystore";
+  var IOS = window.Capacitor?.getPlatform?.() === "ios";
+  var KEEPER = IOS ? "The iPhone\u2019s Keychain" : "Android Keystore";
   var saveFile = async (src, name2) => {
-    if (!IOS2) {
+    if (!IOS) {
       Object.assign(document.createElement("a"), { href: src, download: name2 }).click();
       return;
     }
@@ -13276,19 +13503,19 @@ ${candidateLine}`;
   };
   var privateCopy = (text2) => window.Capacitor.Plugins.PrivateCopy.copy({ text: text2 });
   var call2 = (...a4) => host.call(...a4);
-  var Ic = ({ n: n3, s: s3 = 22 }) => /* @__PURE__ */ a3("svg", { class: "ic", width: s3, height: s3, viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ a3("path", { d: P4[n3] }) });
-  var IB = ({ n: n3, label: label2, s: s3, cls = "", ...p3 }) => /* @__PURE__ */ a3("button", { type: "button", class: `ib ${cls}`, "aria-label": label2, ...p3, children: /* @__PURE__ */ a3(Ic, { n: n3, s: s3 }) });
+  var Ic = ({ n: n4, s: s3 = 22 }) => /* @__PURE__ */ a3("svg", { class: "ic", width: s3, height: s3, viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ a3("path", { d: P5[n4] }) });
+  var IB = ({ n: n4, label: label2, s: s3, cls = "", ...p3 }) => /* @__PURE__ */ a3("button", { type: "button", class: `ib ${cls}`, "aria-label": label2, ...p3, children: /* @__PURE__ */ a3(Ic, { n: n4, s: s3 }) });
   var Face = ({ p: p3, s: s3 = 40, dot }) => /* @__PURE__ */ a3("span", { class: "av", style: { "--s": s3 + "px" }, children: [
     /* @__PURE__ */ a3(Avatar, { id: p3.pub, color: p3.color, s: s3 }),
     dot !== void 0 && /* @__PURE__ */ a3("i", { class: `dot ${!dot ? "off" : p3.state ?? ""}` })
   ] });
   var useTick = (on2) => {
-    const [, n3] = s2(0);
-    y2(() => on2((() => n3((x3) => x3 + 1))), []);
+    const [, n4] = s2(0);
+    y2(() => on2((() => n4((x3) => x3 + 1))), []);
   };
-  var Sheet = ({ close, cls = "", children }) => {
-    const at2 = _2(close);
-    at2.current = close;
+  var Sheet = ({ close: close2, cls = "", children }) => {
+    const at2 = _2(close2);
+    at2.current = close2;
     y2(() => {
       const was = window.yapBack;
       window.yapBack = () => {
@@ -13299,13 +13526,13 @@ ${candidateLine}`;
         window.yapBack = was;
       };
     }, []);
-    return /* @__PURE__ */ a3("div", { class: `sheet ${cls}`, onClick: close, children: /* @__PURE__ */ a3("div", { onClick: (e3) => e3.stopPropagation(), children: [
+    return /* @__PURE__ */ a3("div", { class: `sheet ${cls}`, onClick: close2, children: /* @__PURE__ */ a3("div", { onClick: (e3) => e3.stopPropagation(), children: [
       /* @__PURE__ */ a3("div", { class: "grab" }),
       children
     ] }) });
   };
-  var Item = ({ n: n3, t: t3, d: d3, cls = "", ...p3 }) => /* @__PURE__ */ a3("button", { class: `row ${cls}`, ...p3, children: [
-    /* @__PURE__ */ a3(Ic, { n: n3 }),
+  var Item = ({ n: n4, t: t3, d: d3, cls = "", ...p3 }) => /* @__PURE__ */ a3("button", { class: `row ${cls}`, ...p3, children: [
+    /* @__PURE__ */ a3(Ic, { n: n4 }),
     /* @__PURE__ */ a3("div", { class: "t", children: [
       /* @__PURE__ */ a3("b", { children: t3 }),
       d3 && /* @__PURE__ */ a3("small", { children: d3 })
@@ -13336,14 +13563,14 @@ ${candidateLine}`;
   // android/ui/pickers.jsx
   var blobs = /* @__PURE__ */ new Map();
   function useBlob(key2, get) {
-    const [, n3] = s2(0);
+    const [, n4] = s2(0);
     y2(() => {
       if (!key2 || blobs.has(key2)) return;
       blobs.set(key2, "");
       get().then((r3) => {
         if (r3) {
           blobs.set(key2, URL.createObjectURL(new Blob([r3.bytes], { type: r3.type })));
-          n3((x3) => x3 + 1);
+          n4((x3) => x3 + 1);
         } else blobs.delete(key2);
       }, () => blobs.delete(key2));
     }, [key2]);
@@ -13374,14 +13601,14 @@ ${candidateLine}`;
       return [];
     }
   };
-  function Emoji({ close, pick, title = "Emoji" }) {
+  function Emoji({ close: close2, pick, title = "Emoji" }) {
     const [q, setQ] = s2(""), words = q.toLowerCase().split(/\s+/).filter(Boolean), last3 = _2(recent()).current;
-    const groups = words.length ? [["Results", emoji_default.flatMap(([, l3]) => l3).filter(([, n3]) => words.every((w2) => n3.includes(w2)))]] : [...last3.length ? [["Recent", last3]] : [], ...emoji_default];
+    const groups = words.length ? [["Results", emoji_default.flatMap(([, l3]) => l3).filter(([, n4]) => words.every((w2) => n4.includes(w2)))]] : [...last3.length ? [["Recent", last3]] : [], ...emoji_default];
     const take = (e3) => {
       localStorage.emoji = JSON.stringify([e3, ...recent().filter((x3) => x3[0] !== e3[0])].slice(0, 24));
       pick(e3[0]);
     };
-    return /* @__PURE__ */ a3(Sheet, { close, cls: "tall", children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, cls: "tall", children: [
       /* @__PURE__ */ a3("h2", { children: title }),
       /* @__PURE__ */ a3("div", { class: "tools", children: /* @__PURE__ */ a3("label", { class: "field", children: [
         /* @__PURE__ */ a3(Ic, { n: "search", s: 20 }),
@@ -13400,7 +13627,7 @@ ${candidateLine}`;
       /* @__PURE__ */ a3(IB, { n: "x", s: 16, label: `Remove ${g3.name} from my GIFs`, onClick: drop2 })
     ] });
   }
-  function Gifs({ close, send }) {
+  function Gifs({ close: close2, send }) {
     const [tab, setTab] = s2(null), [own, setOwn] = s2(null), [on2, setOn] = s2(true), [busy2, setBusy] = s2(false), file = _2();
     const load3 = () => call2("gifs").then(setOwn, () => setOwn([]));
     y2(() => {
@@ -13428,12 +13655,12 @@ ${candidateLine}`;
       setOn(s3.online);
       setTab("web");
     });
-    return /* @__PURE__ */ a3(Sheet, { close, cls: "tall", children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, cls: "tall", children: [
       /* @__PURE__ */ a3("h2", { children: "GIFs" }),
-      /* @__PURE__ */ a3("div", { class: "form", style: { paddingBottom: 0 }, children: /* @__PURE__ */ a3("div", { class: "seg", children: [["web", "Search online"], ["own", "My GIFs"]].map(([k2, n3]) => /* @__PURE__ */ a3("button", { type: "button", class: tab === k2 ? "on" : "", onClick: () => {
+      /* @__PURE__ */ a3("div", { class: "form", style: { paddingBottom: 0 }, children: /* @__PURE__ */ a3("div", { class: "seg", children: [["web", "Search online"], ["own", "My GIFs"]].map(([k2, n4]) => /* @__PURE__ */ a3("button", { type: "button", class: tab === k2 ? "on" : "", onClick: () => {
         setTab(k2);
         load3();
-      }, children: n3 }, k2)) }) }),
+      }, children: n4 }, k2)) }) }),
       tab === "web" ? on2 ? /* @__PURE__ */ a3(Web, { send, favs: own ?? [], again: load3 }) : /* @__PURE__ */ a3("div", { class: "form", children: [
         /* @__PURE__ */ a3("p", { class: "note", children: "Online search is off. When it is on, KLIPY gets the words you search for, and your IP address when GIFs load. Searches go through our own small server." }),
         /* @__PURE__ */ a3("button", { class: "btn pri", onClick: turnOn, children: "Turn on online GIFs" })
@@ -13502,7 +13729,7 @@ ${candidateLine}`;
       ] })
     ] });
   };
-  function Search({ s: s3, close, go: go2 }) {
+  function Search({ s: s3, close: close2, go: go2 }) {
     const [q, setQ] = s2(""), [r3, setR] = s2(null), box = _2();
     y2(() => {
       setTimeout(() => box.current?.focus(), 250);
@@ -13517,7 +13744,7 @@ ${candidateLine}`;
         clearTimeout(t3);
       };
     }, [q]);
-    return /* @__PURE__ */ a3(Sheet, { close, cls: "tall", children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, cls: "tall", children: [
       /* @__PURE__ */ a3("h2", { children: [
         "Search ",
         s3.dm ? "this chat" : s3.name
@@ -13530,12 +13757,12 @@ ${candidateLine}`;
       r3?.list.map((m3) => /* @__PURE__ */ a3(Found, { s: s3, m: m3, go: go2 }, m3.id))
     ] });
   }
-  function Pins({ s: s3, close, go: go2 }) {
+  function Pins({ s: s3, close: close2, go: go2 }) {
     const [l3, setL] = s2(null), key2 = s3.messages.filter((m3) => m3.pin).map((m3) => m3.id).join();
     y2(() => {
       call2("pins", s3.id, s3.channel.id).then(setL, () => setL([]));
     }, [key2]);
-    return /* @__PURE__ */ a3(Sheet, { close, cls: "tall", children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, cls: "tall", children: [
       /* @__PURE__ */ a3("h2", { children: "Pinned messages" }),
       l3 && (l3.length ? l3.map((m3) => /* @__PURE__ */ a3(Found, { s: s3, m: m3, go: go2 }, m3.id)) : /* @__PURE__ */ a3("p", { children: "Nothing is pinned in this channel." }))
     ] });
@@ -14411,20 +14638,20 @@ ${candidateLine}`;
       LOG_TABLE[EXP_TABLE[i3]] = i3;
     }
     const _this = {};
-    _this.glog = function(n3) {
-      if (n3 < 1) {
-        throw "glog(" + n3 + ")";
+    _this.glog = function(n4) {
+      if (n4 < 1) {
+        throw "glog(" + n4 + ")";
       }
-      return LOG_TABLE[n3];
+      return LOG_TABLE[n4];
     };
-    _this.gexp = function(n3) {
-      while (n3 < 0) {
-        n3 += 255;
+    _this.gexp = function(n4) {
+      while (n4 < 0) {
+        n4 += 255;
       }
-      while (n3 >= 256) {
-        n3 -= 255;
+      while (n4 >= 256) {
+        n4 -= 255;
       }
-      return EXP_TABLE[n3];
+      return EXP_TABLE[n4];
     };
     return _this;
   })();
@@ -14955,25 +15182,25 @@ ${candidateLine}`;
     const writeEncoded = function(b) {
       _base64 += String.fromCharCode(encode(b & 63));
     };
-    const encode = function(n3) {
-      if (n3 < 0) {
-        throw "n:" + n3;
-      } else if (n3 < 26) {
-        return 65 + n3;
-      } else if (n3 < 52) {
-        return 97 + (n3 - 26);
-      } else if (n3 < 62) {
-        return 48 + (n3 - 52);
-      } else if (n3 == 62) {
+    const encode = function(n4) {
+      if (n4 < 0) {
+        throw "n:" + n4;
+      } else if (n4 < 26) {
+        return 65 + n4;
+      } else if (n4 < 52) {
+        return 97 + (n4 - 26);
+      } else if (n4 < 62) {
+        return 48 + (n4 - 52);
+      } else if (n4 == 62) {
         return 43;
-      } else if (n3 == 63) {
+      } else if (n4 == 63) {
         return 47;
       } else {
-        throw "n:" + n3;
+        throw "n:" + n4;
       }
     };
-    _this.writeByte = function(n3) {
-      _buffer = _buffer << 8 | n3 & 255;
+    _this.writeByte = function(n4) {
+      _buffer = _buffer << 8 | n4 & 255;
       _buflen += 8;
       _length += 1;
       while (_buflen >= 6) {
@@ -15024,9 +15251,9 @@ ${candidateLine}`;
         _buffer = _buffer << 6 | decode(c3.charCodeAt(0));
         _buflen += 6;
       }
-      const n3 = _buffer >>> _buflen - 8 & 255;
+      const n4 = _buffer >>> _buflen - 8 & 255;
       _buflen -= 8;
-      return n3;
+      return n4;
     };
     const decode = function(c3) {
       if (65 <= c3 && c3 <= 90) {
@@ -15221,7 +15448,7 @@ ${candidateLine}`;
     ] }),
     /* @__PURE__ */ a3("input", { type: "checkbox", role: "switch", checked: on2, onChange: (e3) => set5(e3.target.checked) })
   ] });
-  var digits = (e3, set5, n3 = 8) => set5(e3.target.value.replace(/\D/g, "").slice(0, n3));
+  var digits = (e3, set5, n4 = 8) => set5(e3.target.value.replace(/\D/g, "").slice(0, n4));
   var Mode = ({ k: k2, on: on2, pick }) => {
     const m3 = MODES2[k2];
     return /* @__PURE__ */ a3("label", { class: `mode ${on2 ? "on" : ""}`, children: [
@@ -15263,7 +15490,7 @@ ${candidateLine}`;
   }
   var state2 = (p3) => p3.me && p3.them ? "Your friend" : p3.me ? `Friend request sent. Waiting for ${p3.name} to accept.` : `${p3.name} sent you a friend request.`;
   function PrivacyPage({ v: v3, go: go2 }) {
-    const p3 = v3.privacy, [ask4, setAsk] = s2(null), close = () => setAsk(null), quiet2 = v3.servers.filter((s3) => s3.alone);
+    const p3 = v3.privacy, [ask4, setAsk] = s2(null), close2 = () => setAsk(null), quiet2 = v3.servers.filter((s3) => s3.alone);
     const people2 = [...p3.people].sort((a4, b) => (b.them && !b.me) - (a4.them && !a4.me) || a4.name.localeCompare(b.name));
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "sect", children: "Who connects to you directly" }),
@@ -15304,19 +15531,19 @@ ${candidateLine}`;
         ] }),
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setAsk({ t: "protect" }), children: "Protect account key" })
       ] }),
-      ask4?.t === "protect" && /* @__PURE__ */ a3(Sheet, { close, children: [
+      ask4?.t === "protect" && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: "Protect account key?" }),
         /* @__PURE__ */ a3("p", { children: "Check that you can open this account on another device or recover it from a backup. Older Yapyard versions cannot read the protected key. If you lose this phone\u2019s key, you will need your other device or backup." }),
         /* @__PURE__ */ a3("div", { class: "form", children: [
           /* @__PURE__ */ a3("button", { class: "btn pri", onClick: tryIt(async () => {
             await call2("protectIdentity", true);
-            close();
+            close2();
             say3("Account key protected");
           }), children: "I can recover my account. Protect it" }),
-          /* @__PURE__ */ a3("button", { class: "btn", onClick: close, children: "Cancel" })
+          /* @__PURE__ */ a3("button", { class: "btn", onClick: close2, children: "Cancel" })
         ] })
       ] }),
-      ask4?.t === "mode" && /* @__PURE__ */ a3(Sheet, { close, children: [
+      ask4?.t === "mode" && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: [
           "Change to ",
           MODES2[ask4.mode].name,
@@ -15329,9 +15556,9 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("div", { class: "form", children: [
           /* @__PURE__ */ a3("button", { class: "btn pri", onClick: tryIt(async () => {
             await call2("setPrivacy", { mode: ask4.mode });
-            close();
+            close2();
           }), children: "Change" }),
-          /* @__PURE__ */ a3("button", { class: "btn", onClick: close, children: "Cancel" })
+          /* @__PURE__ */ a3("button", { class: "btn", onClick: close2, children: "Cancel" })
         ] })
       ] })
     ] });
@@ -15341,7 +15568,7 @@ ${candidateLine}`;
     return [f4 ? `${f4} friend${f4 > 1 ? "s" : ""}` : "No friends yet", r3 ? `${r3} waiting for you` : ""].filter(Boolean).join(" \xB7 ");
   };
   function FriendsPage({ v: v3, go: go2 }) {
-    const p3 = v3.privacy, [ask4, setAsk] = s2(null), close = () => setAsk(null);
+    const p3 = v3.privacy, [ask4, setAsk] = s2(null), close2 = () => setAsk(null);
     if (!p3) return null;
     const by = (a4, b) => a4.name.localeCompare(b.name), asked = p3.people.filter((x3) => x3.them && !x3.me).sort(by), friends = p3.people.filter((x3) => x3.me && x3.them).sort(by), sent = p3.people.filter((x3) => x3.me && !x3.them).sort(by);
     const write = tryIt(async (x3) => {
@@ -15360,8 +15587,8 @@ ${candidateLine}`;
       (p3.asks.length > 0 || asked.length > 0) && /* @__PURE__ */ a3($, { children: [
         /* @__PURE__ */ a3("div", { class: "sect", children: "Waiting for you" }),
         asked.length > 1 && /* @__PURE__ */ a3("div", { class: "form", style: { paddingTop: 0 }, children: /* @__PURE__ */ a3("button", { class: "btn pri", onClick: tryIt(async () => {
-          const n3 = await call2("acceptAll");
-          say3(`Accepted ${n3}`);
+          const n4 = await call2("acceptAll");
+          say3(`Accepted ${n4}`);
         }), children: [
           "Accept all ",
           asked.length,
@@ -15398,7 +15625,7 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("div", { class: "sect", children: "Sent" }),
         /* @__PURE__ */ a3("div", { class: "group", children: sent.map((x3) => row(x3, /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setAsk({ t: "stop", x: x3 }), children: "Take back" }))) })
       ] }),
-      ask4?.t === "stop" && /* @__PURE__ */ a3(Sheet, { close, children: [
+      ask4?.t === "stop" && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: [
           ask4.x.them ? `Remove ${ask4.x.name} as a friend` : `Take back the friend request to ${ask4.x.name}`,
           "?"
@@ -15415,9 +15642,9 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("div", { class: "form", children: [
           /* @__PURE__ */ a3("button", { class: "btn red", onClick: tryIt(async () => {
             await call2("trustPerson", ask4.x.pub, false);
-            close();
+            close2();
           }), children: ask4.x.them ? "Remove friend" : "Take back" }),
-          /* @__PURE__ */ a3("button", { class: "btn", onClick: close, children: "Cancel" })
+          /* @__PURE__ */ a3("button", { class: "btn", onClick: close2, children: "Cancel" })
         ] })
       ] })
     ] });
@@ -15440,8 +15667,8 @@ ${candidateLine}`;
       ] }),
       /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("button", { class: "btn pri", onClick: tryIt(async () => {
-          const n3 = await call2("acceptAll");
-          say3(`Accepted ${n3}`);
+          const n4 = await call2("acceptAll");
+          say3(`Accepted ${n4}`);
         }), children: "Accept all" }),
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => go2({ settings: "Friends" }), children: "Review" })
       ] })
@@ -15495,7 +15722,7 @@ ${candidateLine}`;
     ] });
   }
   function TwoStep({ v: v3 }) {
-    const f4 = v3.devices?.fa ?? { on: false, left: 0, old: [] }, [ask4, setAsk] = s2(null), [code, setCode] = s2(""), close = () => {
+    const f4 = v3.devices?.fa ?? { on: false, left: 0, old: [] }, [ask4, setAsk] = s2(null), [code, setCode] = s2(""), close2 = () => {
       setAsk(null);
       setCode("");
     };
@@ -15530,7 +15757,7 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setAsk({ t: "new" }), children: "New backup codes" }),
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setAsk({ t: "off" }), children: "Turn off" })
       ] }) : /* @__PURE__ */ a3("button", { class: "btn pri", onClick: tryIt(async () => setAsk({ t: "on", key: await call2("faStart") })), children: "Turn on" }) }),
-      ask4?.t === "on" && /* @__PURE__ */ a3(Sheet, { close, children: [
+      ask4?.t === "on" && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: "Turn on 2FA" }),
         /* @__PURE__ */ a3("div", { class: "form", children: [
           /* @__PURE__ */ a3("ol", { class: "steps", children: [
@@ -15572,7 +15799,7 @@ ${candidateLine}`;
           }), children: "Turn on" })
         ] })
       ] }),
-      ask4?.t === "codes" && /* @__PURE__ */ a3(Sheet, { close, children: [
+      ask4?.t === "codes" && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: "Your backup codes" }),
         /* @__PURE__ */ a3("div", { class: "form", children: [
           /* @__PURE__ */ a3("p", { children: "2FA is on. If you lose the phone with Google Authenticator, one of these works instead of the 6 digits. Each works once, and they are shown only now." }),
@@ -15582,10 +15809,10 @@ ${candidateLine}`;
             /* @__PURE__ */ a3(Ic, { n: "lock", s: 16 }),
             " Keep them somewhere safe, away from this phone."
           ] }),
-          /* @__PURE__ */ a3("button", { class: "btn pri", onClick: close, children: "I kept them" })
+          /* @__PURE__ */ a3("button", { class: "btn pri", onClick: close2, children: "I kept them" })
         ] })
       ] }),
-      (ask4?.t === "new" || ask4?.t === "off") && /* @__PURE__ */ a3(Sheet, { close, children: [
+      (ask4?.t === "new" || ask4?.t === "off") && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: ask4.t === "new" ? "New backup codes" : "Turn off 2FA?" }),
         /* @__PURE__ */ a3("div", { class: "form", children: [
           /* @__PURE__ */ a3("p", { children: ask4.t === "new" ? "The old backup codes stop working." : "Then the code from Add a PC is enough to take your account." }),
@@ -15600,7 +15827,7 @@ ${candidateLine}`;
               setAsk({ t: "codes", list });
             } else {
               await call2("faOff", code);
-              close();
+              close2();
             }
           }), children: ask4.t === "new" ? "Make new codes" : "Turn off" })
         ] })
@@ -15608,7 +15835,7 @@ ${candidateLine}`;
     ] });
   }
   function AppLock() {
-    const [l3, setL] = s2(null), [ask4, setAsk] = s2(null), [pin, setPin] = s2(""), [old, setOld] = s2(""), close = () => {
+    const [l3, setL] = s2(null), [ask4, setAsk] = s2(null), [pin, setPin] = s2(""), [old, setOld] = s2(""), close2 = () => {
       setAsk(null);
       setPin("");
       setOld("");
@@ -15634,7 +15861,7 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setAsk("change"), children: "Change PIN" }),
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setAsk("off"), children: "Turn off" })
       ] }) : /* @__PURE__ */ a3("button", { class: "btn pri", onClick: () => setAsk("set"), children: "Set a PIN" }) }),
-      ask4 && /* @__PURE__ */ a3(Sheet, { close, children: [
+      ask4 && /* @__PURE__ */ a3(Sheet, { close: close2, children: [
         /* @__PURE__ */ a3("h2", { children: ask4 === "set" ? "Set a PIN" : ask4 === "change" ? "Change the PIN" : "Turn off the app lock?" }),
         /* @__PURE__ */ a3("div", { class: "form", children: [
           ask4 !== "set" && /* @__PURE__ */ a3("label", { children: [
@@ -15651,7 +15878,7 @@ ${candidateLine}`;
           /* @__PURE__ */ a3("button", { class: `btn ${ask4 === "off" ? "red" : "pri"}`, onClick: tryIt(async () => {
             if (ask4 === "off") await call2("lockOff", old);
             else await call2("setLock", pin, old);
-            close();
+            close2();
             load3();
           }), children: ask4 === "off" ? "Turn off" : "Save" })
         ] })
@@ -15665,7 +15892,7 @@ ${candidateLine}`;
       const t3 = setTimeout(() => setWait((w2) => Math.max(0, w2 - 1e3)), 1e3);
       return () => clearTimeout(t3);
     }, [wait]);
-    const open5 = async (e3) => {
+    const open6 = async (e3) => {
       e3.preventDefault();
       setErr("");
       try {
@@ -15679,7 +15906,7 @@ ${candidateLine}`;
     return /* @__PURE__ */ a3("section", { class: "pane top", children: /* @__PURE__ */ a3("div", { class: "welcome", children: [
       /* @__PURE__ */ a3("div", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a3("span", { class: "lockic", children: /* @__PURE__ */ a3(Ic, { n: "lock", s: 40 }) }) }),
       /* @__PURE__ */ a3("h1", { style: { textAlign: "center" }, children: "Yapyard is locked" }),
-      /* @__PURE__ */ a3("form", { class: "form", onSubmit: open5, children: [
+      /* @__PURE__ */ a3("form", { class: "form", onSubmit: open6, children: [
         /* @__PURE__ */ a3("label", { children: [
           "PIN",
           /* @__PURE__ */ a3("input", { type: "password", inputmode: "numeric", autofocus: true, value: pin, disabled: wait > 0, onInput: (e3) => digits(e3, setPin) })
@@ -15702,7 +15929,7 @@ ${candidateLine}`;
   });
 
   // android/ui/manage.jsx
-  var { voice } = calls_exports;
+  var { voice: voice2 } = calls_exports;
   var Dot = ({ c: c3 }) => /* @__PURE__ */ a3("i", { class: "rd", style: { background: c3 || "#82838c" } });
   var Tog2 = ({ t: t3, d: d3, on: on2, set: set5, off }) => /* @__PURE__ */ a3("label", { class: `row tog ${off ? "no" : ""}`, children: [
     /* @__PURE__ */ a3("div", { class: "t", children: [
@@ -15711,7 +15938,7 @@ ${candidateLine}`;
     ] }),
     /* @__PURE__ */ a3("input", { type: "checkbox", role: "switch", checked: on2, disabled: off, onChange: (e3) => set5(e3.target.checked) })
   ] });
-  var Seg = ({ value, options, set: set5 }) => /* @__PURE__ */ a3("div", { class: "seg", children: options.map(([k2, n3]) => /* @__PURE__ */ a3("button", { type: "button", class: value === k2 ? "on" : "", onClick: () => set5(k2), children: n3 }, String(k2))) });
+  var Seg = ({ value, options, set: set5 }) => /* @__PURE__ */ a3("div", { class: "seg", children: options.map(([k2, n4]) => /* @__PURE__ */ a3("button", { type: "button", class: value === k2 ? "on" : "", onClick: () => set5(k2), children: n4 }, String(k2))) });
   var Page = ({ title, children }) => /* @__PURE__ */ a3("section", { class: "pane sett", children: [
     /* @__PURE__ */ a3("div", { class: "chead top", children: [
       /* @__PURE__ */ a3(IB, { n: "back", label: "Back", onClick: () => window.yapBack() }),
@@ -15740,20 +15967,20 @@ ${candidateLine}`;
       some && /* @__PURE__ */ a3("p", { class: "note", children: note })
     ] });
   }
-  function TtlSheet({ s: s3, close }) {
+  function TtlSheet({ s: s3, close: close2 }) {
     const ch = s3.channel, [err, setErr] = s2("");
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: "Disappearing messages" }),
       /* @__PURE__ */ a3("p", { class: "note", children: TTL_HELP }),
-      /* @__PURE__ */ a3("div", { class: "group", children: TTL.map(([t3, n3]) => /* @__PURE__ */ a3("button", { class: `row ${ch.ttl === t3 ? "on" : ""}`, onClick: async () => {
+      /* @__PURE__ */ a3("div", { class: "group", children: TTL.map(([t3, n4]) => /* @__PURE__ */ a3("button", { class: `row ${ch.ttl === t3 ? "on" : ""}`, onClick: async () => {
         try {
           await call2("setTtl", s3.id, ch.id, t3);
-          close();
+          close2();
         } catch (e3) {
           setErr(e3.message);
         }
       }, children: [
-        /* @__PURE__ */ a3("div", { class: "t", children: /* @__PURE__ */ a3("b", { children: t3 ? `After ${n3}` : "Off" }) }),
+        /* @__PURE__ */ a3("div", { class: "t", children: /* @__PURE__ */ a3("b", { children: t3 ? `After ${n4}` : "Off" }) }),
         ch.ttl === t3 && /* @__PURE__ */ a3("span", { class: "tick", "aria-hidden": "true", children: "\u2713" })
       ] }, t3)) }),
       err && /* @__PURE__ */ a3("p", { class: "err", role: "alert", children: err })
@@ -15873,7 +16100,7 @@ ${candidateLine}`;
       ] }),
       PERMS.map(([g3, l3]) => /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("div", { class: "sect", children: g3 }),
-        /* @__PURE__ */ a3("div", { class: "group", children: l3.map(([p3, n3, d3]) => /* @__PURE__ */ a3(Tog2, { t: n3, d: d3, on: f4.perms.includes(p3), off: !edit || !s3.can[p3], set: (on2) => setF({ ...f4, perms: on2 ? [...f4.perms, p3] : f4.perms.filter((x3) => x3 !== p3) }) }, p3)) })
+        /* @__PURE__ */ a3("div", { class: "group", children: l3.map(([p3, n4, d3]) => /* @__PURE__ */ a3(Tog2, { t: n4, d: d3, on: f4.perms.includes(p3), off: !edit || !s3.can[p3], set: (on2) => setF({ ...f4, perms: on2 ? [...f4.perms, p3] : f4.perms.filter((x3) => x3 !== p3) }) }, p3)) })
       ] }, g3)),
       /* @__PURE__ */ a3("div", { class: "form", children: [
         err && /* @__PURE__ */ a3("p", { class: "err", role: "alert", children: err }),
@@ -15890,10 +16117,10 @@ ${candidateLine}`;
       ] })
     ] });
   }
-  function PersonSheet({ v: v3, pub, go: go2, close }) {
-    const s3 = v3.server, m3 = s3?.members.find((x3) => x3.pub === pub), [sure, setSure] = s2(false), [err, setErr] = s2(""), [vol, setVol] = s2(voice.set.vol?.[pub] ?? 1);
+  function PersonSheet({ v: v3, pub, go: go2, close: close2 }) {
+    const s3 = v3.server, m3 = s3?.members.find((x3) => x3.pub === pub), [sure, setSure] = s2(false), [err, setErr] = s2(""), [vol, setVol] = s2(voice2.set.vol?.[pub] ?? 1);
     y2(() => {
-      if (!m3) close();
+      if (!m3) close2();
     }, [!m3]);
     if (!m3) return null;
     const own = s3.roles.filter((r3) => r3.id !== "all"), edit = s3.can.roles && (m3.below || m3.me), act = async (f4) => {
@@ -15904,7 +16131,7 @@ ${candidateLine}`;
         setErr(e3.message);
       }
     };
-    if (sure) return /* @__PURE__ */ a3(Sheet, { close, children: [
+    if (sure) return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: [
         "Remove ",
         m3.name,
@@ -15919,7 +16146,7 @@ ${candidateLine}`;
         err && /* @__PURE__ */ a3("p", { class: "err", role: "alert", children: err }),
         /* @__PURE__ */ a3("button", { class: "btn red", onClick: () => act(async () => {
           await call2("removePerson", s3.id, pub);
-          close();
+          close2();
         }), children: [
           "Remove ",
           m3.name
@@ -15927,7 +16154,7 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("button", { class: "btn", onClick: () => setSure(false), children: "Cancel" })
       ] })
     ] });
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("div", { class: "pers", children: [
         /* @__PURE__ */ a3(Face, { p: m3, s: 64, dot: m3.online }),
         /* @__PURE__ */ a3("div", { children: [
@@ -15969,7 +16196,7 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("input", { type: "range", min: "0", max: "200", step: "5", value: Math.round(vol * 100), onInput: (e3) => {
           const x3 = e3.target.value / 100;
           setVol(x3);
-          voice.volume(pub, x3);
+          voice2.volume(pub, x3);
         } })
       ] }) }),
       s3.can.mute && m3.below && !m3.me && /* @__PURE__ */ a3("div", { class: "group", children: /* @__PURE__ */ a3(Tog2, { t: "Mute for everyone", d: "In all voice channels of this server.", on: !!m3.hush, set: (on2) => act(() => call2("hush", s3.id, pub, on2)) }) }),
@@ -15979,16 +16206,16 @@ ${candidateLine}`;
       ] })
     ] });
   }
-  function RenameSheet({ v: v3, close }) {
+  function RenameSheet({ v: v3, close: close2 }) {
     const s3 = v3.server, [name2, setName] = s2(s3.name), [err, setErr] = s2("");
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: "Server name" }),
       /* @__PURE__ */ a3("form", { class: "form", onSubmit: async (e3) => {
         e3.preventDefault();
         try {
           await call2("renameServer", s3.id, name2);
           say3("Saved");
-          close();
+          close2();
         } catch (er) {
           setErr(er.message);
         }
@@ -16145,7 +16372,7 @@ ${candidateLine}`;
     ] });
   }
   function UsePc({ v: v3 }) {
-    const t3 = v3.devices.take, [code, setCode] = s2(""), [sure, setSure] = s2(false), mine3 = v3.servers.length + v3.dms.length > 0;
+    const t3 = v3.devices.take, [code, setCode] = s2(""), [sure, setSure] = s2(false), mine4 = v3.servers.length + v3.dms.length > 0;
     const now8 = _2();
     now8.current = t3;
     y2(() => () => {
@@ -16180,7 +16407,7 @@ ${candidateLine}`;
     ] });
     return /* @__PURE__ */ a3("form", { class: "form", onSubmit: tryIt(async (e3) => {
       e3.preventDefault();
-      if (mine3 && !sure) return say3("Tick the box first.");
+      if (mine4 && !sure) return say3("Tick the box first.");
       await call2("usePc", code, sure);
     }), children: [
       /* @__PURE__ */ a3("ol", { class: "steps", children: [
@@ -16202,7 +16429,7 @@ ${candidateLine}`;
         "Code",
         /* @__PURE__ */ a3("input", { value: code, autocomplete: "off", spellcheck: false, autocapitalize: "characters", maxLength: 40, placeholder: "XXXX-XXXX-XXXX-XXXX", onInput: put })
       ] }),
-      mine3 && /* @__PURE__ */ a3("label", { class: "row tog", style: { padding: 0 }, children: [
+      mine4 && /* @__PURE__ */ a3("label", { class: "row tog", style: { padding: 0 }, children: [
         /* @__PURE__ */ a3("div", { class: "t", children: /* @__PURE__ */ a3("small", { children: "Replace the account on this phone. Its servers and chats are deleted for good." }) }),
         /* @__PURE__ */ a3("input", { type: "checkbox", role: "switch", checked: sure, onChange: (e3) => setSure(e3.target.checked) })
       ] }),
@@ -16252,9 +16479,9 @@ ${candidateLine}`;
     const change4 = nav.sound && now5.own.find((x3) => x3.id === nav.sound), [buf, setBuf] = s2(null), [from2, setFrom] = s2(0), [name2, setName] = s2(change4?.name ?? ""), [emoji, setEmoji] = s2(change4?.emoji ?? "\u{1F50A}"), [pick, setPick] = s2(false), [err, setErr] = s2(""), [busy2, setBusy] = s2(false), file = _2(), pic = _2();
     y2(() => () => stop("preview"), []);
     const long = buf && buf.duration > LIMIT.s + 0.05, most2 = buf ? Math.max(0, buf.duration - LIMIT.s) : 0, on2 = now5.on.has("preview");
-    const [many2, setMany] = s2(null), [part2, setPart] = s2(""), [hears, setHears] = s2(0), set5 = (n3, o4) => setMany((l3) => l3.map((x3) => x3.n === n3 ? { ...x3, err: "", ...o4 } : x3)), without = (n3) => {
-      if (hears === n3) stop("preview");
-      setMany((l3) => l3.length > 1 ? l3.filter((x3) => x3.n !== n3) : null);
+    const [many2, setMany] = s2(null), [part2, setPart] = s2(""), [hears, setHears] = s2(0), set5 = (n4, o4) => setMany((l3) => l3.map((x3) => x3.n === n4 ? { ...x3, err: "", ...o4 } : x3)), without = (n4) => {
+      if (hears === n4) stop("preview");
+      setMany((l3) => l3.length > 1 ? l3.filter((x3) => x3.n !== n4) : null);
     };
     const takeAll = async (files) => {
       const l3 = [...files];
@@ -16263,7 +16490,7 @@ ${candidateLine}`;
       setErr("");
       setBusy(true);
       stop("preview");
-      const r3 = await readMany(l3, many2?.length ?? 0, (i3, n3) => setPart(`Reading ${i3} of ${n3}\u2026`));
+      const r3 = await readMany(l3, many2?.length ?? 0, (i3, n4) => setPart(`Reading ${i3} of ${n4}\u2026`));
       if (r3.list.length) {
         setBuf(null);
         setMany([...many2 ?? [], ...r3.list]);
@@ -16275,11 +16502,11 @@ ${candidateLine}`;
     const saveAll = async () => {
       stop("preview");
       setBusy(true);
-      const n3 = many2.length, left = await addMany(many2);
+      const n4 = many2.length, left = await addMany(many2);
       setBusy(false);
       if (!left.length) return window.yapBack();
       setMany(left);
-      throw new Error(`${n3 - left.length} of ${n3} added. The others are still in the list with the reason.`);
+      throw new Error(`${n4 - left.length} of ${n4} added. The others are still in the list with the reason.`);
     };
     const take = async (f4) => {
       if (!f4) return;
@@ -16299,9 +16526,9 @@ ${candidateLine}`;
     y2(() => {
       const c3 = pic.current;
       if (!c3 || !buf) return;
-      const g3 = c3.getContext("2d"), d3 = buf.getChannelData(0), n3 = 80, a4 = from2 / buf.duration, z3 = (from2 + LIMIT.s) / buf.duration, step2 = Math.max(1, Math.floor(d3.length / n3));
+      const g3 = c3.getContext("2d"), d3 = buf.getChannelData(0), n4 = 80, a4 = from2 / buf.duration, z3 = (from2 + LIMIT.s) / buf.duration, step2 = Math.max(1, Math.floor(d3.length / n4));
       let top = 0;
-      const l3 = Array.from({ length: n3 }, (_3, i3) => {
+      const l3 = Array.from({ length: n4 }, (_3, i3) => {
         let m3 = 0;
         for (let k2 = i3 * step2; k2 < (i3 + 1) * step2 && k2 < d3.length; k2 += Math.max(1, step2 >> 9)) m3 = Math.max(m3, Math.abs(d3[k2]));
         top = Math.max(top, m3);
@@ -16309,9 +16536,9 @@ ${candidateLine}`;
       });
       g3.clearRect(0, 0, c3.width, c3.height);
       l3.forEach((m3, i3) => {
-        const h3 = Math.max(4, m3 / (top || 1) * c3.height), x3 = i3 / n3;
+        const h3 = Math.max(4, m3 / (top || 1) * c3.height), x3 = i3 / n4;
         g3.fillStyle = x3 >= a4 - 4e-3 && x3 < z3 ? "#86b0ff" : "#4a4d57";
-        g3.fillRect(x3 * c3.width, (c3.height - h3) / 2, c3.width / n3 * 0.6, h3);
+        g3.fillRect(x3 * c3.width, (c3.height - h3) / 2, c3.width / n4 * 0.6, h3);
       });
     }, [buf, from2]);
     const save = tryIt(async (e3) => {
@@ -16416,10 +16643,10 @@ ${candidateLine}`;
     const samsung = /samsung/i.test(b?.maker ?? "");
     let told2 = null;
     try {
-      told2 = IOS2 ? JSON.parse(localStorage.callReport ?? "null") : null;
+      told2 = IOS ? JSON.parse(localStorage.callReport ?? "null") : null;
     } catch {
     }
-    if (IOS2) return /* @__PURE__ */ a3($, { children: [
+    if (IOS) return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3(Lead2, { children: "A call keeps running when you leave Yapyard or lock the iPhone. An orange dot at the top shows that the microphone is on." }),
       /* @__PURE__ */ a3("div", { class: "form", children: [
         /* @__PURE__ */ a3("p", { class: "note", children: "Yapyard does not run in the background without a call. New messages arrive when you open it." }),
@@ -16495,9 +16722,9 @@ ${candidateLine}`;
     return up;
   }
   function Update() {
-    const up = useUpdate(), [shut, setShut] = s2(localStorage.updateShut ?? "");
-    if (!up || shut === up.name) return null;
-    const close = () => {
+    const up = useUpdate(), [shut2, setShut] = s2(localStorage.updateShut ?? "");
+    if (!up || shut2 === up.name) return null;
+    const close2 = () => {
       localStorage.updateShut = up.name;
       setShut(up.name);
     };
@@ -16511,12 +16738,12 @@ ${candidateLine}`;
         /* @__PURE__ */ a3("small", { children: "It installs over this one and keeps your chats." })
       ] }),
       /* @__PURE__ */ a3("button", { class: "btn pri", onClick: () => plug4()?.openWeb({ url: up.url }), children: "Update" }),
-      /* @__PURE__ */ a3(IB, { n: "x", label: "Not now", onClick: close })
+      /* @__PURE__ */ a3(IB, { n: "x", label: "Not now", onClick: close2 })
     ] });
   }
   function CheckUpdate() {
     const [st, setSt] = s2(null);
-    if (IOS2) return null;
+    if (IOS) return null;
     const look3 = async () => {
       setSt({ t: "Looking for a new version\u2026" });
       try {
@@ -16537,10 +16764,10 @@ ${candidateLine}`;
   }
 
   // android/ui/app.jsx
-  var { voice: voice2 } = calls_exports;
+  var { voice: voice3 } = calls_exports;
   var { video } = streams_exports;
   var PAGE = "https://tidysweepsoftware.com/apps/yapyard";
-  var many = (n3) => n3 > 99 ? "99+" : String(n3);
+  var many = (n4) => n4 > 99 ? "99+" : String(n4);
   var soon2 = null;
   var when = (t3) => {
     if (!t3) return "";
@@ -16571,14 +16798,14 @@ ${candidateLine}`;
   }
   function FileRow({ srv, m: m3, f: f4 }) {
     const src = useBlob(f4.st === "here" ? `${srv}/${m3.id}/${f4.i}/f` : "", () => call2("fileBytes", "m", srv, m3.id, f4.i));
-    const open5 = () => {
+    const open6 = () => {
       if (!allowAttachment(f4)) return;
       if (src) tryIt(() => saveFile(src, f4.n))();
       else if (f4.st === "none") tryIt(() => call2("getFile", srv, m3.id, f4.i, false))();
     };
     if (!f4.warning && f4.st === "here" && src && kind(f4.t) === "video") return /* @__PURE__ */ a3("video", { class: "pic", style: { aspectRatio: f4.w && f4.l ? `${f4.w}/${f4.l}` : "16/9" }, src, controls: true, preload: "metadata" });
     if (!f4.warning && f4.st === "here" && src && kind(f4.t) === "audio") return /* @__PURE__ */ a3("audio", { src, controls: true, preload: "metadata", style: { marginTop: "6px", width: "100%" } });
-    return /* @__PURE__ */ a3("button", { class: "frow", onClick: open5, children: [
+    return /* @__PURE__ */ a3("button", { class: "frow", onClick: open6, children: [
       /* @__PURE__ */ a3(Ic, { n: "file" }),
       /* @__PURE__ */ a3("div", { class: "t", children: [
         /* @__PURE__ */ a3("b", { children: f4.n }),
@@ -16606,11 +16833,11 @@ ${candidateLine}`;
     ] }, f4.i) : f4.g ? /* @__PURE__ */ a3(OnlineGif, { f: f4, show: online }, f4.i) : !f4.warning && kind(f4.t) === "image" && f4.w ? /* @__PURE__ */ a3(Pic, { srv, m: m3, f: f4, zoom }, f4.i) : /* @__PURE__ */ a3(FileRow, { srv, m: m3, f: f4 }, f4.i));
   }
   function Rail({ v: v3, nav, go: go2 }) {
-    const n3 = v3.dms.reduce((s3, d3) => s3 + d3.unread, 0);
+    const n4 = v3.dms.reduce((s3, d3) => s3 + d3.unread, 0);
     return /* @__PURE__ */ a3("nav", { class: "rail top", "aria-label": "Servers", children: [
-      /* @__PURE__ */ a3("button", { class: `srv home ${!nav.srv || v3.server?.dm ? "on" : ""}`, "aria-label": "Private messages" + (n3 ? `, ${n3} unread` : ""), onClick: () => go2({ srv: null, members: false }), children: [
+      /* @__PURE__ */ a3("button", { class: `srv home ${!nav.srv || v3.server?.dm ? "on" : ""}`, "aria-label": "Private messages" + (n4 ? `, ${n4} unread` : ""), onClick: () => go2({ srv: null, members: false }), children: [
         /* @__PURE__ */ a3(Ic, { n: "chat", s: 24 }),
-        n3 > 0 && /* @__PURE__ */ a3("span", { class: "mark", children: many(n3) })
+        n4 > 0 && /* @__PURE__ */ a3("span", { class: "mark", children: many(n4) })
       ] }),
       /* @__PURE__ */ a3("hr", {}),
       v3.servers.map((s3) => /* @__PURE__ */ a3("button", { class: `srv ${nav.srv === s3.id ? "on" : ""} ${s3.pending ? "pend" : ""}`, "aria-label": s3.name + (s3.unread ? `, ${s3.unread} unread` : ""), onClick: () => go2({ srv: s3.id, members: false }), children: [
@@ -16623,7 +16850,7 @@ ${candidateLine}`;
   }
   var WHAT = { dnd: "No notifications and no message sound on your PCs. Unread numbers still count.", off: "Writing a message or joining a call shows that you are there." };
   function Me({ v: v3, go: go2 }) {
-    const now8 = useSound(), { m: m3, d: d3 } = voice2.set, r3 = v3.voice;
+    const now8 = useSound(), { m: m3, d: d3 } = voice3.set, r3 = v3.voice;
     return /* @__PURE__ */ a3($, { children: [
       r3 && /* @__PURE__ */ a3("div", { class: "callbar", children: [
         /* @__PURE__ */ a3("button", { class: "t", onClick: () => go2({ srv: r3.srv, call: true }), children: [
@@ -16638,8 +16865,8 @@ ${candidateLine}`;
             r3.server
           ] })
         ] }),
-        /* @__PURE__ */ a3(IB, { n: m3 || d3 ? "micoff" : "mic", label: m3 || d3 ? "Unmute" : "Mute", onClick: voice2.mute }),
-        /* @__PURE__ */ a3(IB, { cls: "leave", n: "leave", label: "Leave the call", onClick: () => voice2.leave().catch(() => {
+        /* @__PURE__ */ a3(IB, { n: m3 || d3 ? "micoff" : "mic", label: m3 || d3 ? "Unmute" : "Mute", onClick: voice3.mute }),
+        /* @__PURE__ */ a3(IB, { cls: "leave", n: "leave", label: "Leave the call", onClick: () => voice3.leave().catch(() => {
         }) })
       ] }),
       /* @__PURE__ */ a3("div", { class: "me", children: [
@@ -16648,8 +16875,8 @@ ${candidateLine}`;
           /* @__PURE__ */ a3("b", { children: v3.me.name }),
           /* @__PURE__ */ a3("small", { children: v3.online === false ? "Offline" : mine(v3.me) })
         ] }),
-        /* @__PURE__ */ a3(IB, { n: m3 || d3 ? "micoff" : "mic", label: m3 || d3 ? "Unmute" : "Mute", onClick: voice2.mute }),
-        /* @__PURE__ */ a3(IB, { cls: "deaf", n: d3 ? "headoff" : "head", label: d3 ? "Hear again" : "Deafen", onClick: voice2.deafen }),
+        /* @__PURE__ */ a3(IB, { n: m3 || d3 ? "micoff" : "mic", label: m3 || d3 ? "Unmute" : "Mute", onClick: voice3.mute }),
+        /* @__PURE__ */ a3(IB, { cls: "deaf", n: d3 ? "headoff" : "head", label: d3 ? "Hear again" : "Deafen", onClick: voice3.deafen }),
         /* @__PURE__ */ a3(IB, { n: "gear", label: "Settings", onClick: () => go2({ settings: "main" }) })
       ] })
     ] });
@@ -16733,7 +16960,7 @@ ${candidateLine}`;
       /* @__PURE__ */ a3("div", { class: "load", children: "Opening\u2026" }),
       /* @__PURE__ */ a3(Me, { v: v3, go: go2 })
     ] });
-    const text2 = s3.channels.filter((c3) => c3.kind === "text"), talk = s3.channels.filter((c3) => c3.kind === "voice");
+    const text2 = s3.channels.filter((c3) => c3.kind === "text"), talk2 = s3.channels.filter((c3) => c3.kind === "voice");
     const hold = (c3) => {
       if (!s3.can.channels) return {};
       return { onTouchStart: () => {
@@ -16753,7 +16980,7 @@ ${candidateLine}`;
     const join3 = tryIt(async (c3) => {
       if (v3.voice?.ch !== c3.id) {
         if (!c3.join) return say3("You may not join this channel.");
-        await call2("joinVoice", s3.id, c3.id, { m: voice2.set.m, d: voice2.set.d });
+        await call2("joinVoice", s3.id, c3.id, { m: voice3.set.m, d: voice3.set.d });
       }
       go2({ call: true });
     });
@@ -16784,8 +17011,8 @@ ${candidateLine}`;
             /* @__PURE__ */ a3("div", { class: "t", children: /* @__PURE__ */ a3("b", { children: c3.name }) }),
             c3.unread > 0 && /* @__PURE__ */ a3("span", { class: "tag", style: { background: c3.pings ? "var(--red)" : "var(--b3)" }, children: many(c3.unread) })
           ] }, c3.id)),
-          talk.length > 0 && /* @__PURE__ */ a3("div", { class: "sect", children: "Voice channels" }),
-          talk.map((c3) => /* @__PURE__ */ a3("div", { children: [
+          talk2.length > 0 && /* @__PURE__ */ a3("div", { class: "sect", children: "Voice channels" }),
+          talk2.map((c3) => /* @__PURE__ */ a3("div", { children: [
             /* @__PURE__ */ a3("button", { class: `row ch ${v3.voice?.ch === c3.id ? "on" : ""}`, onClick: () => join3(c3), ...hold(c3), children: [
               /* @__PURE__ */ a3(Ic, { n: "voice" }),
               /* @__PURE__ */ a3("div", { class: "t", children: /* @__PURE__ */ a3("b", { children: c3.name }) }),
@@ -16818,28 +17045,28 @@ ${candidateLine}`;
     press.t = 0;
   } };
   var gifOf = (m3) => m3.f.find((f4) => !f4.u && (f4.g || f4.st === "here" && (f4.t === "image/gif" || f4.t === "image/webp")));
-  function MsgSheet({ v: v3, m: m3, go: go2, close }) {
+  function MsgSheet({ v: v3, m: m3, go: go2, close: close2 }) {
     const s3 = v3.server, own = m3.by === v3.me.pub, [sure, setSure] = s2(false), g3 = gifOf(m3), run = (f4) => () => {
-      close();
+      close2();
       tryIt(f4)();
     };
     const mayEdit = own && m3.old === void 0 && m3.x !== null && s3.channel.write;
-    if (sure) return /* @__PURE__ */ a3(Sheet, { close, children: [
+    if (sure) return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: "Delete this message?" }),
       /* @__PURE__ */ a3("p", { children: m3.x ? m3.x.length > 200 ? m3.x.slice(0, 200) + "\u2026" : m3.x : m3.f.map((f4) => f4.n || "GIF").join(", ") || "This message" }),
       /* @__PURE__ */ a3("p", { children: "It is erased from each person\u2019s device the next time their app is online." }),
       /* @__PURE__ */ a3("div", { class: "form", children: [
         /* @__PURE__ */ a3("button", { class: "btn red", onClick: run(() => call2("erase", s3.id, m3.id)), children: "Delete message" }),
-        /* @__PURE__ */ a3("button", { class: "btn", onClick: close, children: "Cancel" })
+        /* @__PURE__ */ a3("button", { class: "btn", onClick: close2, children: "Cancel" })
       ] })
     ] });
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("div", { class: "quick", children: [
         QUICK.map((e3) => /* @__PURE__ */ a3("button", { "aria-label": "React with " + e3, onClick: run(() => call2("react", s3.id, m3.id, e3)), children: e3 }, e3)),
         /* @__PURE__ */ a3("button", { "aria-label": "More reactions", onClick: () => go2({ sheet: "react", m: m3.id }, true), children: /* @__PURE__ */ a3(Ic, { n: "emoji", s: 26 }) })
       ] }),
       m3.x && /* @__PURE__ */ a3(Item, { n: "file", t: "Copy text", onClick: () => {
-        close();
+        close2();
         navigator.clipboard?.writeText(m3.x).then(() => say3("Copied"), () => say3("Could not copy"));
       } }),
       mayEdit && /* @__PURE__ */ a3(Item, { n: "pen", t: "Edit message", onClick: () => go2({ sheet: null, edit: m3.id }, true) }),
@@ -16848,7 +17075,7 @@ ${candidateLine}`;
       (own || s3.can.delete) && /* @__PURE__ */ a3(Item, { n: "trash", cls: "danger", t: "Delete message", onClick: () => setSure(true) })
     ] });
   }
-  function Chat({ v: v3, nav, go: go2, back: back2, members, hit: hit2, jump, more }) {
+  function Chat({ v: v3, nav, go: go2, back: back2, members, hit: hit2, jump, more: more2 }) {
     const s3 = v3.server, ch = s3?.channel, box = _2(), [text2, setText] = s2(""), [busy2, setBusy] = s2(false), [zoom, setZoom] = s2(""), file = _2();
     const at2 = s3 && ch && s3.id + ch.id, edit = nav.edit && s3?.messages.find((m3) => m3.id === nav.edit), list = _2(), stick = _2(true), tall = _2(0), shown3 = _2(null);
     y2(() => {
@@ -16978,7 +17205,7 @@ ${candidateLine}`;
       });
       if (l3.scrollTop < 200 && s3.messages.length < s3.total && !tall.current) {
         tall.current = l3.scrollHeight;
-        more();
+        more2();
       }
     };
     let last3 = "", lastDay = "";
@@ -17128,8 +17355,8 @@ ${candidateLine}`;
     ] });
   }
   var useSound = () => {
-    useTick(voice2.onSound);
-    return voice2.now;
+    useTick(voice3.onSound);
+    return voice3.now;
   };
   var useVid = () => useTick(video.onVideo);
   function Screen({ p: p3, big: big2 }) {
@@ -17148,18 +17375,18 @@ ${candidateLine}`;
   function Tiles({ r: r3, nav, go: go2, wide: wide2 }) {
     const now8 = useSound();
     useVid();
-    const live2 = r3.people.find((p3) => p3.s && !p3.me), who = r3.people, n3 = who.length + (live2 ? 1 : 0);
-    const cols = wide2 ? Math.min(n3, n3 > 4 ? 3 : n3 > 1 ? 2 : 1) : n3 > 4 ? 2 : 1, el = _2();
+    const live2 = r3.people.find((p3) => p3.s && !p3.me), who = r3.people, n4 = who.length + (live2 ? 1 : 0);
+    const cols = wide2 ? Math.min(n4, n4 > 4 ? 3 : n4 > 1 ? 2 : 1) : n4 > 4 ? 2 : 1, el = _2();
     y2(() => {
       video.looking(true, el.current?.clientHeight ?? 300);
       return () => video.looking(false);
     }, []);
-    const open5 = (p3) => {
+    const open6 = (p3) => {
       video.watch(p3.pub);
       go2({ watch: p3.pub });
     };
-    return /* @__PURE__ */ a3("div", { ref: el, class: `tiles ${live2 && !wide2 ? "with-live" : ""}`, style: { "--cols": live2 && !wide2 ? 1 : cols, "--rows": Math.ceil(n3 / cols) }, children: [
-      live2 && /* @__PURE__ */ a3("button", { class: `tile stream ${wide2 ? "" : "big"}`, "aria-label": `Watch ${live2.name}'s screen`, onClick: () => open5(live2), children: [
+    return /* @__PURE__ */ a3("div", { ref: el, class: `tiles ${live2 && !wide2 ? "with-live" : ""}`, style: { "--cols": live2 && !wide2 ? 1 : cols, "--rows": Math.ceil(n4 / cols) }, children: [
+      live2 && /* @__PURE__ */ a3("button", { class: `tile stream ${wide2 ? "" : "big"}`, "aria-label": `Watch ${live2.name}'s screen`, onClick: () => open6(live2), children: [
         /* @__PURE__ */ a3("span", { class: "tag", children: "LIVE" }),
         /* @__PURE__ */ a3(Screen, { p: live2, big: true }),
         /* @__PURE__ */ a3("span", { class: "name", children: live2.name })
@@ -17179,20 +17406,39 @@ ${candidateLine}`;
   function Controls({ go: go2 }) {
     useSound();
     useTick(onCall);
-    const { m: m3, d: d3 } = voice2.set, o4 = outputs(), cur = ROUTE[o4.now] ?? ROUTE.speaker;
-    const next = () => {
-      const l3 = o4.list ?? [];
-      if (l3.length < 2) return say3("Sound from: " + cur[1]);
-      const k2 = l3[(l3.indexOf(o4.now) + 1) % l3.length];
-      useOutput(k2).then(() => say3("Sound from: " + (ROUTE[k2]?.[1] ?? k2)), (e3) => say3(e3.message));
-    };
+    const { m: m3, d: d3 } = voice3.set, o4 = outputs(), cur = ROUTE[o4.now] ?? ROUTE.speaker;
     return /* @__PURE__ */ a3("div", { class: "ctrls bot", children: [
-      /* @__PURE__ */ a3("button", { class: m3 || d3 ? "off" : "", "aria-label": m3 || d3 ? "Unmute" : "Mute", onClick: voice2.mute, children: /* @__PURE__ */ a3(Ic, { n: m3 || d3 ? "micoff" : "mic", s: 24 }) }),
-      /* @__PURE__ */ a3("button", { class: d3 ? "off" : "", "aria-label": d3 ? "Hear again" : "Deafen", onClick: voice2.deafen, children: /* @__PURE__ */ a3(Ic, { n: d3 ? "headoff" : "head", s: 24 }) }),
-      /* @__PURE__ */ a3("button", { "aria-label": "Sound from: " + cur[1], onClick: next, children: /* @__PURE__ */ a3(Ic, { n: cur[0], s: 24 }) }),
+      /* @__PURE__ */ a3("button", { class: m3 || d3 ? "off" : "", "aria-label": m3 || d3 ? "Unmute" : "Mute", onClick: voice3.mute, children: /* @__PURE__ */ a3(Ic, { n: m3 || d3 ? "micoff" : "mic", s: 24 }) }),
+      /* @__PURE__ */ a3("button", { class: d3 ? "off" : "", "aria-label": d3 ? "Hear again" : "Deafen", onClick: voice3.deafen, children: /* @__PURE__ */ a3(Ic, { n: d3 ? "headoff" : "head", s: 24 }) }),
+      /* @__PURE__ */ a3("button", { "aria-label": "Sound and microphone", onClick: () => go2({ sheet: "sound" }), children: /* @__PURE__ */ a3(Ic, { n: cur[0], s: 24 }) }),
       /* @__PURE__ */ a3("button", { "aria-label": "Soundboard", onClick: () => go2({ sheet: "board" }), children: /* @__PURE__ */ a3(Ic, { n: "board", s: 24 }) }),
-      /* @__PURE__ */ a3("button", { class: "leave", "aria-label": "Leave the call", onClick: () => voice2.leave().catch(() => {
+      /* @__PURE__ */ a3("button", { class: "leave", "aria-label": "Leave the call", onClick: () => voice3.leave().catch(() => {
       }), children: /* @__PURE__ */ a3(Ic, { n: "leave", s: 26 }) })
+    ] });
+  }
+  function SoundSheet({ close: close2 }) {
+    useSound();
+    useTick(onCall);
+    const o4 = outputs(), l3 = o4.list ?? [], pct = (k2) => Math.round((voice3.set[k2] ?? 1) * 100);
+    const level2 = (k2, t3, d3) => /* @__PURE__ */ a3("label", { children: [
+      t3,
+      " \xB7 ",
+      pct(k2),
+      "%",
+      /* @__PURE__ */ a3("input", { type: "range", min: "0", max: "200", step: "5", value: pct(k2), "aria-label": t3, onInput: (e3) => voice3.change({ [k2]: e3.target.value / 100 }) }),
+      /* @__PURE__ */ a3("small", { class: "note", children: d3 })
+    ] });
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
+      /* @__PURE__ */ a3("h2", { children: "Sound" }),
+      /* @__PURE__ */ a3("div", { class: "sect", children: "Hear the call from" }),
+      l3.map((x3) => {
+        const r3 = ROUTE[x3.kind] ?? ROUTE.speaker;
+        return /* @__PURE__ */ a3(Item, { n: r3[0], t: r3[1], d: o4.now === x3.kind ? "In use" : /wired|usb|bluetooth|hearing/.test(x3.kind) ? x3.name : null, "aria-pressed": o4.now === x3.kind, onClick: () => useOutput(x3.kind).catch((e3) => say3(e3.message)) }, x3.kind);
+      }),
+      /* @__PURE__ */ a3("div", { class: "form", children: [
+        level2("micVol", "Your microphone", "How loud your friends hear you. Turn it down if you are too loud for them."),
+        level2("outVol", "Call volume", "How loud everyone is for you. For one person only: open the members list and tap them.")
+      ] })
     ] });
   }
   function CallPane({ v: v3, nav, go: go2, back: back2, wide: wide2, only }) {
@@ -17256,7 +17502,7 @@ ${candidateLine}`;
       ] })
     ] });
   }
-  function AddServer({ go: go2, close }) {
+  function AddServer({ go: go2, close: close2 }) {
     const [tab, setTab] = s2("join"), [x3, setX] = s2(""), [err, setErr] = s2(""), [busy2, setBusy] = s2(false);
     const run = async (e3) => {
       e3.preventDefault();
@@ -17270,14 +17516,14 @@ ${candidateLine}`;
       }
       setBusy(false);
     };
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: tab === "new" ? "Create a server" : "Join a server" }),
       /* @__PURE__ */ a3("form", { class: "form", onSubmit: run, children: [
-        /* @__PURE__ */ a3("div", { class: "seg", children: [["join", "Join with an invitation"], ["new", "Create"]].map(([k2, n3]) => /* @__PURE__ */ a3("button", { type: "button", class: tab === k2 ? "on" : "", onClick: () => {
+        /* @__PURE__ */ a3("div", { class: "seg", children: [["join", "Join with an invitation"], ["new", "Create"]].map(([k2, n4]) => /* @__PURE__ */ a3("button", { type: "button", class: tab === k2 ? "on" : "", onClick: () => {
           setTab(k2);
           setX("");
           setErr("");
-        }, children: n3 }, k2)) }),
+        }, children: n4 }, k2)) }),
         tab === "new" ? /* @__PURE__ */ a3("label", { children: [
           "Server name",
           /* @__PURE__ */ a3("input", { value: x3, maxLength: 40, placeholder: "Game Night", onInput: (e3) => setX(e3.target.value) })
@@ -17291,7 +17537,7 @@ ${candidateLine}`;
       ] })
     ] });
   }
-  function Invite({ s: s3, close }) {
+  function Invite({ s: s3, close: close2 }) {
     const [link2, setLink] = s2("");
     y2(() => {
       call2("invite", s3.id, 24).then(setLink, (e3) => say3(e3.message));
@@ -17309,7 +17555,7 @@ ${link2}`;
       }
       await privateCopy(letter).then(() => say3("Copied"), () => say3("Could not copy"));
     };
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: [
         "Invite to ",
         s3.name
@@ -17322,18 +17568,18 @@ ${link2}`;
       ] })
     ] });
   }
-  function ServerMenu({ v: v3, go: go2, close }) {
+  function ServerMenu({ v: v3, go: go2, close: close2 }) {
     const s3 = v3.server, [sure, setSure] = s2(false);
     if (!s3) return null;
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: s3.name }),
       s3.can.invite && !s3.pending && /* @__PURE__ */ a3(Item, { n: "invite", t: "Invite people", onClick: () => go2({ sheet: "invite" }, true) }),
       s3.can.channels && !s3.pending && /* @__PURE__ */ a3(Item, { n: "plus", t: "Create a channel", d: "Hold a channel to change it", onClick: () => go2({ sheet: null, manage: "newch" }, true) }),
       s3.can.roles && !s3.pending && /* @__PURE__ */ a3(Item, { n: "people", t: "Roles", d: "Who may do what", onClick: () => go2({ sheet: null, manage: "roles" }, true) }),
       !s3.pending && /* @__PURE__ */ a3(Item, { n: "people", t: "Add everyone as friends", d: "A friend request to each member. Only in a server of people you know.", onClick: tryIt(async () => {
-        const n3 = await call2("friendServer", s3.id);
-        say3(n3 ? `Sent ${n3} friend ${n3 === 1 ? "request" : "requests"}` : "Everyone here is already a friend or has a request");
-        close();
+        const n4 = await call2("friendServer", s3.id);
+        say3(n4 ? `Sent ${n4} friend ${n4 === 1 ? "request" : "requests"}` : "Everyone here is already a friend or has a request");
+        close2();
       }) }),
       s3.owner && !s3.pending && /* @__PURE__ */ a3(Item, { n: "pen", t: "Server name", onClick: () => go2({ sheet: "rename" }, true) }),
       !sure ? /* @__PURE__ */ a3(Item, { n: "x", t: s3.pending ? "Stop joining" : "Leave server", onClick: () => setSure(true) }) : /* @__PURE__ */ a3("div", { class: "form", children: [
@@ -17345,12 +17591,12 @@ ${link2}`;
       ] })
     ] });
   }
-  function Write({ go: go2, close }) {
+  function Write({ go: go2, close: close2 }) {
     const [l3, setL] = s2(null);
     y2(() => {
       call2("people").then(setL, () => setL([]));
     }, []);
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("h2", { children: "New message" }),
       !l3 ? /* @__PURE__ */ a3("p", { children: "\u2026" }) : !l3.length ? /* @__PURE__ */ a3("p", { children: "You can write to everyone you share a server with. Join a server or invite a friend first." }) : l3.map((p3) => /* @__PURE__ */ a3("button", { class: "row", onClick: tryIt(async () => {
         const id = await call2("openDm", p3.pub);
@@ -17364,12 +17610,12 @@ ${link2}`;
       ] }, p3.pub))
     ] });
   }
-  function Board({ close }) {
+  function Board({ close: close2 }) {
     useTick(onBoard);
     const l3 = [...BASIC2, ...now5.own];
-    return /* @__PURE__ */ a3(Sheet, { close, children: [
+    return /* @__PURE__ */ a3(Sheet, { close: close2, children: [
       /* @__PURE__ */ a3("div", { class: "sect", style: { paddingTop: 0 }, children: "Soundboard" }),
-      /* @__PURE__ */ a3("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: "8px", padding: "0 12px" }, children: l3.map((x3) => /* @__PURE__ */ a3("button", { class: "btn", style: { height: "64px", flexDirection: "column", gap: "2px", fontSize: "13px" }, onClick: () => play(x3).catch((e3) => say3(e3.message)), children: [
+      /* @__PURE__ */ a3("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: "8px", padding: "0 12px" }, children: l3.map((x3) => /* @__PURE__ */ a3("button", { class: "btn", style: { height: "64px", flexDirection: "column", gap: "2px", fontSize: "13px" }, onClick: () => play2(x3).catch((e3) => say3(e3.message)), children: [
         /* @__PURE__ */ a3("span", { style: { fontSize: "22px" }, children: x3.emoji || "\u{1F50A}" }),
         x3.name
       ] }, x3.id)) })
@@ -17383,8 +17629,8 @@ ${link2}`;
     }, []);
     useTick(onStreams);
     useSound();
-    const Row = ({ n: n3, t: t3, d: d3, to }) => /* @__PURE__ */ a3("button", { class: "row", onClick: () => go2({ settings: to ?? t3, dev: null, sound: null }), children: [
-      /* @__PURE__ */ a3(Ic, { n: n3 }),
+    const Row = ({ n: n4, t: t3, d: d3, to }) => /* @__PURE__ */ a3("button", { class: "row", onClick: () => go2({ settings: to ?? t3, dev: null, sound: null }), children: [
+      /* @__PURE__ */ a3(Ic, { n: n4 }),
       /* @__PURE__ */ a3("div", { class: "t", children: [
         /* @__PURE__ */ a3("b", { children: t3 }),
         d3 && /* @__PURE__ */ a3("small", { children: d3 })
@@ -17408,12 +17654,12 @@ ${link2}`;
         /* @__PURE__ */ a3(Row, { n: "pc", t: "My devices", d: "Your PCs and this phone" })
       ] }),
       /* @__PURE__ */ a3("div", { class: "group", children: [
-        /* @__PURE__ */ a3(Row, { n: "mic", t: "Voice", d: `Noise canceling: ${NOISE[voice2.set.noise] ?? "Strong"}` }),
+        /* @__PURE__ */ a3(Row, { n: "mic", t: "Voice", d: IOS ? "Noise canceling by your iPhone" : `Noise canceling: ${NOISE[voice3.set.noise] ?? "Strong"}` }),
         /* @__PURE__ */ a3(Row, { n: "board", t: "Soundboard", d: "Your own sounds, volume" }),
         /* @__PURE__ */ a3(Row, { n: "data", t: "Mobile data", d: "Streams: " + MOB[set4.mobile] }),
-        /* @__PURE__ */ a3(Row, { n: "battery", t: "Calls in the background", d: IOS2 ? "What happens when you leave Yapyard" : "If your phone stops calls to save battery" })
+        /* @__PURE__ */ a3(Row, { n: "battery", t: "Calls in the background", d: IOS ? "What happens when you leave Yapyard" : "If your phone stops calls to save battery" })
       ] }),
-      /* @__PURE__ */ a3("div", { class: "group", children: /* @__PURE__ */ a3(Row, { n: "help", t: "About", d: `Yapyard for ${IOS2 ? "iPhone" : "Android"} \xB7 ` + (ver || v3.version || "") }) })
+      /* @__PURE__ */ a3("div", { class: "group", children: /* @__PURE__ */ a3(Row, { n: "help", t: "About", d: `Yapyard for ${IOS ? "iPhone" : "Android"} \xB7 ` + (ver || v3.version || "") }) })
     ] });
     else if (page === "Profile") body = /* @__PURE__ */ a3(Profile, { v: v3, done: back2 });
     else if (page === "Mobile data") body = /* @__PURE__ */ a3($, { children: [
@@ -17421,7 +17667,7 @@ ${link2}`;
       /* @__PURE__ */ a3("div", { class: "form", children: [
         /* @__PURE__ */ a3("label", { children: [
           "Streams on mobile data",
-          /* @__PURE__ */ a3("div", { class: "seg", children: Object.entries(MOB).map(([k2, n3]) => /* @__PURE__ */ a3("button", { class: set4.mobile === k2 ? "on" : "", onClick: () => mobileStreams(k2), children: n3 }, k2)) })
+          /* @__PURE__ */ a3("div", { class: "seg", children: Object.entries(MOB).map(([k2, n4]) => /* @__PURE__ */ a3("button", { class: set4.mobile === k2 ? "on" : "", onClick: () => mobileStreams(k2), children: n4 }, k2)) })
         ] }),
         /* @__PURE__ */ a3("p", { class: "note", children: [
           "Now on ",
@@ -17430,10 +17676,14 @@ ${link2}`;
         ] })
       ] })
     ] });
+    else if (page === "Voice" && IOS) body = /* @__PURE__ */ a3("div", { class: "form", children: [
+      /* @__PURE__ */ a3("p", { class: "note", children: "In a call your iPhone takes noise and echo away itself, and other apps can play their sound next to it." }),
+      /* @__PURE__ */ a3("p", { class: "note", children: "For a noisy place: during a call, open the Control Center, tap Yapyard or Mic Mode at the top, and choose Voice Isolation." })
+    ] });
     else if (page === "Voice") body = /* @__PURE__ */ a3("div", { class: "form", children: [
       /* @__PURE__ */ a3("label", { children: [
         "Noise canceling",
-        /* @__PURE__ */ a3("div", { class: "seg", children: Object.entries(NOISE).map(([k2, n3]) => /* @__PURE__ */ a3("button", { class: (voice2.set.noise ?? "strong") === k2 ? "on" : "", onClick: () => voice2.change({ noise: k2 }).catch((e3) => say3(e3.message)), children: n3 }, k2)) })
+        /* @__PURE__ */ a3("div", { class: "seg", children: Object.entries(NOISE).map(([k2, n4]) => /* @__PURE__ */ a3("button", { class: (voice3.set.noise ?? "strong") === k2 ? "on" : "", onClick: () => voice3.change({ noise: k2 }).catch((e3) => say3(e3.message)), children: n4 }, k2)) })
       ] }),
       /* @__PURE__ */ a3("p", { class: "note", children: "Strong takes away keyboards, fans and street noise, light only steady hum. Off sends your microphone as it is." })
     ] });
@@ -17489,10 +17739,10 @@ ${link2}`;
         /* @__PURE__ */ a3("input", { value: status, maxLength: 60, placeholder: "For example: playing until 10", onInput: (e3) => setStatus(e3.target.value) })
       ] }),
       /* @__PURE__ */ a3("div", { class: "sect", children: "How others see you" }),
-      /* @__PURE__ */ a3("div", { class: "group", role: "radiogroup", "aria-label": "How others see you", children: MODES.map(([k2, n3]) => /* @__PURE__ */ a3("label", { class: "row pres", children: [
+      /* @__PURE__ */ a3("div", { class: "group", role: "radiogroup", "aria-label": "How others see you", children: MODES.map(([k2, n4]) => /* @__PURE__ */ a3("label", { class: "row pres", children: [
         /* @__PURE__ */ a3("i", { class: `dot ${k2}` }),
         /* @__PURE__ */ a3("div", { class: "t", children: [
-          /* @__PURE__ */ a3("b", { children: n3 }),
+          /* @__PURE__ */ a3("b", { children: n4 }),
           WHAT[k2] && /* @__PURE__ */ a3("small", { children: WHAT[k2] })
         ] }),
         /* @__PURE__ */ a3("input", { type: "radio", name: "presence", checked: v3.me.mode === k2, onChange: () => call2("setPresence", k2).catch((e3) => say3(e3.message)) })
@@ -17514,12 +17764,12 @@ ${link2}`;
       }
       setBusy(false);
     };
-    const [pc, setPc] = s2(false);
+    const [pc2, setPc] = s2(false);
     y2(() => {
       if (v3.devices?.take) setPc(true);
     }, [!!v3.devices?.take]);
     y2(() => {
-      if (!pc) return;
+      if (!pc2) return;
       const was = window.yapBack;
       window.yapBack = () => {
         setPc(false);
@@ -17528,8 +17778,8 @@ ${link2}`;
       return () => {
         window.yapBack = was;
       };
-    }, [pc]);
-    if (pc) return /* @__PURE__ */ a3("section", { class: "pane sett top", children: [
+    }, [pc2]);
+    if (pc2) return /* @__PURE__ */ a3("section", { class: "pane sett top", children: [
       /* @__PURE__ */ a3("div", { class: "chead", children: [
         /* @__PURE__ */ a3(IB, { n: "back", label: "Back", onClick: () => setPc(false) }),
         /* @__PURE__ */ a3("div", { class: "t", children: /* @__PURE__ */ a3("b", { children: "Use my account from a PC" }) })
@@ -17578,15 +17828,15 @@ ${link2}`;
     const ref = _2(nav), lim = _2(100), jumping = _2(false);
     ref.current = nav;
     const load3 = A2(() => {
-      let busy2 = false, more2 = false;
+      let busy2 = false, more3 = false;
       const run = async () => {
         if (busy2) {
-          more2 = true;
+          more3 = true;
           return;
         }
         busy2 = true;
         try {
-          const n3 = ref.current, r3 = await call2("view", n3.srv, n3.ch[n3.srv], lim.current);
+          const n4 = ref.current, r3 = await call2("view", n4.srv, n4.ch[n4.srv], lim.current);
           sync2(r3.voice);
           setFaces(r3);
           setV(r3);
@@ -17594,8 +17844,8 @@ ${link2}`;
           console.warn("view", e3.message);
         }
         busy2 = false;
-        if (more2) {
-          more2 = false;
+        if (more3) {
+          more3 = false;
           run();
         }
       };
@@ -17625,11 +17875,11 @@ ${link2}`;
     }, [nav.srv, nav.ch[nav.srv]]);
     const go2 = (o4, replace) => {
       press.stop();
-      const n3 = ref.current, next = { ...n3, ...o4, ...o4.ch ? { ch: { ...n3.ch, [n3.srv]: o4.ch } } : {}, ...o4.srv !== void 0 && o4.srv !== n3.srv ? { open: o4.open ?? false, call: o4.call ?? false, manage: o4.manage ?? null } : {} };
+      const n4 = ref.current, next = { ...n4, ...o4, ...o4.ch ? { ch: { ...n4.ch, [n4.srv]: o4.ch } } : {}, ...o4.srv !== void 0 && o4.srv !== n4.srv ? { open: o4.open ?? false, call: o4.call ?? false, manage: o4.manage ?? null } : {} };
       if (!("sheet" in o4)) next.sheet = null;
       for (const k2 of ["settings", "manage"]) if (!(k2 in o4) && (o4.ch || o4.srv !== void 0 || o4.open || o4.call || o4.members || o4.watch)) next[k2] = null;
       if (!("edit" in o4) && (o4.ch || o4.srv !== void 0)) next.edit = null;
-      if (!replace) trail.push(n3);
+      if (!replace) trail.push(n4);
       ref.current = next;
       setNav(next);
     };
@@ -17659,7 +17909,7 @@ ${link2}`;
         setNav(s3);
       };
     }, []);
-    const more = () => {
+    const more2 = () => {
       lim.current += 100;
       load3();
     };
@@ -17669,9 +17919,9 @@ ${link2}`;
         jumping.current = false;
       }, 1500);
       goBack();
-      const n3 = ref.current;
+      const n4 = ref.current;
       if (v3?.server?.channel?.id !== m3.ch) go2({ ch: m3.ch, open: true });
-      lim.current = Math.max(lim.current, await call2("back", n3.srv, m3.id) + 60);
+      lim.current = Math.max(lim.current, await call2("back", n4.srv, m3.id) + 60);
       await load3();
       setHit({ id: m3.id, n: Date.now() });
     });
@@ -17684,7 +17934,7 @@ ${link2}`;
     y2(() => {
       if (!v3) return;
       if (nav.srv && !v3.server && !v3.servers.some((s3) => s3.id === nav.srv) && !v3.dms.some((d3) => d3.id === nav.srv)) go2({ srv: null });
-      if (nav.call && !v3.voice) setNav((n3) => ({ ...n3, call: false }));
+      if (nav.call && !v3.voice) setNav((n4) => ({ ...n4, call: false }));
     }, [v3]);
     const [side, setSide] = s2(localStorage.side === "1"), showSide = (on2) => {
       localStorage.side = on2 ? "1" : "0";
@@ -17700,7 +17950,7 @@ ${link2}`;
     if (!v3.ready) return /* @__PURE__ */ a3("div", { id: "app", children: /* @__PURE__ */ a3(Welcome, { v: v3 }) });
     if (!v3.privacy?.mode) return /* @__PURE__ */ a3("div", { id: "app", children: /* @__PURE__ */ a3(ChooseMode, { upgrade: v3.servers.length + v3.dms.length > 0 }) });
     const sh = shape2(), compact = sh.kind === "compact", inCall2 = nav.call && v3.voice && v3.voice.srv === (v3.server?.id ?? nav.srv);
-    const chat = (back2) => /* @__PURE__ */ a3(Chat, { v: v3, nav, go: go2, back: back2, members: sh.kind !== "expanded" ? () => go2({ members: true }) : side ? null : () => showSide(true), hit: hit2, jump, more });
+    const chat = (back2) => /* @__PURE__ */ a3(Chat, { v: v3, nav, go: go2, back: back2, members: sh.kind !== "expanded" ? () => go2({ members: true }) : side ? null : () => showSide(true), hit: hit2, jump, more: more2 });
     const manage = () => {
       const m3 = nav.manage, s3 = v3.server;
       if (!s3 || s3.dm) return null;
@@ -17761,22 +18011,23 @@ ${link2}`;
         /* @__PURE__ */ a3(NavPane, { v: v3, nav, go: go2 })
       ] });
     }
-    const close = () => goBack();
+    const close2 = () => goBack();
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { id: "app", "data-shape": sh.kind, style: { gridTemplateColumns: sh.kind === "table" ? "1fr" : cols, gridTemplateRows: rows }, children: body }),
       nav.watch && v3.voice && /* @__PURE__ */ a3(Watch, { v: v3, nav, go: go2 }),
-      nav.sheet === "add" && /* @__PURE__ */ a3(AddServer, { go: go2, close }),
-      nav.sheet === "invite" && v3.server && /* @__PURE__ */ a3(Invite, { s: v3.server, close }),
-      nav.sheet === "server" && /* @__PURE__ */ a3(ServerMenu, { v: v3, go: go2, close }),
-      nav.sheet === "write" && /* @__PURE__ */ a3(Write, { go: go2, close }),
-      nav.sheet === "board" && /* @__PURE__ */ a3(Board, { close }),
-      nav.sheet === "person" && v3.server && /* @__PURE__ */ a3(PersonSheet, { v: v3, pub: nav.who, go: go2, close }),
-      nav.sheet === "rename" && v3.server && /* @__PURE__ */ a3(RenameSheet, { v: v3, close }),
+      nav.sheet === "add" && /* @__PURE__ */ a3(AddServer, { go: go2, close: close2 }),
+      nav.sheet === "invite" && v3.server && /* @__PURE__ */ a3(Invite, { s: v3.server, close: close2 }),
+      nav.sheet === "server" && /* @__PURE__ */ a3(ServerMenu, { v: v3, go: go2, close: close2 }),
+      nav.sheet === "write" && /* @__PURE__ */ a3(Write, { go: go2, close: close2 }),
+      nav.sheet === "board" && /* @__PURE__ */ a3(Board, { close: close2 }),
+      nav.sheet === "sound" && /* @__PURE__ */ a3(SoundSheet, { close: close2 }),
+      nav.sheet === "person" && v3.server && /* @__PURE__ */ a3(PersonSheet, { v: v3, pub: nav.who, go: go2, close: close2 }),
+      nav.sheet === "rename" && v3.server && /* @__PURE__ */ a3(RenameSheet, { v: v3, close: close2 }),
       /* @__PURE__ */ a3(Update, {}),
       toast && /* @__PURE__ */ a3("div", { class: "toast", role: "status", children: toast })
     ] });
   }
-  window.yap = { call: call2, voice: voice2, video, streams: streams_exports, calls: calls_exports, board: board_exports };
+  window.yap = { call: call2, voice: voice3, video, streams: streams_exports, calls: calls_exports, board: board_exports };
   J(/* @__PURE__ */ a3(App, {}), document.body);
 })();
 /*! Bundled license information:

@@ -20,7 +20,7 @@ class PhoneController: CAPBridgeViewController, UIGestureRecognizerDelegate {
         return c
     }
     override func capacitorDidLoad() {
-        for p in [CallPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin(), SaveFilePlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
+        for p in [CallPlugin(), CallSoundPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin(), SaveFilePlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
         let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedBack)); edge.edges = .left; edge.delegate = self; webView?.addGestureRecognizer(edge)
         if let w = webView { Self.noFieldBar(w) }
     }
@@ -60,12 +60,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(inFront), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
-    /// Another app that plays sound (YouTube, music) takes it from the web view, which cannot share it. Nothing here may take it back while that app
-    /// is in use: the two would stop each other over and over. The call gets its microphone and sound again when Yapyard is opened, or by iOS once the other app is done.
-    @objc private func inFront() {
-        guard inCall else { return }; try? take()
-        if let w = webView, w.microphoneCaptureState == .muted { w.setMicrophoneCaptureState(.active) }
-    }
+    @objc private func inFront() { if inCall { try? take() } }
 
     @objc func start(_ call: CAPPluginCall) {
         let go = { [weak self] in
@@ -82,7 +77,7 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
         try audio.setCategory(.playAndRecord, mode: mode, options: options); toEar = ear
     }
     private func take() throws {
-        // The web view has a sound session of its own. Mixing keeps the two from interrupting each other.
+        // Mixing leaves other apps (YouTube, music) their sound. CallSound uses the same setup.
         try sound(toEar: chosen == "earpiece")
         try audio.setActive(true)
         // The page's sound runs in processes of its own. This silent one belongs to the app, so iOS does not put the app to sleep in a call.

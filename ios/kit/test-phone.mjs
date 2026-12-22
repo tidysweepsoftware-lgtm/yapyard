@@ -21,13 +21,16 @@ await part('chat both ways', async () => {
   await until(async () => (await call('view', srv, ch)).server.messages?.some((m) => m.x === 'Hello from the iPhone'), 20000, 'the message on the PC'); await sleep(500); shot('05-chat'); assert.deepEqual(await js('t.wide()'), []); await tap('Back');
 });
 await part('a call both ways', async () => {
-  const mic = await js(`navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { const l = s.getAudioTracks()[0].label; s.getTracks().forEach((x) => x.stop()); return l; }, (e) => 'none: ' + e.name + ' ' + e.message)`); say('      microphone:', mic); if (mic.startsWith('none')) await js('t.fake()'); await pc.js("sound.set.noise = 'off'"); await js("yap.voice.change({ noise: 'off' })"); await call('joinVoice', srv, lounge, { m: false, d: false }); await until(() => js(`t.has('PC Tester') && !!document.querySelector('.inv')`), 30000, 'the PC in the voice channel'); await tap('Lounge');
+  await pc.js("sound.set.noise = 'off'"); await js("yap.voice.change({ noise: 'off' })"); await call('joinVoice', srv, lounge, { m: false, d: false }); await until(() => js(`t.has('PC Tester') && !!document.querySelector('.inv')`), 30000, 'the PC in the voice channel'); await tap('Lounge');
   await until(() => js('yap.voice.now.linked.size === 1'), 60000, 'the call to connect'); await sleep(1500); shot('06-call'); const ph = (await host('view')).me.pub;
   const now = async () => JSON.stringify(await js('({ problem: yap.voice.now.problem, noise: yap.voice.now.noise, talking: [...yap.voice.now.talking].length, mic: window.fakeMic?.state, outs: yap.calls.outputs?.() })'));
   try { await until(async () => await pc.js(`[...sound.now.talking].includes(${JSON.stringify(ph)})`) && await js(`[...yap.voice.now.talking].includes(${JSON.stringify(me)})`), 30000, 'both to hear each other'); } catch (e) { throw new Error(`${e.message}; phone ${await now()}; PC hears ${await pc.js('sound.now.talking.size')}`); } say('     ', await now());
 });
 await part('speaker and earpiece', async () => {
   const use = async (kind) => { const r = await js(`Capacitor.nativePromise('Call', 'use', { kind: '${kind}' })`); await sleep(500); return [kind, r.now, (await js(`Capacitor.nativePromise('Call', 'outputs', {})`)).now]; }, got = [await use('earpiece'), await use('speaker')]; say('      chosen, answered, now:', JSON.stringify(got)); assert.ok(got.every((x) => x[2])); // the simulator has only a speaker, so the real change needs a real iPhone
+});
+await part('sound menu', async () => {
+  await tap('Sound and microphone'); await sees('Hear the call from'); await sleep(400); shot('06-sound-menu'); const mic = () => pc.js('Math.max(0, ...[...sound.ears.values()].map((e) => sound.loud(e.an)))'), was = await mic(); await js('yap.voice.change({ micVol: 0.25 })'); await sleep(2500); const low = await mic(); await js('yap.voice.change({ micVol: 1 })'); say('      the own microphone for the PC at 100% and 25%:', was.toFixed(3), low.toFixed(3)); await js('window.yapBack()'); assert.ok(low < was * 0.4 && low > 0, 'the microphone slider');
 });
 await part('watch a stream', async () => {
   await pc.js(`navigator.mediaDevices.getDisplayMedia = async () => { const c = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }), g = c.getContext('2d'); let n = 0; setInterval(() => { n++; g.fillStyle = 'hsl(' + (n * 3 % 360) + ',60%,35%)'; g.fillRect(0, 0, 1920, 1080); g.fillStyle = '#fff'; g.font = '160px sans-serif'; g.fillText('Test picture ' + n, 200, 600); }, 33); return c.captureStream(30); }`);
@@ -36,13 +39,13 @@ await part('watch a stream', async () => {
 });
 let hearing;
 await part('the call goes on behind another app', async () => {
-  // Apple's own microphone recording cannot go on in the simulator: its sound process lacks the right to show the microphone sign there (a real iPhone's has it). A stand-in microphone checks all the rest.
+  // The simulator on the cloud Mac has no microphone: the app's made-up sound device (ToneDevice.swift) gives a steady tone. Everything else is the real thing.
   const tone = `{ const c = sound.ctx(), o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.3; o.frequency.value = 330; o.connect(g); g.connect(sound.chain().dest); o.start(); } 1`; // a page in the background looks only about once a second and would miss the PC's short beeps
-  await js('t.fake()'); await js('yap.voice.restart()'); await pc.js(tone); const heard = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { if (await f().catch(() => false)) return true; await sleep(200); } return false; };
+  await pc.js(tone); const heard = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { if (await f().catch(() => false)) return true; await sleep(200); } return false; };
   const ph = (await host('view')).me.pub, both = hearing = async () => [await heard(() => pc.js(`[...sound.now.talking].includes(${JSON.stringify(ph)})`), 5000), await heard(() => js(`[...yap.voice.now.talking].includes(${JSON.stringify(me)})`, 3000), 5000)], health = () => js('yap.voice.health()', 5000);
   await sleep(2000); say('      in front [PC hears phone, phone hears PC]', await both(), JSON.stringify(await health())); sim('launch', PHONE, 'com.apple.Preferences'); await until(() => js(`document.hidden`, 3000), 40000, 'the page to be hidden'); await sleep(25000); shot('09-behind');
   const now = await both(), h = await health(), linked = await pc.js('sound.now.linked.size'); say('      after 25 s behind another app', now, JSON.stringify(h), 'linked', linked); sim('launch', PHONE, ID); await until(() => js(`!document.hidden`, 3000), 40000, 'the page to come back'); await sleep(1500);
-  say('      back in front', await both()); const r = await js('JSON.parse(localStorage.callReport)'); say('      report:', r.lines.join(' | ')); shot('10-back'); assert.deepEqual(now, [true, true]); assert.equal(linked, 1); assert.equal(h.mixer, 'running'); assert.equal(h.player, true, 'the player of the call was paused'); assert.ok(r.lines.length === 5);
+  say('      back in front', await both()); const r = await js('JSON.parse(localStorage.callReport)'); say('      report:', r.lines.join(' | ')); shot('10-back'); assert.deepEqual(now, [true, true]); assert.equal(linked, 1); assert.equal(h.mixer, 'running'); assert.ok(r.lines.length === 5);
 });
 await part('another app plays its sound during a call', async () => {
   const about = () => JSON.parse(fs.readFileSync(path.join(sim('get_app_container', PHONE, 'test.yapyard.music', 'data').trim(), 'Documents/music.json'), 'utf8'));

@@ -5,27 +5,20 @@ import AVFoundation
 import WebRTC
 
 final class CallSound: NSObject, RTCPeerConnectionDelegate {
-    private let factory: RTCPeerConnectionFactory, device: RTCAudioDevice?
+    private let factory: RTCPeerConnectionFactory, device: CallDevice
     private var pc: RTCPeerConnection?, mic: RTCAudioTrack?, ready: (() -> Void)?
     /// Volumes by the line ("mid") a voice comes in on: 1 is as it is, 0 silent.
-    private var volumes: [String: Double] = [:]
+    private var volumes: [String: Double] = [:], master = 1.0
     private static let empty = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
-    /// With a device of its own (only in tests) nothing here touches the phone's sound.
-    init(device: RTCAudioDevice? = nil) {
-        self.device = device
-        RTCInitializeSSL()
-        if let device { factory = RTCPeerConnectionFactory(encoderFactory: nil, decoderFactory: nil, audioDevice: device) } else { factory = RTCPeerConnectionFactory() }
+    init(device: CallDevice) {
+        self.device = device; RTCInitializeSSL()
+        factory = RTCPeerConnectionFactory(encoderFactory: nil, decoderFactory: nil, audioDevice: device)
         let o = RTCPeerConnectionFactoryOptions(); o.ignoreLoopbackNetworkAdapter = false; factory.setOptions(o)
         super.init()
     }
-    /// What the phone's sound is set to: a call that mixes with other apps.
-    static func share(toEar ear: Bool) {
-        let c = RTCAudioSessionConfiguration.webRTC()
-        c.category = AVAudioSession.Category.playAndRecord.rawValue; c.mode = (ear ? AVAudioSession.Mode.voiceChat : .videoChat).rawValue
-        c.categoryOptions = ear ? [.allowBluetooth, .allowBluetoothA2DP, .mixWithOthers] : [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers]
-        RTCAudioSessionConfiguration.setWebRTC(c)
-    }
+    /// The volume of the own microphone for everybody else.
+    func mic(_ v: Double) { device.gain = Float(max(0, min(2, v))) }
     /// Answers the page. The answer has all addresses in it, so the page needs nothing more.
     func answer(_ offer: String, done: @escaping (Result<String, Error>) -> Void) {
         if pc == nil {
@@ -48,8 +41,9 @@ final class CallSound: NSObject, RTCPeerConnectionDelegate {
         } }
     }
     func talk(_ on: Bool) { mic?.isEnabled = on }
+    func master(_ v: Double) { master = v; setVolumes() }
     func volume(_ mid: String, _ v: Double) { volumes[mid] = v; setVolumes() }
-    private func setVolumes() { for t in pc?.transceivers ?? [] { if let v = volumes[t.mid] { (t.receiver.track as? RTCAudioTrack)?.source.volume = v } } }
+    private func setVolumes() { for t in pc?.transceivers ?? [] { if let v = volumes[t.mid] { (t.receiver.track as? RTCAudioTrack)?.source.volume = min(10, v * master) } } }
     /// How loud everybody is right now (0 to 1), the own voice as "mic", and how much came in and went out.
     func levels(_ done: @escaping ([String: Double]) -> Void) {
         guard let pc else { done([:]); return }
