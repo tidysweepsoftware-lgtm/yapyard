@@ -11298,20 +11298,37 @@ ${candidateLine}`;
     } };
   }
   var mouth = null;
+  var IOS = globalThis.Capacitor?.getPlatform?.() === "ios";
+  var player = null;
+  var awake = () => {
+    if (!ctx) return;
+    if (ctx.state !== "running") ctx.resume().catch(() => {
+    });
+    if (player?.paused) player.play().catch(() => {
+    });
+  };
+  if (IOS) document.addEventListener("visibilitychange", awake);
   async function open3() {
     if (ctx) return ctx;
     ctx = new AudioContext({ sampleRate: 48e3, latencyHint: "interactive" });
     speakers = ctx.createGain();
     master = knob(set.outVol);
     speakers.connect(master.in);
-    master.out.connect(ctx.destination);
+    if (IOS) {
+      const to = ctx.createMediaStreamDestination();
+      master.out.connect(to);
+      player = new Audio();
+      player.srcObject = to.stream;
+      player.play().catch((e3) => console.warn("player", e3.message));
+      ctx.onstatechange = () => setTimeout(awake, 300);
+    } else master.out.connect(ctx.destination);
     mouth = { node: ctx.createMediaStreamDestination(), used: false };
     mouth.node.channelCount = 1;
     await useSpeakers(ctx);
     await ctx.audioWorklet.addModule("worklet.js");
     return ctx;
   }
-  var WHY = { NotFoundError: "No microphone was found. You can still listen.", NotAllowedError: LINUX ? "Linux does not let Yapyard use the microphone. You can still listen." : "Windows does not let Yapyard use the microphone. Open Windows Settings, Privacy and security, Microphone, and allow desktop apps. You can still listen.", NotReadableError: "Another program is using the microphone, or it does not answer. You can still listen." };
+  var WHY = { NotFoundError: "No microphone was found. You can still listen.", NotAllowedError: /Android|iPhone/.test(navigator.userAgent) ? "This phone does not let Yapyard use the microphone. Allow it for Yapyard in the settings of the phone. You can still listen." : LINUX ? "Linux does not let Yapyard use the microphone. You can still listen." : "Windows does not let Yapyard use the microphone. Open Windows Settings, Privacy and security, Microphone, and allow desktop apps. You can still listen.", NotReadableError: "Another program is using the microphone, or it does not answer. You can still listen." };
   var win = null;
   var seen3 = [];
   var ears_ = 0;
@@ -11540,6 +11557,11 @@ ${candidateLine}`;
     if (room || now4.testing) return;
     clearInterval(timer);
     timer = null;
+    if (player) {
+      player.pause();
+      player.srcObject = null;
+      player = null;
+    }
     ctx?.close();
     ctx = null;
     mouth = null;
@@ -13236,10 +13258,10 @@ ${candidateLine}`;
   };
 
   // android/ui/parts.jsx
-  var IOS = window.Capacitor?.getPlatform?.() === "ios";
-  var KEEPER = IOS ? "The iPhone\u2019s Keychain" : "Android Keystore";
+  var IOS2 = window.Capacitor?.getPlatform?.() === "ios";
+  var KEEPER = IOS2 ? "The iPhone\u2019s Keychain" : "Android Keystore";
   var saveFile = async (src, name2) => {
-    if (!IOS) {
+    if (!IOS2) {
       Object.assign(document.createElement("a"), { href: src, download: name2 }).click();
       return;
     }
@@ -16391,7 +16413,7 @@ ${candidateLine}`;
       };
     }, []);
     const samsung = /samsung/i.test(b?.maker ?? "");
-    if (IOS) return /* @__PURE__ */ a3($, { children: [
+    if (IOS2) return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3(Lead2, { children: "A call keeps running when you leave Yapyard or lock the iPhone. An orange dot at the top shows that the microphone is on." }),
       /* @__PURE__ */ a3("div", { class: "form", children: /* @__PURE__ */ a3("p", { class: "note", children: "Yapyard does not run in the background without a call. New messages arrive when you open it." }) })
     ] });
@@ -16477,7 +16499,7 @@ ${candidateLine}`;
   }
   function CheckUpdate() {
     const [st, setSt] = s2(null);
-    if (IOS) return null;
+    if (IOS2) return null;
     const look3 = async () => {
       setSt({ t: "Looking for a new version\u2026" });
       try {
@@ -17372,9 +17394,9 @@ ${link2}`;
         /* @__PURE__ */ a3(Row, { n: "mic", t: "Voice", d: `Noise canceling: ${NOISE[voice2.set.noise] ?? "Strong"}` }),
         /* @__PURE__ */ a3(Row, { n: "board", t: "Soundboard", d: "Your own sounds, volume" }),
         /* @__PURE__ */ a3(Row, { n: "data", t: "Mobile data", d: "Streams: " + MOB[set4.mobile] }),
-        /* @__PURE__ */ a3(Row, { n: "battery", t: "Calls in the background", d: "If your phone stops calls to save battery" })
+        /* @__PURE__ */ a3(Row, { n: "battery", t: "Calls in the background", d: IOS2 ? "What happens when you leave Yapyard" : "If your phone stops calls to save battery" })
       ] }),
-      /* @__PURE__ */ a3("div", { class: "group", children: /* @__PURE__ */ a3(Row, { n: "help", t: "About", d: `Yapyard for ${IOS ? "iPhone" : "Android"} \xB7 ` + (ver || v3.version || "") }) })
+      /* @__PURE__ */ a3("div", { class: "group", children: /* @__PURE__ */ a3(Row, { n: "help", t: "About", d: `Yapyard for ${IOS2 ? "iPhone" : "Android"} \xB7 ` + (ver || v3.version || "") }) })
     ] });
     else if (page === "Profile") body = /* @__PURE__ */ a3(Profile, { v: v3, done: back2 });
     else if (page === "Mobile data") body = /* @__PURE__ */ a3($, { children: [

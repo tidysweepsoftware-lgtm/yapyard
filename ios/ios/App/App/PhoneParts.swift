@@ -10,6 +10,14 @@ import WebKit
 
 /// The page's own controller: Capacitor's, with these parts added.
 class PhoneController: CAPBridgeViewController, UIGestureRecognizerDelegate {
+    #if targetEnvironment(simulator)
+    /// The simulator on the cloud Mac has no microphone. WebKit's own test microphone stands in for it, so calls are tested with a real recording.
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let c = super.webViewConfiguration(for: instanceConfiguration)
+        if c.preferences.responds(to: NSSelectorFromString("_setMockCaptureDevicesEnabled:")) { c.preferences.setValue(true, forKey: "mockCaptureDevicesEnabled") }
+        return c
+    }
+    #endif
     override func capacitorDidLoad() {
         for p in [CallPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin(), SaveFilePlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
         let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedBack)); edge.edges = .left; edge.delegate = self; webView?.addGestureRecognizer(edge)

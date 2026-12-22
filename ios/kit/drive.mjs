@@ -12,7 +12,7 @@ export const js = (code, ms = 20000) => new Promise((ok, no) => { const id = ++n
 export const until = async (f, ms, what) => { const e = Date.now() + ms; while (Date.now() < e) { try { const v = await f(); if (v) return v; } catch {} await sleep(300); } throw new Error(`waited ${ms / 1000} s for ${what}`); };
 export const sim = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
 export const PHONE = process.env.PHONE;
-export const shot = (name) => sim('io', PHONE, 'screenshot', path.join(OUT, name + '.png'));
+export const shot = (name) => { try { execFileSync('xcrun', ['simctl', 'io', PHONE, 'screenshot', path.join(OUT, name + '.png')], { timeout: 25000, stdio: 'ignore' }); } catch { console.log('      no picture of', name); } };
 const HELP = `window.t = {
   find: (x) => [...document.querySelectorAll('button,[role=button],.row')].find((b) => (b.getAttribute('aria-label') ?? '') === x || b.textContent.trim() === x) ?? [...document.querySelectorAll('button')].find((b) => b.textContent.includes(x)),
   tap: (x) => { const b = t.find(x); if (!b) throw Error('no button ' + x); b.click(); return true; },
