@@ -2,14 +2,14 @@
 # "test" starts its simulators meanwhile (that alone takes minutes) and then tests: pc = self-test and the whole app with a PC copy, fingers = real touches and the keyboard.
 name: iPhone
 on:
-  workflow_dispatch:
+  workflow_dispatch: { inputs: { mac: { description: 'xcode-27 for iOS 27 (often no free Mac), macos-26 for iOS 26', default: xcode-27 } } }
   push: { branches: [main], paths: ['ios/**', .github/workflows/iphone.yml] }
 permissions: { contents: read, actions: read }
 # Not in one group: a Mac that hangs would hold up the next build. Each step has its own time limit.
 env: { ID: com.tidysweepsoftware.yapyard, PROJECT: ios/App/App.xcodeproj, GH_TOKEN: '${{ github.token }}' }
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 15
     defaults: { run: { working-directory: ios } }
     steps:
@@ -38,7 +38,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: iphone, path: ios/out, retention-days: 14 }
   test:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [pc, fingers] } }
     defaults: { run: { working-directory: ios } }
@@ -48,7 +48,7 @@ jobs:
         timeout-minutes: 9
         run: |
           mkdir -p out
-          PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().filter(x=>/^iPhone/.test(x.name));const p=d.find(x=>x.name==='iPhone 18 Pro Max')??d[0];console.error(p.name);console.log(p.udid)")
+          PHONE=$(xcrun simctl list devices available -j | node -e "const d=Object.entries(JSON.parse(require('fs').readFileSync(0)).devices).reverse().flatMap(([k,l])=>l.map(x=>({...x,k}))).filter(x=>/^iPhone/.test(x.name));const p=d.find(x=>x.name==='iPhone 17 Pro Max')??d.find(x=>x.name==='iPhone 18 Pro Max')??d[0];console.error(p.name,p.k);console.log(p.udid)")
           echo "PHONE=$PHONE" >> "$GITHUB_ENV"; xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b | tail -3
       - name: Get the PC app
         if: matrix.part == 'pc'
