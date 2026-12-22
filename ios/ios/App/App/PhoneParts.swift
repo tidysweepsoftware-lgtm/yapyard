@@ -10,14 +10,15 @@ import WebKit
 
 /// The page's own controller: Capacitor's, with these parts added.
 class PhoneController: CAPBridgeViewController, UIGestureRecognizerDelegate {
-    #if targetEnvironment(simulator)
-    /// The simulator on the cloud Mac has no microphone. WebKit's own test microphone stands in for it, so calls are tested with a real recording.
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let c = super.webViewConfiguration(for: instanceConfiguration)
+        if #available(iOS 17.0, *) { c.preferences.inactiveSchedulingPolicy = .none } // a call goes on while the page is not on the screen
+        #if targetEnvironment(simulator)
+        // The simulator on the cloud Mac has no microphone. WebKit's own test microphone stands in for it, so calls are tested with a real recording.
         if c.preferences.responds(to: NSSelectorFromString("_setMockCaptureDevicesEnabled:")) { c.preferences.setValue(true, forKey: "mockCaptureDevicesEnabled") }
+        #endif
         return c
     }
-    #endif
     override func capacitorDidLoad() {
         for p in [CallPlugin(), StreamPlugin(), WebPlugin(), DeviceKeyPlugin(), PrivateCopyPlugin(), SaveFilePlugin()] as [CAPPlugin] { bridge?.registerPluginInstance(p) }
         let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedBack)); edge.edges = .left; edge.delegate = self; webView?.addGestureRecognizer(edge)
@@ -51,7 +52,7 @@ private func promised(_ name: String) -> CAPPluginMethod { CAPPluginMethod(name:
 class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CallPlugin", jsName = "Call"
     let pluginMethods: [CAPPluginMethod] = ["start", "update", "stop", "outputs", "use", "battery", "batterySettings", "version", "openWeb"].map(promised)
-    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0
+    private var inCall = false, chosen: String?, micWatch: NSKeyValueObservation?, tries = 0, silence: AVAudioPlayer?, report: Timer?
     private var audio: AVAudioSession { .sharedInstance() }
 
     override func load() {
@@ -78,10 +79,27 @@ class CallPlugin: CAPPlugin, CAPBridgedPlugin {
     private func take() throws {
         try audio.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker])
         try audio.setActive(true)
+        // The page's sound runs in processes of its own. This silent one belongs to the app, so iOS does not put the app to sleep in a call.
+        if silence == nil { silence = try? AVAudioPlayer(data: Self.nothing()); silence?.numberOfLoops = -1 }
+        if silence?.isPlaying != true { silence?.play() }
+        #if targetEnvironment(simulator)
+        if report == nil { report = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            print("CALL awake", UIApplication.shared.applicationState.rawValue, "mic", self?.webView?.microphoneCaptureState.rawValue ?? -1, "silence", self?.silence?.isPlaying ?? false)
+            self?.webView?.evaluateJavaScript("1+1") { v, e in print("CALL page", v ?? "-", e?.localizedDescription ?? "") }
+        } }
+        #endif
+    }
+    /// One second of silence as a WAV file.
+    private static func nothing() -> Data {
+        let n = 16000; var d = Data("RIFF".utf8)
+        func put<T: FixedWidthInteger>(_ x: T) { withUnsafeBytes(of: x.littleEndian) { d.append(contentsOf: $0) } }
+        put(UInt32(36 + n)); d.append(Data("WAVEfmt ".utf8)); put(UInt32(16)); put(UInt16(1)); put(UInt16(1)); put(UInt32(8000)); put(UInt32(16000)); put(UInt16(2)); put(UInt16(16)); d.append(Data("data".utf8)); put(UInt32(n)); d.append(Data(count: n))
+        return d
     }
     @objc func update(_ call: CAPPluginCall) { call.resolve() }
     @objc func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
+            self.silence?.stop(); self.silence = nil; self.report?.invalidate(); self.report = nil
             if self.inCall { self.inCall = false; self.chosen = nil; try? self.audio.overrideOutputAudioPort(.none); try? self.audio.setActive(false, options: .notifyOthersOnDeactivation) }
             call.resolve()
         }
